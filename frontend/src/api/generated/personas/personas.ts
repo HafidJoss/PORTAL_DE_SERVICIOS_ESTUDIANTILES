@@ -185,7 +185,7 @@ export function useListarCuentasPersonasApiV1PersonasCuentasGet<TData = Awaited<
 
 
 /**
- * Crea una cuenta en estado pendiente con código de activación de 6 caracteres.
+ * Crea una cuenta pendiente; el código de activación de 6 caracteres se entrega una sola vez.
  * @summary Crear Cuenta Persona
  */
 export type crearCuentaPersonaApiV1PersonasCuentasPostResponse201 = {
@@ -398,7 +398,7 @@ export const useEditarCuentaPersonaApiV1PersonasCuentasCuentaIdPatch = <TError =
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Genera un nuevo código de activación / restablece contraseña (solo Administrador).
+ * Genera un nuevo código de activación y restablece la contraseña (solo Administrador, RF14).
  * @summary Restablecer Codigo Cuenta
  */
 export type restablecerCodigoCuentaApiV1PersonasCuentasCuentaIdRestablecerCodigoPostResponse200 = {
@@ -503,7 +503,7 @@ export const useRestablecerCodigoCuentaApiV1PersonasCuentasCuentaIdRestablecerCo
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Bloquea o desbloquea una cuenta no administradora registrando auditoría.
+ * Bloquea (cerrando sus sesiones) o desbloquea una cuenta no administradora registrando auditoría.
  * @summary Cambiar Estado Cuenta Persona
  */
 export type cambiarEstadoCuentaPersonaApiV1PersonasCuentasCuentaIdEstadoPatchResponse200 = {

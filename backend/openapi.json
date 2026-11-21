@@ -74,7 +74,7 @@
           "identidad"
         ],
         "summary": "Iniciar Sesion",
-        "description": "Inicia sesión con DNI y contraseña (contrato stub).",
+        "description": "Verifica DNI y contraseña y emite la cookie de sesión `__session` y el token anti-CSRF.",
         "operationId": "iniciar_sesion_api_v1_identidad_login_post",
         "requestBody": {
           "content": {
@@ -98,7 +98,7 @@
             }
           },
           "401": {
-            "description": "No autenticado",
+            "description": "Credenciales inválidas",
             "content": {
               "application/json": {
                 "schema": {
@@ -108,7 +108,7 @@
             }
           },
           "403": {
-            "description": "Acceso denegado",
+            "description": "Cuenta bloqueada",
             "content": {
               "application/json": {
                 "schema": {
@@ -136,6 +136,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Demasiados intentos fallidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           }
         }
       }
@@ -146,7 +156,7 @@
           "identidad"
         ],
         "summary": "Activar Cuenta",
-        "description": "Activa una cuenta con código de un solo uso (contrato stub).",
+        "description": "Activa una cuenta pendiente con su código de un solo uso y la aceptación del aviso (RF29).",
         "operationId": "activar_cuenta_api_v1_identidad_activar_post",
         "requestBody": {
           "content": {
@@ -200,7 +210,17 @@
             }
           },
           "422": {
-            "description": "Error de validación",
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
             "content": {
               "application/json": {
                 "schema": {
@@ -218,7 +238,7 @@
           "identidad"
         ],
         "summary": "Cerrar Sesion",
-        "description": "Cierra la sesión activa invalidando el token vigente (contrato stub).",
+        "description": "Cierra la sesión en todos los dispositivos (incrementa `versionSesion`).",
         "operationId": "cerrar_sesion_api_v1_identidad_logout_post",
         "responses": {
           "200": {
@@ -280,7 +300,7 @@
           "identidad"
         ],
         "summary": "Obtener Sesion",
-        "description": "Devuelve la información del usuario autenticado (contrato stub).",
+        "description": "Devuelve el perfil del usuario autenticado por la cookie de sesión.",
         "operationId": "obtener_sesion_api_v1_identidad_sesion_get",
         "responses": {
           "200": {
@@ -342,7 +362,7 @@
           "identidad"
         ],
         "summary": "Cambiar Contrasena",
-        "description": "Actualiza la contraseña del usuario autenticado (contrato stub).",
+        "description": "Cambia la contraseña propia; invalida las demás sesiones y mantiene la actual.",
         "operationId": "cambiar_contrasena_api_v1_identidad_cambiar_contrasena_post",
         "requestBody": {
           "content": {
@@ -414,7 +434,7 @@
           "identidad"
         ],
         "summary": "Obtener Aviso Privacidad",
-        "description": "Devuelve el aviso de privacidad institucional (RF29).",
+        "description": "Devuelve el aviso de privacidad vigente registrado en la base (RF29).",
         "operationId": "obtener_aviso_privacidad_api_v1_identidad_aviso_privacidad_get",
         "responses": {
           "200": {
@@ -478,25 +498,6 @@
         "summary": "Obtener Tablero Admin",
         "description": "Devuelve KPIs, bandeja de solicitudes, trimestre actual y avance por sección.",
         "operationId": "obtener_tablero_admin_api_v1_institucion_tablero_admin_get",
-        "parameters": [
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -568,23 +569,6 @@
               "type": "string",
               "title": "Solicitud Id"
             }
-          },
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
-            }
           }
         ],
         "responses": {
@@ -649,25 +633,6 @@
         "summary": "Listar Trimestres Admin",
         "description": "Lista los trimestres del año escolar 2026 y su estado vigente.",
         "operationId": "listar_trimestres_admin_api_v1_institucion_trimestres_get",
-        "parameters": [
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -738,23 +703,6 @@
             "schema": {
               "type": "integer",
               "title": "Trimestre Id"
-            }
-          },
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
             }
           }
         ],
@@ -838,23 +786,6 @@
             "schema": {
               "type": "integer",
               "title": "Trimestre Id"
-            }
-          },
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
             }
           }
         ],
@@ -946,23 +877,6 @@
               "default": 1,
               "title": "Grado"
             }
-          },
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
-            }
           }
         ],
         "responses": {
@@ -1025,25 +939,6 @@
         "summary": "Crear Seccion Admin",
         "description": "Crea una nueva sección escolar validando letra disponible A–P (RF03, RF18).",
         "operationId": "crear_seccion_admin_api_v1_institucion_secciones_post",
-        "parameters": [
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
-            }
-          }
-        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1124,23 +1019,6 @@
             "schema": {
               "type": "string",
               "title": "Seccion Id"
-            }
-          },
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
             }
           }
         ],
@@ -1223,23 +1101,6 @@
               "type": "string",
               "title": "Seccion Id"
             }
-          },
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
-            }
           }
         ],
         "responses": {
@@ -1319,23 +1180,6 @@
               "default": "Secundaria",
               "title": "Nivel"
             }
-          },
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
-            }
           }
         ],
         "responses": {
@@ -1410,23 +1254,6 @@
               "default": "S3B",
               "title": "Seccion Id"
             }
-          },
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
-            }
           }
         ],
         "responses": {
@@ -1489,25 +1316,6 @@
         "summary": "Actualizar Asignacion Docente",
         "description": "Actualiza el docente titular y/o suplente de una asignatura y registra auditoría.",
         "operationId": "actualizar_asignacion_docente_api_v1_institucion_asignaciones_patch",
-        "parameters": [
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
-            }
-          }
-        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1580,25 +1388,6 @@
         "summary": "Listar Estudiantes Sin Seccion",
         "description": "Devuelve los estudiantes de la nómina SIAGIE pendientes de asignación.",
         "operationId": "listar_estudiantes_sin_seccion_api_v1_matriculas_sin_seccion_get",
-        "parameters": [
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1670,23 +1459,6 @@
               "type": "string",
               "title": "Seccion Id"
             }
-          },
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
-            }
           }
         ],
         "responses": {
@@ -1751,34 +1523,15 @@
         "summary": "Asignar Estudiante Desde Pool",
         "description": "Asigna un estudiante del pool Sin sección a una sección del grado correspondiente.",
         "operationId": "asignar_estudiante_desde_pool_api_v1_matriculas_asignar_post",
-        "parameters": [
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
-            }
-          }
-        ],
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AsignarDesdePoolIn"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "200": {
@@ -1850,23 +1603,6 @@
             "schema": {
               "type": "string",
               "title": "Estudiante Id"
-            }
-          },
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
             }
           }
         ],
@@ -1950,23 +1686,6 @@
             "schema": {
               "type": "string",
               "title": "Estudiante Id"
-            }
-          },
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
             }
           }
         ],
@@ -2078,23 +1797,6 @@
               "default": "",
               "title": "Q"
             }
-          },
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
-            }
           }
         ],
         "responses": {
@@ -2155,27 +1857,8 @@
           "personas"
         ],
         "summary": "Crear Cuenta Persona",
-        "description": "Crea una cuenta en estado pendiente con código de activación de 6 caracteres.",
+        "description": "Crea una cuenta pendiente; el código de activación de 6 caracteres se entrega una sola vez.",
         "operationId": "crear_cuenta_persona_api_v1_personas_cuentas_post",
-        "parameters": [
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
-            }
-          }
-        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2257,23 +1940,6 @@
               "type": "string",
               "title": "Cuenta Id"
             }
-          },
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
-            }
           }
         ],
         "requestBody": {
@@ -2346,7 +2012,7 @@
           "personas"
         ],
         "summary": "Restablecer Codigo Cuenta",
-        "description": "Genera un nuevo código de activación / restablece contraseña (solo Administrador).",
+        "description": "Genera un nuevo código de activación y restablece la contraseña (solo Administrador, RF14).",
         "operationId": "restablecer_codigo_cuenta_api_v1_personas_cuentas__cuenta_id__restablecer_codigo_post",
         "parameters": [
           {
@@ -2356,23 +2022,6 @@
             "schema": {
               "type": "string",
               "title": "Cuenta Id"
-            }
-          },
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
             }
           }
         ],
@@ -2436,7 +2085,7 @@
           "personas"
         ],
         "summary": "Cambiar Estado Cuenta Persona",
-        "description": "Bloquea o desbloquea una cuenta no administradora registrando auditoría.",
+        "description": "Bloquea (cerrando sus sesiones) o desbloquea una cuenta no administradora registrando auditoría.",
         "operationId": "cambiar_estado_cuenta_persona_api_v1_personas_cuentas__cuenta_id__estado_patch",
         "parameters": [
           {
@@ -2446,23 +2095,6 @@
             "schema": {
               "type": "string",
               "title": "Cuenta Id"
-            }
-          },
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
             }
           }
         ],
@@ -2548,23 +2180,6 @@
               "default": "Todos",
               "title": "Tipo"
             }
-          },
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
-            }
           }
         ],
         "responses": {
@@ -2638,23 +2253,6 @@
               "type": "string",
               "default": "Todos",
               "title": "Tipo"
-            }
-          },
-          {
-            "name": "X-Rol-Usuario",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Administrador",
-              "title": "X-Rol-Usuario"
             }
           }
         ],

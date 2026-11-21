@@ -43,7 +43,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * Inicia sesión con DNI y contraseña (contrato stub).
+ * Verifica DNI y contraseña y emite la cookie de sesión `__session` y el token anti-CSRF.
  * @summary Iniciar Sesion
  */
 export type iniciarSesionApiV1IdentidadLoginPostResponse200 = {
@@ -70,11 +70,16 @@ export type iniciarSesionApiV1IdentidadLoginPostResponse422 = {
   data: ProblemDetail
   status: 422
 }
+
+export type iniciarSesionApiV1IdentidadLoginPostResponse429 = {
+  data: ProblemDetail
+  status: 429
+}
     
 export type iniciarSesionApiV1IdentidadLoginPostResponseSuccess = (iniciarSesionApiV1IdentidadLoginPostResponse200) & {
   headers: Headers;
 };
-export type iniciarSesionApiV1IdentidadLoginPostResponseError = (iniciarSesionApiV1IdentidadLoginPostResponse401 | iniciarSesionApiV1IdentidadLoginPostResponse403 | iniciarSesionApiV1IdentidadLoginPostResponse404 | iniciarSesionApiV1IdentidadLoginPostResponse422) & {
+export type iniciarSesionApiV1IdentidadLoginPostResponseError = (iniciarSesionApiV1IdentidadLoginPostResponse401 | iniciarSesionApiV1IdentidadLoginPostResponse403 | iniciarSesionApiV1IdentidadLoginPostResponse404 | iniciarSesionApiV1IdentidadLoginPostResponse422 | iniciarSesionApiV1IdentidadLoginPostResponse429) & {
   headers: Headers;
 };
 
@@ -149,7 +154,7 @@ export const useIniciarSesionApiV1IdentidadLoginPost = <TError = ProblemDetail,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Activa una cuenta con código de un solo uso (contrato stub).
+ * Activa una cuenta pendiente con su código de un solo uso y la aceptación del aviso (RF29).
  * @summary Activar Cuenta
  */
 export type activarCuentaApiV1IdentidadActivarPostResponse200 = {
@@ -176,11 +181,16 @@ export type activarCuentaApiV1IdentidadActivarPostResponse422 = {
   data: ProblemDetail
   status: 422
 }
+
+export type activarCuentaApiV1IdentidadActivarPostResponse429 = {
+  data: ProblemDetail
+  status: 429
+}
     
 export type activarCuentaApiV1IdentidadActivarPostResponseSuccess = (activarCuentaApiV1IdentidadActivarPostResponse200) & {
   headers: Headers;
 };
-export type activarCuentaApiV1IdentidadActivarPostResponseError = (activarCuentaApiV1IdentidadActivarPostResponse401 | activarCuentaApiV1IdentidadActivarPostResponse403 | activarCuentaApiV1IdentidadActivarPostResponse404 | activarCuentaApiV1IdentidadActivarPostResponse422) & {
+export type activarCuentaApiV1IdentidadActivarPostResponseError = (activarCuentaApiV1IdentidadActivarPostResponse401 | activarCuentaApiV1IdentidadActivarPostResponse403 | activarCuentaApiV1IdentidadActivarPostResponse404 | activarCuentaApiV1IdentidadActivarPostResponse422 | activarCuentaApiV1IdentidadActivarPostResponse429) & {
   headers: Headers;
 };
 
@@ -255,7 +265,7 @@ export const useActivarCuentaApiV1IdentidadActivarPost = <TError = ProblemDetail
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Cierra la sesión activa invalidando el token vigente (contrato stub).
+ * Cierra la sesión en todos los dispositivos (incrementa `versionSesion`).
  * @summary Cerrar Sesion
  */
 export type cerrarSesionApiV1IdentidadLogoutPostResponse200 = {
@@ -360,7 +370,7 @@ export const useCerrarSesionApiV1IdentidadLogoutPost = <TError = ProblemDetail,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Devuelve la información del usuario autenticado (contrato stub).
+ * Devuelve el perfil del usuario autenticado por la cookie de sesión.
  * @summary Obtener Sesion
  */
 export type obtenerSesionApiV1IdentidadSesionGetResponse200 = {
@@ -495,7 +505,7 @@ export function useObtenerSesionApiV1IdentidadSesionGet<TData = Awaited<ReturnTy
 
 
 /**
- * Actualiza la contraseña del usuario autenticado (contrato stub).
+ * Cambia la contraseña propia; invalida las demás sesiones y mantiene la actual.
  * @summary Cambiar Contrasena
  */
 export type cambiarContrasenaApiV1IdentidadCambiarContrasenaPostResponse200 = {
@@ -601,7 +611,7 @@ export const useCambiarContrasenaApiV1IdentidadCambiarContrasenaPost = <TError =
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Devuelve el aviso de privacidad institucional (RF29).
+ * Devuelve el aviso de privacidad vigente registrado en la base (RF29).
  * @summary Obtener Aviso Privacidad
  */
 export type obtenerAvisoPrivacidadApiV1IdentidadAvisoPrivacidadGetResponse200 = {
