@@ -1,109 +1,114 @@
-# Spec: personas · Requirement: Gestión de cuentas, código de activación, restablecimiento y bloqueo (RF04, RF14, RF18, AC04)
-"""Pruebas de integración de cuentas y roles en personas (RF04, RF14, RF18, AC04)."""
+# Spec: personas · Requirement: Consulta filtrable y gestión de alta/edición de cuentas por DNI (RF04, RF14, RF18, AC04)
+# Spec: personas · Requirement: Restablecimiento de contraseña y bloqueo o desbloqueo de cuentas (RF14, RF18, AC04)
+"""Integración de la gestión de cuentas con PostgreSQL 16 real, sesión por cookie y auditoría."""
 
-from app.main import crear_app
-from app.modules.auditoria.registro_stub import (
-    listar_eventos_auditoria,
-    reiniciar_eventos_auditoria,
-)
-from app.modules.personas.router import reiniciar_cuentas_personas
-from tests.conftest import crear_cliente
+import pytest
+
+from app.modules.auditoria.registro_stub import listar_eventos_auditoria, reiniciar_eventos_auditoria
+from tests.conftest import crear_cliente, iniciar_sesion
+from tests.fabricas import CONTRASENA_PRUEBA, crear_cuenta
+
+pytestmark = pytest.mark.integracion
+
+CUENTAS = "/api/v1/personas/cuentas"
+IP = {"X-Forwarded-For": "181.65.22.14"}
 
 
-def _preparar_cliente():
-    reiniciar_cuentas_personas()
+@pytest.fixture
+def directorio(sesion_bd):
+    """Cuentas base: Administrador, Dirección, Secretaría, Docente y dos apoderados."""
     reiniciar_eventos_auditoria()
-    return crear_cliente(crear_app())
+    return {
+        "admin": crear_cuenta(sesion_bd, rol="administrador", documento="10456723", nombres="Marco", apellidos="Ayala Sulca"),
+        "direccion": crear_cuenta(sesion_bd, rol="direccion", documento="09871245", nombres="Gloria", apellidos="Mendoza Yupanqui"),
+        "secretaria": crear_cuenta(sesion_bd, rol="secretariaAcademica", documento="40128833", nombres="Patricia", apellidos="Vílchez Sulca"),
+        "docente": crear_cuenta(sesion_bd, rol="docente", documento="41257836", nombres="Julio", apellidos="Gamboa Rojas"),
+        "apoderado": crear_cuenta(sesion_bd, rol="apoderado", documento="40871256", nombres="Rosa", apellidos="Huamán Ccori"),
+        "bloqueada": crear_cuenta(sesion_bd, rol="apoderado", documento="41522870", nombres="Juana", apellidos="Ccori Flores", estado="bloqueada"),
+    }
 
 
-def test_cuentas_listar_filtrar_crear_editar_restablecer_y_bloquear_con_auditoria():
-    client = _preparar_cliente()
-
-    # 1) Listar con conteos por estado
-    r_all = client.get("/api/v1/personas/cuentas")
-    assert r_all.status_code == 200
-    body = r_all.json()
-    assert body["total"] == 15
-    assert body["activas"] + body["pendientes"] + body["bloqueadas"] == 15
-
-    # Filtrar por búsqueda DNI
-    r_q = client.get("/api/v1/personas/cuentas", params={"q": "41522870"})
-    assert r_q.status_code == 200
-    assert len(r_q.json()["cuentas"]) == 1
-    assert r_q.json()["cuentas"][0]["estado"] == "bloqueada"
-
-    # 2) Crear cuenta nueva con código de 6 caracteres
-    r_new = client.post(
-        "/api/v1/personas/cuentas",
-        json={"nombre": "Pedro Quispe Lapa", "dni": "48123456", "rol": "Apoderado"},
-    )
-    assert r_new.status_code == 201
-    creada = r_new.json()
-    assert creada["cuenta"]["estado"] == "pendiente"
-    assert len(creada["codigo_activacion"]) == 6
-    cuenta_id = creada["cuenta"]["id"]
-
-    # DNI duplicado -> 409
-    r_dup = client.post(
-        "/api/v1/personas/cuentas",
-        json={"nombre": "Otro Nombre", "dni": "48123456", "rol": "Docente"},
-    )
-    assert r_dup.status_code == 409
-
-    # 3) Editar cuenta
-    r_edit = client.patch(
-        f"/api/v1/personas/cuentas/{cuenta_id}",
-        json={"nombre": "Pedro Quispe Lapa", "dni": "48123456", "rol": "Docente"},
-    )
-    assert r_edit.status_code == 200
-    assert r_edit.json()["rol"] == "Docente"
-
-    # 4) Restablecer código
-    r_reset = client.post(f"/api/v1/personas/cuentas/{cuenta_id}/restablecer-codigo")
-    assert r_reset.status_code == 200
-    assert len(r_reset.json()["codigo_activacion"]) == 6
-    assert r_reset.json()["cuenta"]["estado"] == "pendiente"
-
-    # 5) Bloquear y desbloquear
-    r_blk = client.patch(
-        f"/api/v1/personas/cuentas/{cuenta_id}/estado",
-        json={"estado": "bloqueada"},
-    )
-    assert r_blk.status_code == 200
-    assert r_blk.json()["estado"] == "bloqueada"
-
-    r_unblk = client.patch(
-        f"/api/v1/personas/cuentas/{cuenta_id}/estado",
-        json={"estado": "activa"},
-    )
-    assert r_unblk.status_code == 200
-    assert r_unblk.json()["estado"] == "activa"
-
-    # 6) Protección sobre cuenta Administrador (u1) -> 403
-    assert (
-        client.patch(
-            "/api/v1/personas/cuentas/u1/estado",
-            json={"estado": "bloqueada"},
-        ).status_code
-        == 403
-    )
-
-    # Auditoría registrada (RF18)
-    eventos_cuenta = listar_eventos_auditoria(tipo="Cuenta")
-    assert any("Creada" in e["despues"] for e in eventos_cuenta)
-    assert any("Bloqueada" in e["despues"] for e in eventos_cuenta)
+def _cliente_de(app_bd, documento: str):
+    cliente = crear_cliente(app_bd)
+    assert iniciar_sesion(cliente, documento, CONTRASENA_PRUEBA).status_code == 200
+    return cliente
 
 
-def test_personas_rechaza_403_para_roles_no_administradores():
-    client = _preparar_cliente()
-    headers = {"X-Rol-Usuario": "Estudiante"}
+def test_administrador_lista_crea_edita_restablece_y_bloquea_con_auditoria(app_bd, directorio):
+    admin = _cliente_de(app_bd, "10456723")
 
-    assert client.get("/api/v1/personas/cuentas", headers=headers).status_code == 403
-    assert (
-        client.post(
-            "/api/v1/personas/cuentas",
-            json={"nombre": "Ana Torres", "dni": "49999999", "rol": "Docente"},
-            headers=headers,
-        ).status_code
-        == 403
-    )
+    lista = admin.get(CUENTAS).json()
+    assert (lista["total"], lista["activas"], lista["bloqueadas"]) == (6, 5, 1)
+    filtrada = admin.get(CUENTAS, params={"q": "41522870"}).json()["cuentas"]
+    assert [c["estado"] for c in filtrada] == ["bloqueada"]
+
+    creada = admin.post(CUENTAS, json={"nombre": "Pedro Quispe Lapa", "dni": "48123456", "rol": "Apoderado"}, headers=IP)
+    assert creada.status_code == 201
+    assert len(creada.json()["codigo_activacion"]) == 6
+    cuenta_id = creada.json()["cuenta"]["id"]
+    listada = next(c for c in admin.get(CUENTAS).json()["cuentas"] if c["id"] == cuenta_id)
+    assert listada["estado"] == "pendiente" and listada["codigo_activacion"] is None
+
+    duplicada = admin.post(CUENTAS, json={"nombre": "Otro Nombre", "dni": "48123456", "rol": "Docente"})
+    assert duplicada.status_code == 409
+
+    editada = admin.patch(f"{CUENTAS}/{cuenta_id}", json={"nombre": "Pedro Quispe Lapa", "dni": "48123456", "rol": "Docente"})
+    assert editada.status_code == 200 and editada.json()["rol"] == "Docente"
+
+    restablecida = admin.post(f"{CUENTAS}/{cuenta_id}/restablecer-codigo")
+    assert restablecida.status_code == 200
+    assert len(restablecida.json()["codigo_activacion"]) == 6
+
+    assert admin.patch(f"{CUENTAS}/{cuenta_id}/estado", json={"estado": "bloqueada"}).json()["estado"] == "bloqueada"
+    assert admin.patch(f"{CUENTAS}/{cuenta_id}/estado", json={"estado": "activa"}).json()["estado"] == "pendiente"
+
+    admin_id = str(directorio["admin"].persona.id)
+    assert admin.patch(f"{CUENTAS}/{admin_id}/estado", json={"estado": "bloqueada"}).status_code == 403
+
+    eventos = listar_eventos_auditoria(tipo="Cuenta")
+    creacion = next(e for e in eventos if e["despues"] == "Creada")
+    assert (creacion["usuario"], creacion["rol"], creacion["ip"]) == ("Marco Ayala Sulca", "Administrador", "181.65.22.14")
+    assert any(e["despues"] == "Bloqueada" for e in eventos)
+
+
+def test_secretaria_gestiona_operativos_pero_no_direccion(app_bd, directorio):
+    secretaria = _cliente_de(app_bd, "40128833")
+    docente_id = str(directorio["docente"].persona.id)
+
+    assert secretaria.get(CUENTAS).status_code == 200
+    assert secretaria.post(CUENTAS, json={"nombre": "Ana Torres Lapa", "dni": "48123456", "rol": "Apoderado"}).status_code == 201
+    assert secretaria.post(CUENTAS, json={"nombre": "Ana Torres Lapa", "dni": "48123457", "rol": "Dirección"}).status_code == 403
+    ascenso = secretaria.patch(f"{CUENTAS}/{docente_id}", json={"nombre": "Julio Gamboa Rojas", "dni": "41257836", "rol": "Dirección"})
+    assert ascenso.status_code == 403
+    assert not any("Dirección" in e["entidad"] for e in listar_eventos_auditoria(tipo="Cuenta"))
+
+
+def test_solo_el_administrador_restablece(app_bd, directorio):
+    direccion = _cliente_de(app_bd, "09871245")
+    apoderado_id = str(directorio["apoderado"].persona.id)
+
+    assert direccion.patch(f"{CUENTAS}/{apoderado_id}/estado", json={"estado": "bloqueada"}).status_code == 200
+    assert direccion.post(f"{CUENTAS}/{apoderado_id}/restablecer-codigo").status_code == 403
+
+
+def test_bloquear_una_cuenta_cierra_su_sesion(app_bd, directorio):
+    apoderado = _cliente_de(app_bd, "40871256")
+    admin = _cliente_de(app_bd, "10456723")
+
+    admin.patch(f"{CUENTAS}/{directorio['apoderado'].persona.id}/estado", json={"estado": "bloqueada"})
+
+    assert apoderado.get("/api/v1/identidad/sesion").status_code == 401
+
+
+@pytest.mark.parametrize("documento", ["41257836", "40871256"])
+def test_roles_no_autorizados_reciben_403(app_bd, directorio, documento):
+    cliente = _cliente_de(app_bd, documento)
+
+    assert cliente.get(CUENTAS).status_code == 403
+    assert cliente.post(CUENTAS, json={"nombre": "Ana Torres Lapa", "dni": "49999999", "rol": "Docente"}).status_code == 403
+
+
+def test_sin_sesion_el_header_de_rol_no_concede_acceso(app_bd, directorio):
+    respuesta = crear_cliente(app_bd).get(CUENTAS, headers={"X-Rol-Usuario": "Administrador"})
+
+    assert respuesta.status_code == 401

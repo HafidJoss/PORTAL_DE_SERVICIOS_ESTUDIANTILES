@@ -1,6 +1,8 @@
 # Spec: personas · Requirement: Consulta filtrable, alta, edición y protección de cuentas por DNI (RF04, RF14, AC04)
 """Pruebas unitarias puras para las reglas de cuentas y roles (RF04, RF14, AC04)."""
 
+from datetime import UTC, datetime
+
 import pytest
 
 from app.modules.personas.exceptions import (
@@ -9,7 +11,9 @@ from app.modules.personas.exceptions import (
     OperacionCuentaProtegidaError,
 )
 from app.modules.personas.reglas import (
-    generar_codigo_activacion,
+    formatear_ultimo_acceso,
+    puede_gestionar_rol,
+    separar_nombre_completo,
     validar_cuenta_modificable,
     validar_datos_cuenta,
 )
@@ -68,7 +72,44 @@ class TestReglasCuentas:
         with pytest.raises(OperacionCuentaProtegidaError, match="Administrador"):
             validar_cuenta_modificable("Administrador")
 
-    def test_genera_codigo_activacion_de_6_caracteres_sin_ambiguos(self) -> None:
-        codigo = generar_codigo_activacion()
-        assert len(codigo) == 6
-        assert all(c not in "0O1I" for c in codigo)
+
+class TestPermisosPorRol:
+    """RF14: Secretaría no gestiona cuentas de Administrador ni de Dirección."""
+
+    @pytest.mark.parametrize("actor", ["Administrador", "Dirección", "Secretaría Académica"])
+    def test_personal_autorizado_gestiona_roles_operativos(self, actor) -> None:
+        for objetivo in ("Docente", "Auxiliar", "Apoderado", "Estudiante"):
+            assert puede_gestionar_rol(actor, objetivo)
+
+    def test_secretaria_no_gestiona_administrador_ni_direccion(self) -> None:
+        assert not puede_gestionar_rol("Secretaría Académica", "Dirección")
+        assert not puede_gestionar_rol("Secretaría Académica", "Administrador")
+
+    def test_administrador_y_direccion_gestionan_direccion(self) -> None:
+        assert puede_gestionar_rol("Administrador", "Dirección")
+        assert puede_gestionar_rol("Dirección", "Dirección")
+
+    @pytest.mark.parametrize("actor", ["Docente", "Auxiliar", "Apoderado", "Estudiante"])
+    def test_otros_roles_no_gestionan_cuentas(self, actor) -> None:
+        assert not puede_gestionar_rol(actor, "Apoderado")
+
+
+class TestPresentacionDeCuentas:
+    @pytest.mark.parametrize(
+        ("completo", "esperado"),
+        [
+            ("Pedro Quispe Lapa", ("Pedro", "Quispe Lapa")),
+            ("Luis Ángel Quispe Huamán", ("Luis Ángel", "Quispe Huamán")),
+            ("Ana Torres", ("Ana", "Torres")),
+        ],
+    )
+    def test_separar_nombre_completo(self, completo, esperado) -> None:
+        assert separar_nombre_completo(completo) == esperado
+
+    def test_formatear_ultimo_acceso_relativo_en_hora_de_lima(self) -> None:
+        ahora = datetime(2026, 11, 20, 15, 0, tzinfo=UTC)  # 10:00 en Lima
+
+        assert formatear_ultimo_acceso(None, ahora=ahora) == "—"
+        assert formatear_ultimo_acceso(datetime(2026, 11, 20, 12, 58, tzinfo=UTC), ahora=ahora) == "Hoy, 07:58"
+        assert formatear_ultimo_acceso(datetime(2026, 11, 19, 23, 40, tzinfo=UTC), ahora=ahora) == "Ayer, 18:40"
+        assert formatear_ultimo_acceso(datetime(2026, 11, 6, 15, 0, tzinfo=UTC), ahora=ahora) == "6 nov"

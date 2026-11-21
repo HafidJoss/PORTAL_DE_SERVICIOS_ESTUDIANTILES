@@ -1,20 +1,19 @@
 # Spec: auditoria · Requirement: Consulta filtrable de la bitácora inalterable y exportación CSV (RF18, RF29, ADR-005)
 """Pruebas de integración de la bitácora de auditoría y exportación CSV (RF18, RF29, ADR-005)."""
 
-from app.main import crear_app
+import pytest
+
 from app.modules.auditoria.registro_stub import reiniciar_eventos_auditoria
-from app.modules.personas.router import reiniciar_cuentas_personas
-from tests.conftest import crear_cliente
+from tests.conftest import crear_app_prueba, crear_cliente, iniciar_sesion
+from tests.fabricas import CONTRASENA_PRUEBA, crear_cuenta
 
 
-def _preparar_cliente():
-    reiniciar_cuentas_personas()
+@pytest.mark.integracion
+def test_bitacora_lista_filtra_muestra_mutacion_en_vivo_y_exporta_csv(app_bd, sesion_bd):
     reiniciar_eventos_auditoria()
-    return crear_cliente(crear_app())
-
-
-def test_bitacora_lista_filtra_muestra_mutacion_en_vivo_y_exporta_csv():
-    client = _preparar_cliente()
+    crear_cuenta(sesion_bd, rol="administrador", documento="10456723", nombres="Marco", apellidos="Ayala Sulca")
+    client = crear_cliente(app_bd)
+    assert iniciar_sesion(client, "10456723", CONTRASENA_PRUEBA).status_code == 200
 
     # Crear cuenta genera evento de auditoría en vivo
     r_new = client.post(
@@ -41,8 +40,8 @@ def test_bitacora_lista_filtra_muestra_mutacion_en_vivo_y_exporta_csv():
 
 
 def test_auditoria_rechaza_403_para_roles_no_administradores():
-    client = _preparar_cliente()
-    headers = {"X-Rol-Usuario": "Docente"}
+    client = crear_cliente(crear_app_prueba(rol="docente"))
+    headers: dict[str, str] = {}
 
     assert client.get("/api/v1/auditoria/eventos", headers=headers).status_code == 403
     assert client.get("/api/v1/auditoria/eventos/exportar", headers=headers).status_code == 403

@@ -1,7 +1,7 @@
 """Reglas de negocio puras para cuentas y roles por DNI (RF04, RF14, AC04)."""
 
 import re
-import secrets
+from datetime import datetime, timedelta, timezone
 
 from .exceptions import (
     CuentaDuplicadaError,
@@ -19,7 +19,6 @@ ROLES_PERMITIDOS: tuple[str, ...] = (
     "Estudiante",
 )
 
-_ALFABETO_CODIGO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 _PATRON_DNI = re.compile(r"^\d{8}$")
 
 
@@ -62,6 +61,42 @@ def validar_cuenta_modificable(rol_objetivo: str) -> None:
         )
 
 
-def generar_codigo_activacion() -> str:
-    """Genera un código de activación alfanumérico de 6 caracteres sin caracteres ambiguos."""
-    return "".join(secrets.choice(_ALFABETO_CODIGO) for _ in range(6))
+
+# --- Permisos de gestión de cuentas (RF14) ---------------------------------------------------------
+
+ROLES_GESTORES: frozenset[str] = frozenset({"Administrador", "Dirección", "Secretaría Académica"})
+_RESERVADOS_A_DIRECCION: frozenset[str] = frozenset({"Administrador", "Dirección"})
+
+
+def puede_gestionar_rol(actor: str, rol_objetivo: str) -> bool:
+    """Administrador, Dirección y Secretaría gestionan cuentas; Secretaría no toca Administrador ni Dirección."""
+    if actor not in ROLES_GESTORES:
+        return False
+    if actor == "Secretaría Académica" and rol_objetivo in _RESERVADOS_A_DIRECCION:
+        return False
+    return True
+
+
+# --- Presentación de cuentas ---------------------------------------------------------------------
+
+_ZONA_LIMA = timezone(timedelta(hours=-5), "America/Lima")  # Perú no usa horario de verano
+_MESES = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+
+
+def separar_nombre_completo(completo: str) -> tuple[str, str]:
+    """Las dos últimas palabras son los apellidos; con dos palabras, una y una."""
+    palabras = completo.split()
+    if len(palabras) <= 2:
+        return palabras[0], " ".join(palabras[1:])
+    return " ".join(palabras[:-2]), " ".join(palabras[-2:])
+
+
+def formatear_ultimo_acceso(momento: datetime | None, *, ahora: datetime) -> str:
+    if momento is None:
+        return "—"
+    local, hoy = momento.astimezone(_ZONA_LIMA), ahora.astimezone(_ZONA_LIMA).date()
+    if local.date() == hoy:
+        return f"Hoy, {local:%H:%M}"
+    if local.date() == hoy - timedelta(days=1):
+        return f"Ayer, {local:%H:%M}"
+    return f"{local.day} {_MESES[local.month - 1]}"

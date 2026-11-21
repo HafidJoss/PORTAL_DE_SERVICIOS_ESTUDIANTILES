@@ -3,6 +3,7 @@
 from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel
 
+from app.core.directorio import registrar_directorio
 from app.core.errores import ProblemDetail, registrar_manejadores_error
 from app.modules.asistencia.router import router as asistencia_router
 from app.modules.auditoria.router import router as auditoria_router
@@ -11,6 +12,7 @@ from app.modules.identidad.router import router as identidad_router
 from app.modules.institucion.router import router as institucion_router
 from app.modules.matriculas.router import router as matriculas_router
 from app.modules.personas.router import router as personas_router
+from app.modules.personas.service import DirectorioPersonasBD
 from app.modules.reportes.router import router as reportes_router
 from app.modules.seguimiento.router import router as seguimiento_router
 
@@ -35,6 +37,8 @@ def crear_app() -> FastAPI:
         },
     )
     registrar_manejadores_error(app)
+    # identidad y core.pertenencia consultan personas sin importarla (inversión de dependencia, ADR-008).
+    registrar_directorio(DirectorioPersonasBD())
 
     api_v1 = APIRouter(prefix="/api/v1")
 
