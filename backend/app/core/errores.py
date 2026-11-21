@@ -57,6 +57,21 @@ def _problem_response(
     )
 
 
+def respuesta_problema(request: Request, error: ErrorAplicacion) -> JSONResponse:
+    """Devuelve un error de dominio como respuesta normal, sin propagar la excepción.
+
+    Sirve cuando la transacción de la petición debe confirmarse aunque la respuesta sea un error
+    (por ejemplo, para conservar el contador de intentos fallidos de ingreso, ADR-004).
+    """
+    return _problem_response(
+        status_code=error.status_code,
+        title=error.title,
+        detail=error.detail,
+        request=request,
+        error_type=error.error_type,
+    )
+
+
 def registrar_manejadores_error(app: FastAPI) -> None:
     """Registra en FastAPI los manejadores globales de RFC 9457."""
 

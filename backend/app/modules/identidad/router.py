@@ -1,132 +1,119 @@
-"""Endpoints contractuales (stub) del módulo de identidad."""
+"""Endpoints de identidad: ingreso, sesión por cookie, activación y contraseña (RF14, RF29, ADR-004)."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import JSONResponse
 
+from app.core.errores import ProblemDetail, respuesta_problema
+
+from .dependencies import (
+    borrar_cookies_sesion,
+    error_http,
+    escribir_cookies_sesion,
+    ip_cliente,
+    obtener_servicio_identidad,
+    obtener_usuario_actual,
+)
+from .exceptions import IdentidadError
 from .schemas import (
     ActivacionIn,
     ActivacionOut,
     AvisoPrivacidadOut,
     CambioContrasenaIn,
-    HijoVinculadoOut,
     LoginIn,
     MensajeOperacionOut,
     SesionOut,
-    UsuarioSesionOut,
 )
+from .service import ServicioIdentidad, UsuarioAutenticado
 
 router = APIRouter(prefix="/identidad", tags=["identidad"])
 
+_RESPUESTAS_INGRESO = {
+    401: {"model": ProblemDetail, "description": "Credenciales inválidas"},
+    403: {"model": ProblemDetail, "description": "Cuenta bloqueada"},
+    429: {"model": ProblemDetail, "description": "Demasiados intentos fallidos"},
+}
 
-def _usuario_demo(dni: str = "72458193") -> UsuarioSesionOut:
-    if dni == "10456723":
-        return UsuarioSesionOut(
-            id="adm-demo-1",
-            dni=dni,
-            nombres="Marco",
-            apellidos="Ayala Sulca",
-            rol="Administrador",
-            institucion="G.U.E. Mariscal Cáceres",
-            alcance="Primaria y Secundaria",
+
+@router.post("/login", response_model=SesionOut, responses=_RESPUESTAS_INGRESO)
+def iniciar_sesion(
+    datos: LoginIn,
+    request: Request,
+    response: Response,
+    servicio: ServicioIdentidad = Depends(obtener_servicio_identidad),
+) -> SesionOut | JSONResponse:
+    """Verifica DNI y contraseña y emite la cookie de sesión `__session` y el token anti-CSRF."""
+    try:
+        emitida = servicio.iniciar_sesion(datos.dni, datos.contrasena, ip=ip_cliente(request))
+    except IdentidadError as error:
+        # Se responde sin propagar la excepción para confirmar el contador de intentos fallidos.
+        return respuesta_problema(request, error_http(error))
+    escribir_cookies_sesion(response, emitida)
+    return SesionOut(autenticado=True, usuario=servicio.obtener_perfil(emitida.usuario_id))
+
+
+@router.post("/activar", response_model=ActivacionOut, responses={422: {"model": ProblemDetail}, 429: {"model": ProblemDetail}})
+def activar_cuenta(
+    datos: ActivacionIn,
+    request: Request,
+    servicio: ServicioIdentidad = Depends(obtener_servicio_identidad),
+) -> ActivacionOut | JSONResponse:
+    """Activa una cuenta pendiente con su código de un solo uso y la aceptación del aviso (RF29)."""
+    try:
+        servicio.activar_cuenta(
+            datos.dni,
+            datos.codigo_activacion,
+            datos.nueva_contrasena,
+            acepta_privacidad=datos.acepta_privacidad,
+            ip=ip_cliente(request),
         )
-    if dni == "40871256":
-        return UsuarioSesionOut(
-            id="apo-demo-1",
-            dni=dni,
-            nombres="Rosa",
-            apellidos="Huamán Ccori",
-            rol="Apoderado",
-            apoderado_id="apo-demo-1",
-            hijos_vinculados=[
-                HijoVinculadoOut(
-                    estudiante_id="est-demo-1",
-                    codigo="05123487210042",
-                    nombres="Luis Ángel",
-                    apellidos="Quispe Huamán",
-                    grado_seccion="3.° de Secundaria B",
-                    iniciales="LQ",
-                    tutor="Prof. Rosa Cárdenas Palomino",
-                ),
-                HijoVinculadoOut(
-                    estudiante_id="est-demo-2",
-                    codigo="05123487210187",
-                    nombres="Sofía",
-                    apellidos="Quispe Huamán",
-                    grado_seccion="1.° de Secundaria A",
-                    iniciales="SQ",
-                    tutor="Prof. Karen Lozano Bendezú",
-                ),
-            ],
-        )
-    if dni == "41257836":
-        return UsuarioSesionOut(
-            id="doc-demo-1",
-            dni=dni,
-            nombres="Julio",
-            apellidos="Gamboa Rojas",
-            rol="Docente",
-            docente_id="doc-demo-1",
-            especialidad="Matemática",
-            nivel_educativo="Secundaria",
-            secciones_a_cargo=["3.° A", "3.° B", "4.° A", "4.° C"],
-        )
-    return UsuarioSesionOut(
-        id="est-demo-1",
-        dni=dni,
-        nombres="Luis Ángel",
-        apellidos="Quispe Huamán",
-        rol="Estudiante",
-        estudiante_id="est-demo-1",
-        codigo_estudiante="05123487210042",
-        grado_seccion="3.° de Secundaria B",
-        tutor="Prof. Rosa Cárdenas Palomino",
-    )
-
-
-@router.post("/login", response_model=SesionOut)
-def iniciar_sesion(datos: LoginIn) -> SesionOut:
-    """Inicia sesión con DNI y contraseña (contrato stub)."""
-    return SesionOut(autenticado=True, usuario=_usuario_demo(datos.dni))
-
-
-@router.post("/activar", response_model=ActivacionOut)
-def activar_cuenta(datos: ActivacionIn) -> ActivacionOut:
-    """Activa una cuenta con código de un solo uso (contrato stub)."""
-    return ActivacionOut(
-        activada=datos.acepta_privacidad,
-        mensaje="Cuenta activada correctamente.",
-    )
+    except IdentidadError as error:
+        return respuesta_problema(request, error_http(error))
+    return ActivacionOut(activada=True, mensaje="Cuenta activada correctamente.")
 
 
 @router.post("/logout", response_model=MensajeOperacionOut)
-def cerrar_sesion() -> MensajeOperacionOut:
-    """Cierra la sesión activa invalidando el token vigente (contrato stub)."""
+def cerrar_sesion(
+    request: Request,
+    response: Response,
+    usuario: UsuarioAutenticado = Depends(obtener_usuario_actual),
+    servicio: ServicioIdentidad = Depends(obtener_servicio_identidad),
+) -> MensajeOperacionOut:
+    """Cierra la sesión en todos los dispositivos (incrementa `versionSesion`)."""
+    servicio.cerrar_sesion(usuario, ip=ip_cliente(request))
+    borrar_cookies_sesion(response)
     return MensajeOperacionOut(mensaje="Sesión cerrada correctamente.")
 
 
 @router.get("/sesion", response_model=SesionOut)
-def obtener_sesion() -> SesionOut:
-    """Devuelve la información del usuario autenticado (contrato stub)."""
-    return SesionOut(autenticado=True, usuario=_usuario_demo())
+def obtener_sesion(
+    usuario: UsuarioAutenticado = Depends(obtener_usuario_actual),
+    servicio: ServicioIdentidad = Depends(obtener_servicio_identidad),
+) -> SesionOut:
+    """Devuelve el perfil del usuario autenticado por la cookie de sesión."""
+    return SesionOut(autenticado=True, usuario=servicio.obtener_perfil(usuario.id))
 
 
 @router.post("/cambiar-contrasena", response_model=MensajeOperacionOut)
-def cambiar_contrasena(datos: CambioContrasenaIn) -> MensajeOperacionOut:
-    """Actualiza la contraseña del usuario autenticado (contrato stub)."""
-    _ = datos.nueva_contrasena
+def cambiar_contrasena(
+    datos: CambioContrasenaIn,
+    request: Request,
+    response: Response,
+    usuario: UsuarioAutenticado = Depends(obtener_usuario_actual),
+    servicio: ServicioIdentidad = Depends(obtener_servicio_identidad),
+) -> MensajeOperacionOut:
+    """Cambia la contraseña propia; invalida las demás sesiones y mantiene la actual."""
+    try:
+        nueva = servicio.cambiar_contrasena(usuario, datos.contrasena_actual, datos.nueva_contrasena, ip=ip_cliente(request))
+    except IdentidadError as error:
+        raise error_http(error) from error
+    escribir_cookies_sesion(response, nueva)
     return MensajeOperacionOut(mensaje="Contraseña actualizada correctamente.")
 
 
 @router.get("/aviso-privacidad", response_model=AvisoPrivacidadOut)
-def obtener_aviso_privacidad() -> AvisoPrivacidadOut:
-    """Devuelve el aviso de privacidad institucional (RF29)."""
-    return AvisoPrivacidadOut(
-        version="2026.1",
-        actualizado_el="2026-03-01",
-        titulo="Aviso de Privacidad y Protección de Datos Personales",
-        contenido=(
-            "La I.E. Emblemática Mariscal Cáceres trata los datos personales "
-            "y académicos de estudiantes y apoderados conforme a la Ley N.º 29733 "
-            "y el D. S. N.º 016-2024-JUS exclusivamente para fines educativos y "
-            "de seguimiento escolar."
-        ),
-    )
+def obtener_aviso_privacidad(servicio: ServicioIdentidad = Depends(obtener_servicio_identidad)) -> AvisoPrivacidadOut:
+    """Devuelve el aviso de privacidad vigente registrado en la base (RF29)."""
+    try:
+        return servicio.aviso_vigente()
+    except IdentidadError as error:
+        raise error_http(error) from error
