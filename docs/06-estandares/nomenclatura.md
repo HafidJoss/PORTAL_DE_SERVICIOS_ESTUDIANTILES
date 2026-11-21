@@ -1,7 +1,7 @@
 # Estándar de Nomenclatura
 
 > **Proyecto:** Portal de Servicios Estudiantiles · **Alcance:** frontend, backend, base de datos y documentación
-> **Estado:** vigente · **Versión:** 2.0
+> **Estado:** vigente · **Versión:** 3.0
 
 ---
 
@@ -45,7 +45,7 @@ Para compatibilidad con React/JSX y TypeScript, únicamente los **símbolos expo
 
 ## 3. Convención del Backend (`backend/`) y otros ámbitos
 
-En Python/FastAPI se aplica **PEP 8 (`snake_case`)** para módulos, carpetas, funciones, variables y archivos de prueba (`test_*.py` requerido por el descubrimiento automático de `pytest`), junto con **`PascalCase`** para clases y esquemas Pydantic.
+En Python/FastAPI se aplica **PEP 8 (`snake_case`)** para módulos, carpetas, funciones, variables y archivos de prueba (`test_*.py` requerido por el descubrimiento automático de `pytest`), junto con **`PascalCase`** para clases y esquemas Pydantic. La única excepción son los atributos de columna en `models.py`, que replican el nombre físico `camelCase` de la base de datos (ver [ADR-010](../01-analisis-de-sistema/07-Decisiones-arquitectonicas.md) y [base-de-datos.md](base-de-datos.md)).
 
 | Ámbito | Convención | Ejemplos válidos | Referencia |
 |---|---|---|---|
@@ -54,7 +54,9 @@ En Python/FastAPI se aplica **PEP 8 (`snake_case`)** para módulos, carpetas, fu
 | **Funciones, variables y endpoints internos** | `snake_case` en español | `crear_app`, `verificar_salud`, `registrar_manejadores_error` | [arquitectura-inicial.md](../02-arquitectura-software/arquitectura-inicial.md) |
 | **Clases y esquemas Pydantic** | `PascalCase` en español + sufijo `In`/`Out` | `SaludOut`, `ErrorAplicacion`, `InicioEstudianteOut` | [arquitectura-inicial.md](../02-arquitectura-software/arquitectura-inicial.md) |
 | **Pruebas en `backend/tests/<modulo>/`** | `test_<tipo>_<contexto>.py` en `snake_case` y español | `test_integracion_salud_y_errores.py`, `test_integracion_contrato_asistencia.py`, `test_unitario_reglas.py` | [tdd.md · Sección 5.1](tdd.md#51-estructura-de-carpetas) |
-| **PostgreSQL / Migraciones** | `snake_case` | `grado_seccion`, `version_sesion` | [enfoque-arquitectonico.md](../02-arquitectura-software/enfoque-arquitectonico.md) |
+| **Atributos de columna en `models.py`** | `camelCase` idéntico a la columna (excepción a PEP 8) | `estudianteId: Mapped[uuid.UUID]`, `versionSesion`, `ocurridoEn` | [base-de-datos.md](base-de-datos.md) |
+| **PostgreSQL / Migraciones** | `camelCase` físico estricto: tablas en singular, PK `id` UUID, FK `<entidad>Id`, `enum<Nombre>` con valores `camelCase`, prefijos `pk/fk/uq/ck/ix` | `anioLectivo`, `gradoSeccion`, `versionSesion`, `fkMatriculaSeccionId`, `ixMatriculaPool`, `enumEstadoTrimestre` | [base-de-datos.md](base-de-datos.md) · [ADR-010](../01-analisis-de-sistema/07-Decisiones-arquitectonicas.md) |
+| **Migraciones de Alembic** | `AAAAMMDD_<rev>_<slug>.py` con slug en `snake_case` | `20261120_0001_esquema_inicial_mvp.py` | [base-de-datos.md](base-de-datos.md) |
 | **Documentación y OpenSpec** | `kebab-case` en español | `fase-01-estudiante-v2-frontend.md`, `identidad-estudiante-web` | [AGENTS.md](../../AGENTS.md) |
 
 ---

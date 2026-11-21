@@ -117,7 +117,7 @@ Los niveles ordenan las llamadas `service` a `service` documentadas en la vista 
 | `matriculas` | `personas`, `institucion` | Registra al estudiante de la nómina y valida su sección | Llamada en memoria al `service` |
 | `evaluacion` | `reportes` | Tras cerrar el trimestre, solicita las libretas por sección sin importar `reportes` (ADR-009) | Tarea en Cloud Tasks vía `core` |
 
-> La matriz completa de dependencias se define junto con el modelo de datos (ver vista modular).
+> Las tablas de cada módulo y las claves foráneas entre módulos están en el [modelo de datos](../03-diseno-de-software/04-modelo-de-datos.md).
 
 ---
 

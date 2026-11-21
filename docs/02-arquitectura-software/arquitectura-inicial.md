@@ -118,7 +118,7 @@ flowchart TB
 
 La API y el servicio de tareas son puntos de entrada de la misma base de código, de modo que las reglas de evaluación no se duplican. Solo `core/` habla con los servicios de Google Cloud.
 
-Los niveles ordenan las llamadas `service` a `service` dibujadas: cada módulo solo llama a los de niveles inferiores. `matriculas` queda por debajo de `evaluacion` y `asistencia`, que consultan la sección de cada estudiante. Las dependencias de `identidad` (permisos) y `auditoria` (registro) son transversales y no se dibujan para no repetirlas. La matriz detallada se completa junto con el modelo de datos.
+Los niveles ordenan las llamadas `service` a `service` dibujadas: cada módulo solo llama a los de niveles inferiores. `matriculas` queda por debajo de `evaluacion` y `asistencia`, que consultan la sección de cada estudiante. Las dependencias de `identidad` (permisos) y `auditoria` (registro) son transversales y no se dibujan para no repetirlas. Las tablas de cada módulo y las claves foráneas entre módulos están en el [modelo de datos](../03-diseno-de-software/04-modelo-de-datos.md).
 
 ---
 

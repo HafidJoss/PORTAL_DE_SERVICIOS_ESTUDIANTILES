@@ -14,7 +14,7 @@ context: |
   - Meta de diseño: unos 1,000 usuarios simultáneos en el uso diario y al publicar libretas, con p95 < 2 s (AC01). El registro docente debe ser rápido desde el celular (AC07).
 
   DOCUMENTACIÓN DE REFERENCIA (leer lo relevante antes de redactar; no copiarla)
-  - docs/01-analisis-de-sistema/: 01 actores, 02 historias (HU), 03 requisitos (RF) con prioridad, 04 atributos de calidad (AC), 05 restricciones (RC), 06 drivers (DA), 07 decisiones (ADR-001 a ADR-009).
+  - docs/01-analisis-de-sistema/: 01 actores, 02 historias (HU), 03 requisitos (RF) con prioridad, 04 atributos de calidad (AC), 05 restricciones (RC), 06 drivers (DA), 07 decisiones (ADR-001 a ADR-010).
   - docs/02-arquitectura-software/: estilo-arquitectonico (despliegue), arquitectura-inicial (módulos y flujos), enfoque-arquitectonico (capas por módulo).
   - docs/03-diseno-de-software/: diseño interno, patrones y principios. docs/04-modelo-c4/: niveles 1 a 4.
   - docs/06-estandares/: estándares obligatorios. El TDD se aplica según docs/06-estandares/tdd.md. Git y GitHub se rigen por docs/06-estandares/git-y-github.md.
@@ -24,6 +24,7 @@ context: |
   - Backend: Python 3.12+, FastAPI, Pydantic, SQLAlchemy, PostgreSQL 16+ (Cloud SQL), Cloud Run, Cloud Tasks (servicio de tareas con la misma imagen), Cloud Storage privado (libretas y actas, URLs firmadas de 15 min; la subida directa queda para cuando vuelva admisión), WeasyPrint (PDF), openpyxl (.xlsx), Secret Manager.
   - Frontend: React + TypeScript + Vite en Firebase Hosting, TanStack Query, cliente TypeScript generado con Orval desde el contrato OpenAPI (no se edita a mano).
   - No hay Redis ni caché en servidor (ADR-006): un endpoint agregado en seguimiento lee actividades, niveles y asistencia con índices por (estudiante, trimestre), paginación por cursor y caché del cliente. No hay tabla consolidada por trimestre; solo se guarda la situación final anual.
+  - Base de datos (ADR-010): nombres físicos en camelCase (tablas en singular, PK id UUID, FK <entidad>Id, enum<Nombre> con valores camelCase, prefijos pk/fk/uq/ck/ix); estándar en docs/06-estandares/base-de-datos.md y modelo en docs/03-diseno-de-software/04-modelo-de-datos.md.
   - Migraciones: Alembic. Pruebas: pytest; PostgreSQL real con testcontainers para repository y API. Calidad: ruff e import-linter (se configuran en el cambio bootstrap-backend).
 
   ARQUITECTURA (ADR-008)
@@ -33,7 +34,7 @@ context: |
   - Las reglas complejas (nivel sugerido, conclusiones, promoción, transiciones de estado) son funciones puras en reglas.py, probables sin base de datos.
   - Un módulo solo llama al service de otro, nunca a su repository ni a sus tablas. Una transacción por petición con un único commit al final. Sin ciclos entre módulos; no agregar dependencias nuevas sin actualizar arquitectura-inicial.md.
   - El backend nunca devuelve modelos SQLAlchemy: usa esquemas de entrada y salida separados (ej. NotaCreate, NotaOut).
-  - Seguridad (ADR-004): contraseña con argon2, JWT de 30 minutos renovable con máximo de 8 horas en la cookie httpOnly __session, version_sesion que invalida tokens al salir o restablecer, protección CSRF y límite de intentos de inicio de sesión.
+  - Seguridad (ADR-004): contraseña con argon2, JWT de 30 minutos renovable con máximo de 8 horas en la cookie httpOnly __session, versionSesion que invalida tokens al salir o restablecer, protección CSRF y límite de intentos de inicio de sesión.
   - Auditoría append-only escrita desde el service dentro de la misma transacción; el rol de la aplicación no tiene UPDATE ni DELETE sobre la bitácora; la IP sale de la posición confiable de X-Forwarded-For. Sesiones, visualizaciones, importaciones y exportaciones van a logs estructurados por al menos 2 años (ADR-005).
   - Resultados y niveles con bloqueo optimista (columna version). Las tareas asíncronas son idempotentes y se encolan después del commit (ADR-003).
 
@@ -49,17 +50,17 @@ context: |
   - SIAGIE sin integración por API (RC06): el portal carga su nómina y llena la plantilla Excel que él genera. Fuera de alcance (RC08): matrícula, admisión, traslados y mesa de partes (versiones siguientes), pagos y procesos financieros, subida de trabajos o documentos adjuntos, biometría, LMS, chat en tiempo real e integración API con SIAGIE.
 
   TRAZABILIDAD
-  - Usar solo IDs existentes (HU01-HU17, RF01-RF31, AC01-AC07, RC01-RC08, DA01-DA07, ADR-001 a ADR-009). No construir RF marcados como Pospuesto. Si un cambio necesita un requisito nuevo, proponer agregarlo a docs/01-analisis-de-sistema/ en el mismo cambio.
+  - Usar solo IDs existentes (HU01-HU17, RF01-RF31, AC01-AC07, RC01-RC08, DA01-DA07, ADR-001 a ADR-010). No construir RF marcados como Pospuesto. Si un cambio necesita un requisito nuevo, proponer agregarlo a docs/01-analisis-de-sistema/ en el mismo cambio.
   - El dominio de cada spec es un módulo: openspec/specs/<modulo>/spec.md.
 
 rules:
   proposal:
     - Indicar qué HU, RF y AC atiende, el módulo propietario y qué queda fuera de alcance (RC08).
     - Un cambio, una intención que se pueda decir en una frase; preferir un corte vertical (contrato OpenAPI, backend y, si aplica, la feature del frontend).
-    - No contradecir ADR-001 a ADR-009; si el cambio los contradice, proponer un ADR nuevo o modificado en lugar de ignorarlos.
+    - No contradecir ADR-001 a ADR-010; si el cambio los contradice, proponer un ADR nuevo o modificado en lugar de ignorarlos.
     - Si el cambio depende de algo sin definir en la documentación (por ejemplo, el formato de la plantilla SIAGIE de RC06), declararlo como bloqueo y no inventar la regla.
   specs:
-    - La ruta de la spec es specs/<modulo>/spec.md, con el nombre exacto del módulo.
+    - La ruta de la spec es specs/<modulo>/spec.md, con el nombre exacto del módulo. Excepción: las capacidades transversales plataforma-web (contrato y salud de la API) y base-de-datos (esquema físico y migraciones de core); base-de-datos puede describir tablas, columnas e índices porque ese es su comportamiento verificable.
     - Un requirement por comportamiento observable, con los IDs entre paréntesis en el título (por ejemplo, el requirement "Cambio de estado del trimestre (RF05, HU09)").
     - Cada requirement con al menos un escenario GIVEN/WHEN/THEN, más escenarios de error y de permisos (rol incorrecto, pertenencia, trimestre cerrado, datos fuera de rango).
     - Si el requirement modifica un dato auditado (RF18), incluir un escenario de auditoría (fecha, hora, usuario, IP y valores).
