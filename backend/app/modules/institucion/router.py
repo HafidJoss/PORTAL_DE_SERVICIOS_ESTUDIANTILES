@@ -3,8 +3,10 @@
 from copy import deepcopy
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 
+from app.modules.identidad.dependencies import exigir_roles
+from app.modules.identidad.service import UsuarioAutenticado
 from app.core.errores import ErrorAplicacion
 from app.modules.auditoria.registro_stub import registrar_evento_auditoria
 from app.modules.matriculas.nomina_stub import contar_estudiantes_en_seccion
@@ -192,19 +194,8 @@ def reiniciar_estado_institucion() -> None:
     _trimestres_memoria = deepcopy(_TRIMESTRES_BASE)
 
 
-def _exigir_rol_administrador(
-    x_rol_usuario: str | None = Header(default="Administrador", alias="X-Rol-Usuario"),
-) -> str:
-    """Guardia contractual de rol Administrador (AC04, RF05)."""
-    rol = (x_rol_usuario or "Administrador").strip()
-    if rol != "Administrador":
-        raise ErrorAplicacion(
-            title="Acceso denegado",
-            detail="Solo el rol Administrador puede ejecutar operaciones institucionales.",
-            status_code=403,
-            error_type="https://portal.mariscal.edu.pe/problemas/acceso-denegado",
-        )
-    return rol
+# Guardia por sesión (ADR-004): reemplaza el header X-Rol-Usuario, que el cliente podía falsificar.
+_exigir_rol_administrador = exigir_roles("administrador")
 
 
 def _ip_cliente(request: Request) -> str:
@@ -260,7 +251,7 @@ def _serializar_trimestre(t: dict[str, Any], pendientes_cierre: int) -> Trimestr
 
 @router.get("/tablero-admin", response_model=TableroAdminOut)
 def obtener_tablero_admin(
-    _: str = Depends(_exigir_rol_administrador),
+    _: UsuarioAutenticado = Depends(_exigir_rol_administrador),
 ) -> TableroAdminOut:
     """Devuelve KPIs, bandeja de solicitudes, trimestre actual y avance por sección."""
     actual = _trimestre_actual_dict()
@@ -290,7 +281,7 @@ def obtener_tablero_admin(
 @router.patch("/solicitudes/{solicitud_id}/atender", response_model=SolicitudAdminOut)
 def atender_solicitud_admin(
     solicitud_id: str,
-    _: str = Depends(_exigir_rol_administrador),
+    _: UsuarioAutenticado = Depends(_exigir_rol_administrador),
 ) -> SolicitudAdminOut:
     """Marca una solicitud operativa como atendida."""
     for solicitud in _solicitudes_memoria:
@@ -308,7 +299,7 @@ def atender_solicitud_admin(
 
 @router.get("/trimestres", response_model=ListaTrimestresOut)
 def listar_trimestres_admin(
-    _: str = Depends(_exigir_rol_administrador),
+    _: UsuarioAutenticado = Depends(_exigir_rol_administrador),
 ) -> ListaTrimestresOut:
     """Lista los trimestres del año escolar 2026 y su estado vigente."""
     actual = _trimestre_actual_dict()
@@ -326,7 +317,7 @@ def ejecutar_transicion_trimestre(
     trimestre_id: int,
     datos: TransicionTrimestreIn,
     request: Request,
-    _: str = Depends(_exigir_rol_administrador),
+    _: UsuarioAutenticado = Depends(_exigir_rol_administrador),
 ) -> TrimestreAdminOut:
     """Avanza o reabre un trimestre aplicando reglas puras y registrando auditoría (RF05, RF18, RF30)."""
     trimestre = next((t for t in _trimestres_memoria if t["id"] == trimestre_id), None)
@@ -395,7 +386,7 @@ def ejecutar_transicion_trimestre(
 def publicar_libreta_trimestre(
     trimestre_id: int,
     request: Request,
-    _: str = Depends(_exigir_rol_administrador),
+    _: UsuarioAutenticado = Depends(_exigir_rol_administrador),
 ) -> TrimestreAdminOut:
     """Publica la libreta de un trimestre cerrado y registra auditoría (RF27, RF18)."""
     trimestre = next((t for t in _trimestres_memoria if t["id"] == trimestre_id), None)
@@ -448,7 +439,7 @@ def _serializar_seccion(sec: dict[str, Any]) -> SeccionAdminOut:
 def listar_secciones_admin(
     nivel: NivelCatalogo = Query(default="Secundaria"),
     grado: int = Query(default=1, ge=1, le=6),
-    _: str = Depends(_exigir_rol_administrador),
+    _: UsuarioAutenticado = Depends(_exigir_rol_administrador),
 ) -> ListaSeccionesOut:
     """Lista secciones de un nivel y grado, letras libres A–P y opciones de personal."""
     secciones = obtener_secciones_memoria()
@@ -479,7 +470,7 @@ def listar_secciones_admin(
 def crear_seccion_admin(
     datos: SeccionCreateIn,
     request: Request,
-    _: str = Depends(_exigir_rol_administrador),
+    _: UsuarioAutenticado = Depends(_exigir_rol_administrador),
 ) -> SeccionAdminOut:
     """Crea una nueva sección escolar validando letra disponible A–P (RF03, RF18)."""
     secciones = obtener_secciones_memoria()
@@ -534,7 +525,7 @@ def actualizar_personal_seccion(
     seccion_id: str,
     datos: SeccionUpdateIn,
     request: Request,
-    _: str = Depends(_exigir_rol_administrador),
+    _: UsuarioAutenticado = Depends(_exigir_rol_administrador),
 ) -> SeccionAdminOut:
     """Actualiza el tutor(a) y/o auxiliar de una sección registrando auditoría."""
     sec = obtener_seccion_por_id(seccion_id)
@@ -574,7 +565,7 @@ def actualizar_personal_seccion(
 def eliminar_seccion_admin(
     seccion_id: str,
     request: Request,
-    _: str = Depends(_exigir_rol_administrador),
+    _: UsuarioAutenticado = Depends(_exigir_rol_administrador),
 ) -> EliminacionSeccionOut:
     """Elimina una sección solo si no tiene estudiantes asignados (RF03, RF18)."""
     sec = obtener_seccion_por_id(seccion_id)
@@ -616,7 +607,7 @@ def eliminar_seccion_admin(
 @router.get("/asignaturas", response_model=CatalogoAsignaturasOut)
 def listar_asignaturas_cneb(
     nivel: NivelAsignaturas = Query(default="Secundaria"),
-    _: str = Depends(_exigir_rol_administrador),
+    _: UsuarioAutenticado = Depends(_exigir_rol_administrador),
 ) -> CatalogoAsignaturasOut:
     """Devuelve las asignaturas oficiales y sus competencias CNEB por nivel (RF03)."""
     crudo = ASIGNATURAS_CNEB.get(nivel, [])
@@ -642,7 +633,7 @@ def listar_asignaturas_cneb(
 @router.get("/asignaciones", response_model=ListaAsignacionesOut)
 def listar_asignaciones_docentes(
     seccion_id: str = Query(default="S3B"),
-    _: str = Depends(_exigir_rol_administrador),
+    _: UsuarioAutenticado = Depends(_exigir_rol_administrador),
 ) -> ListaAsignacionesOut:
     """Lista la plana docente titular y suplente por asignatura de una sección."""
     sec = obtener_seccion_por_id(seccion_id)
@@ -683,7 +674,7 @@ def listar_asignaciones_docentes(
 def actualizar_asignacion_docente(
     datos: AsignacionDocenteUpdateIn,
     request: Request,
-    _: str = Depends(_exigir_rol_administrador),
+    _: UsuarioAutenticado = Depends(_exigir_rol_administrador),
 ) -> AsignacionDocenteOut:
     """Actualiza el docente titular y/o suplente de una asignatura y registra auditoría."""
     sec = obtener_seccion_por_id(datos.seccion_id)

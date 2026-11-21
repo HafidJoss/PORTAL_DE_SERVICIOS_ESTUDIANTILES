@@ -1,9 +1,9 @@
 """Endpoints contractuales (stub) del módulo de seguimiento."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.core.errores import ErrorAplicacion
-from app.core.pertenencia import validar_pertenencia_apoderado
+from app.core.pertenencia import VerificadorPertenencia, obtener_verificador_pertenencia
 
 from .schemas import (
     AlertaDocenteOut,
@@ -146,9 +146,10 @@ def marcar_novedades_vistas(estudiante_id: str) -> NovedadesVistoOut:
 def listar_cursos_estudiante(
     estudiante_id: str,
     apoderado_id: str | None = None,
+    verificar_pertenencia: VerificadorPertenencia = Depends(obtener_verificador_pertenencia),
 ) -> ListaCursosOut:
     """Devuelve la lista de cursos del estudiante contextualizada por menor (RF04, DA05)."""
-    validar_pertenencia_apoderado(apoderado_id, estudiante_id)
+    verificar_pertenencia(apoderado_id, estudiante_id)
     if estudiante_id == "est-demo-2":
         return ListaCursosOut(
             grado_seccion="1.° de Secundaria A",
@@ -205,9 +206,10 @@ def obtener_detalle_curso(
     estudiante_id: str,
     asignatura_id: str,
     apoderado_id: str | None = None,
+    verificar_pertenencia: VerificadorPertenencia = Depends(obtener_verificador_pertenencia),
 ) -> CursoDetalleOut:
     """Devuelve el detalle del curso con novedades, competencias y plana docente (RF04, DA05)."""
-    validar_pertenencia_apoderado(apoderado_id, estudiante_id)
+    verificar_pertenencia(apoderado_id, estudiante_id)
     if estudiante_id == "est-demo-2" and asignatura_id == "cta":
         return CursoDetalleOut(
             asignatura_id="cta",
@@ -876,26 +878,19 @@ def _construir_bandeja_apoderado(estudiante_id: str) -> list[MensajeBandejaApode
     ]
 
 
-def _validar_pertenencia_apoderado(apoderado_id: str, estudiante_id: str | None = None) -> None:
-    """Garantiza DA05: el apoderado solo accede a sus propios hijos vinculados."""
-    if apoderado_id != "apo-demo-1" or (
-        estudiante_id is not None and estudiante_id not in _APODERADO_HIJOS_DEMO
-    ):
-        raise ErrorAplicacion(
-            title="Acceso no autorizado",
-            detail="El estudiante solicitado no está vinculado a este apoderado.",
-            status_code=403,
-        )
-
-
 @router.get(
     "/apoderados/{apoderado_id}/hijos/{estudiante_id}/inicio",
     response_model=InicioApoderadoOut,
 )
-def obtener_inicio_apoderado(apoderado_id: str, estudiante_id: str) -> InicioApoderadoOut:
+def obtener_inicio_apoderado(
+    apoderado_id: str,
+    estudiante_id: str,
+    verificar_pertenencia: VerificadorPertenencia = Depends(obtener_verificador_pertenencia),
+) -> InicioApoderadoOut:
     """Devuelve bandeja, entregas y resumen de asistencia del hijo vinculado activo (RF01, DA05)."""
-    _validar_pertenencia_apoderado(apoderado_id, estudiante_id)
-    hijo = _APODERADO_HIJOS_DEMO[estudiante_id]
+    verificar_pertenencia(apoderado_id, estudiante_id)
+    # Transición (Fase 5): hasta migrar seguimiento, los ids reales usan el primer perfil de demostración.
+    hijo = _APODERADO_HIJOS_DEMO.get(estudiante_id) or next(iter(_APODERADO_HIJOS_DEMO.values()))
     bandeja = _construir_bandeja_apoderado(estudiante_id)
     return InicioApoderadoOut(
         apoderado_id=apoderado_id,
@@ -916,10 +911,12 @@ def obtener_inicio_apoderado(apoderado_id: str, estudiante_id: str) -> InicioApo
     response_model=OperacionBandejaOut,
 )
 def confirmar_lectura_comunicado_apoderado(
-    apoderado_id: str, comunicado_id: str
+    apoderado_id: str,
+    comunicado_id: str,
+    verificar_pertenencia: VerificadorPertenencia = Depends(obtener_verificador_pertenencia),
 ) -> OperacionBandejaOut:
     """Registra la confirmación de lectura de un comunicado institucional (RF25, DA05)."""
-    _validar_pertenencia_apoderado(apoderado_id)
+    verificar_pertenencia(apoderado_id, None)
     if comunicado_id not in _COMUNICADOS_APODERADO_IDS:
         raise ErrorAplicacion(
             title="Comunicado no encontrado",

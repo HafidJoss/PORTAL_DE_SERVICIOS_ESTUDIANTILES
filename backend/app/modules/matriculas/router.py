@@ -2,8 +2,10 @@
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Depends, Request
 
+from app.modules.identidad.dependencies import exigir_roles
+from app.modules.identidad.service import UsuarioAutenticado
 from app.core.errores import ErrorAplicacion
 from app.modules.auditoria.registro_stub import registrar_evento_auditoria
 from app.modules.institucion.catalogo_stub import (
@@ -43,18 +45,8 @@ _AREAS_RESUMEN = [
 _NIVELES_CICLO: tuple[str, ...] = ("A", "AD", "A", "B", "A")
 
 
-def _exigir_rol_administrador(
-    x_rol_usuario: str | None = Header(default="Administrador", alias="X-Rol-Usuario"),
-) -> str:
-    rol = (x_rol_usuario or "Administrador").strip()
-    if rol != "Administrador":
-        raise ErrorAplicacion(
-            title="Acceso denegado",
-            detail="Solo el rol Administrador puede gestionar la nómina de matrículas.",
-            status_code=403,
-            error_type="https://portal.mariscal.edu.pe/problemas/acceso-denegado",
-        )
-    return rol
+# Guardia por sesión (ADR-004): reemplaza el header X-Rol-Usuario, que el cliente podía falsificar.
+_exigir_rol_administrador = exigir_roles("administrador")
 
 
 def _ip_cliente(request: Request) -> str:
@@ -96,7 +88,7 @@ def _serializar_estudiante_seccion(est: dict[str, Any], tutor: str) -> Estudiant
 
 @router.get("/sin-seccion", response_model=PoolSinSeccionOut)
 def listar_estudiantes_sin_seccion(
-    _: str = Depends(_exigir_rol_administrador),
+    _: UsuarioAutenticado = Depends(_exigir_rol_administrador),
 ) -> PoolSinSeccionOut:
     """Devuelve los estudiantes de la nómina SIAGIE pendientes de asignación."""
     pool = obtener_pool_memoria()
@@ -119,7 +111,7 @@ def listar_estudiantes_sin_seccion(
 @router.get("/secciones/{seccion_id}/estudiantes", response_model=NominaSeccionOut)
 def listar_estudiantes_seccion(
     seccion_id: str,
-    _: str = Depends(_exigir_rol_administrador),
+    _: UsuarioAutenticado = Depends(_exigir_rol_administrador),
 ) -> NominaSeccionOut:
     """Devuelve la nómina ordenada de estudiantes de una sección con su resumen."""
     seccion = obtener_seccion_por_id(seccion_id)
@@ -161,7 +153,7 @@ def listar_estudiantes_seccion(
 def asignar_estudiante_desde_pool(
     datos: AsignarDesdePoolIn,
     request: Request,
-    _: str = Depends(_exigir_rol_administrador),
+    _: UsuarioAutenticado = Depends(_exigir_rol_administrador),
 ) -> EstudianteNominaSeccionOut:
     """Asigna un estudiante del pool Sin sección a una sección del grado correspondiente."""
     pool = obtener_pool_memoria()
@@ -226,7 +218,7 @@ def mover_estudiante_seccion(
     estudiante_id: str,
     datos: MoverEstudianteIn,
     request: Request,
-    _: str = Depends(_exigir_rol_administrador),
+    _: UsuarioAutenticado = Depends(_exigir_rol_administrador),
 ) -> MoverEstudianteOut:
     """Mueve a un estudiante a otra sección del mismo grado o lo retira al pool ('__pool')."""
     origen = obtener_seccion_por_id(datos.seccion_origen_id)
@@ -329,7 +321,7 @@ def cambiar_estado_estudiante(
     estudiante_id: str,
     datos: CambiarEstadoEstudianteIn,
     request: Request,
-    _: str = Depends(_exigir_rol_administrador),
+    _: UsuarioAutenticado = Depends(_exigir_rol_administrador),
 ) -> EstudianteNominaSeccionOut:
     """Actualiza el estado (Activo, Retirado, Trasladado) de un estudiante en su sección."""
     seccion = obtener_seccion_por_id(datos.seccion_id)

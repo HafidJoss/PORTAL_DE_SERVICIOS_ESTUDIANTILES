@@ -1,10 +1,9 @@
 # Spec: plataforma-web · Requirement: Endpoint de verificación de salud y contratos OpenAPI (RC03, AC06)
-from app.main import crear_app
-from tests.conftest import crear_cliente
+from tests.conftest import crear_app_prueba, crear_cliente
 
 
 def test_health_responde_200_con_estado_operativo():
-    client = crear_cliente(crear_app())
+    client = crear_cliente(crear_app_prueba())
 
     resp = client.get("/api/v1/health")
 
@@ -13,7 +12,7 @@ def test_health_responde_200_con_estado_operativo():
 
 
 def test_ruta_inexistente_responde_404_en_formato_problem_details():
-    client = crear_cliente(crear_app())
+    client = crear_cliente(crear_app_prueba())
 
     resp = client.get("/api/v1/ruta-que-no-existe")
 
@@ -26,7 +25,7 @@ def test_ruta_inexistente_responde_404_en_formato_problem_details():
 
 
 def test_error_de_validacion_responde_422_en_formato_problem_details():
-    app = crear_app()
+    app = crear_app_prueba()
 
     @app.get("/api/v1/_test-validacion/{numero}")
     def _ruta_test(numero: int):
@@ -45,7 +44,7 @@ def test_error_de_validacion_responde_422_en_formato_problem_details():
 
 
 def test_openapi_expone_las_18_rutas_base_de_estudiante_v2():
-    client = crear_cliente(crear_app())
+    client = crear_cliente(crear_app_prueba())
 
     resp = client.get("/openapi.json")
 

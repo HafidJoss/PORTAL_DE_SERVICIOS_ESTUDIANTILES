@@ -1,10 +1,9 @@
 # Spec: plataforma-web · Requirement: Endpoint de verificación de salud y contratos OpenAPI (RC03, AC06)
-from app.main import crear_app
-from tests.conftest import crear_cliente
+from tests.conftest import crear_app_prueba, crear_cliente
 
 
 def test_reportes_libretas_y_url_firmada_de_descarga():
-    client = crear_cliente(crear_app())
+    client = crear_cliente(crear_app_prueba())
 
     libretas = client.get("/api/v1/reportes/estudiantes/est-demo-1/libretas")
     assert libretas.status_code == 200
@@ -20,7 +19,7 @@ def test_reportes_libretas_y_url_firmada_de_descarga():
 
 # Spec: reportes · Requirement: Verificación y descarga firmada SIAGIE y Actas preliminares docentes
 def test_reportes_docente_siagie_resumen_y_descarga_firmada():
-    client = crear_cliente(crear_app())
+    client = crear_cliente(crear_app_prueba())
 
     resumen = client.get("/api/v1/reportes/docentes/doc-demo-1/siagie")
     assert resumen.status_code == 200
@@ -60,7 +59,7 @@ def test_reportes_docente_siagie_resumen_y_descarga_firmada():
 
 # Spec: reportes · Requirement: Consulta y descarga temporal firmada de libreta multi-hijo para el apoderado (RF15, RF27, RF28, RC05, DA05)
 def test_reportes_libretas_multi_hijo_y_pertenencia_apoderado():
-    client = crear_cliente(crear_app())
+    client = crear_cliente(crear_app_prueba())
 
     lib_2 = client.get(
         "/api/v1/reportes/estudiantes/est-demo-2/libretas?apoderado_id=apo-demo-1"

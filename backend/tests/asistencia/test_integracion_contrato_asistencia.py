@@ -1,10 +1,9 @@
 # Spec: plataforma-web · Requirement: Endpoint de verificación de salud y contratos OpenAPI (RC03, AC06)
-from app.main import crear_app
-from tests.conftest import crear_cliente
+from tests.conftest import crear_app_prueba, crear_cliente
 
 
 def test_asistencia_mensual_responde_kpis_calendario_e_incidencias():
-    client = crear_cliente(crear_app())
+    client = crear_cliente(crear_app_prueba())
 
     resp = client.get("/api/v1/asistencia/estudiantes/est-demo-1?mes=11&anio=2026")
 
@@ -19,7 +18,7 @@ def test_asistencia_mensual_responde_kpis_calendario_e_incidencias():
 
 # Spec: asistencia · Requirement: Consulta multi-hijo de asistencia mensual y envío de justificaciones escritas del apoderado (RF20, HU16, DA05, RC08)
 def test_asistencia_apoderado_multi_hijo_y_justificaciones():
-    client = crear_cliente(crear_app())
+    client = crear_cliente(crear_app_prueba())
 
     hijo_1 = client.get(
         "/api/v1/asistencia/estudiantes/est-demo-1?mes=11&anio=2026&apoderado_id=apo-demo-1"

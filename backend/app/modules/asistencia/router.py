@@ -1,9 +1,9 @@
 """Endpoints contractuales (stub) del módulo de asistencia."""
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Depends, Query, status
 
 from app.core.errores import ErrorAplicacion
-from app.core.pertenencia import validar_pertenencia_apoderado
+from app.core.pertenencia import VerificadorPertenencia, obtener_verificador_pertenencia
 
 from .schemas import (
     AsistenciaMesOut,
@@ -58,9 +58,10 @@ def obtener_asistencia_mensual(
     mes: int = Query(default=11, ge=1, le=12),
     anio: int = Query(default=2026, ge=2020, le=2100),
     apoderado_id: str | None = None,
+    verificar_pertenencia: VerificadorPertenencia = Depends(obtener_verificador_pertenencia),
 ) -> AsistenciaMesOut:
     """Devuelve KPIs, calendario mensual e incidencias de asistencia (RF20, DA05)."""
-    validar_pertenencia_apoderado(apoderado_id, estudiante_id)
+    verificar_pertenencia(apoderado_id, estudiante_id)
     if estudiante_id == "est-demo-2":
         return AsistenciaMesOut(
             estudiante_id=estudiante_id,
@@ -110,9 +111,10 @@ def enviar_justificacion_asistencia(
     apoderado_id: str,
     estudiante_id: str,
     datos: JustificacionCreateIn,
+    verificar_pertenencia: VerificadorPertenencia = Depends(obtener_verificador_pertenencia),
 ) -> JustificacionOut:
     """Registra una justificación escrita enviada por el apoderado al auxiliar (RF20, RC08, DA05)."""
-    validar_pertenencia_apoderado(apoderado_id, estudiante_id)
+    verificar_pertenencia(apoderado_id, estudiante_id)
     incidencias = {inc.id: inc for inc in _incidencias_demo(estudiante_id)}
     incidencia = incidencias.get(datos.incidencia_id)
     if incidencia is None:

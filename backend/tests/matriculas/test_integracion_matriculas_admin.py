@@ -1,21 +1,20 @@
 # Spec: matriculas · Requirement: Pool sin sección, nómina por sección, movimiento y estado escolar (RF18, RF21, HU13, AC04)
 """Pruebas de integración de matrículas y nómina por sección (RF18, RF21, HU13, AC04)."""
 
-from app.main import crear_app
 from app.modules.auditoria.registro_stub import (
     listar_eventos_auditoria,
     reiniciar_eventos_auditoria,
 )
 from app.modules.institucion.catalogo_stub import reiniciar_catalogo_institucion
 from app.modules.matriculas.nomina_stub import reiniciar_nomina_matriculas
-from tests.conftest import crear_cliente
+from tests.conftest import crear_app_prueba, crear_cliente
 
 
 def _preparar_cliente():
     reiniciar_catalogo_institucion()
     reiniciar_nomina_matriculas()
     reiniciar_eventos_auditoria()
-    return crear_cliente(crear_app())
+    return crear_cliente(crear_app_prueba())
 
 
 def test_pool_sin_seccion_y_asignacion_validada_por_grado():
@@ -88,8 +87,8 @@ def test_estudiantes_seccion_resumen_mover_y_cambiar_estado():
 
 
 def test_matriculas_rechaza_403_a_roles_no_administradores():
-    client = _preparar_cliente()
-    headers = {"X-Rol-Usuario": "Apoderado"}
+    client = crear_cliente(crear_app_prueba(rol="apoderado"))
+    headers: dict[str, str] = {}
 
     assert client.get("/api/v1/matriculas/sin-seccion", headers=headers).status_code == 403
     assert (

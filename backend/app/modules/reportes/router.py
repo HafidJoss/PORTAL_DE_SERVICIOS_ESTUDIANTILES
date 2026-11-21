@@ -1,9 +1,9 @@
 """Endpoints contractuales (stub) del módulo de reportes."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.core.errores import ErrorAplicacion
-from app.core.pertenencia import validar_pertenencia_apoderado
+from app.core.pertenencia import VerificadorPertenencia, obtener_verificador_pertenencia
 
 from .schemas import (
     AreaLibretaOut,
@@ -25,9 +25,10 @@ router = APIRouter(prefix="/reportes", tags=["reportes"])
 def obtener_libretas_estudiante(
     estudiante_id: str,
     apoderado_id: str | None = None,
+    verificar_pertenencia: VerificadorPertenencia = Depends(obtener_verificador_pertenencia),
 ) -> LibretasOut:
     """Devuelve las libretas trimestrales y situación final (contrato stub, DA05)."""
-    validar_pertenencia_apoderado(apoderado_id, estudiante_id)
+    verificar_pertenencia(apoderado_id, estudiante_id)
     if estudiante_id == "est-demo-2":
         areas_demo = [
             AreaLibretaOut(
@@ -108,9 +109,10 @@ def obtener_url_descarga_libreta(
     estudiante_id: str,
     trimestre_id: int,
     apoderado_id: str | None = None,
+    verificar_pertenencia: VerificadorPertenencia = Depends(obtener_verificador_pertenencia),
 ) -> UrlDescargaOut:
     """Devuelve una URL firmada temporal de 15 min para descargar el PDF (RC05, DA05)."""
-    validar_pertenencia_apoderado(apoderado_id, estudiante_id)
+    verificar_pertenencia(apoderado_id, estudiante_id)
     return UrlDescargaOut(
         url_firmada=f"https://storage.googleapis.com/portal-mariscal-stub/libreta-{estudiante_id}-t{trimestre_id}.pdf?X-Goog-Expires=900",
         expira_en_segundos=900,

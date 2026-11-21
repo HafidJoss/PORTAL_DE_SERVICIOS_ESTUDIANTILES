@@ -1,21 +1,20 @@
 # Spec: institucion · Requirement: Gestión de secciones, catálogo CNEB y asignaciones docentes (RF03, RF18, HU08, AC04)
 """Pruebas de integración del catálogo escolar en institución (RF03, RF18, HU08, AC04)."""
 
-from app.main import crear_app
 from app.modules.auditoria.registro_stub import (
     listar_eventos_auditoria,
     reiniciar_eventos_auditoria,
 )
 from app.modules.institucion.catalogo_stub import reiniciar_catalogo_institucion
 from app.modules.matriculas.nomina_stub import reiniciar_nomina_matriculas
-from tests.conftest import crear_cliente
+from tests.conftest import crear_app_prueba, crear_cliente
 
 
 def _preparar_cliente():
     reiniciar_catalogo_institucion()
     reiniciar_nomina_matriculas()
     reiniciar_eventos_auditoria()
-    return crear_cliente(crear_app())
+    return crear_cliente(crear_app_prueba())
 
 
 def test_secciones_listar_crear_editar_y_eliminar_vacia_con_auditoria():
@@ -115,8 +114,8 @@ def test_asignaturas_cneb_y_asignaciones_docentes_con_alerta_licencia():
 
 
 def test_catalogo_rechaza_403_a_roles_no_administradores():
-    client = _preparar_cliente()
-    headers = {"X-Rol-Usuario": "Docente"}
+    client = crear_cliente(crear_app_prueba(rol="docente"))
+    headers: dict[str, str] = {}
 
     assert client.get("/api/v1/institucion/secciones", headers=headers).status_code == 403
     assert client.get("/api/v1/institucion/asignaturas", headers=headers).status_code == 403

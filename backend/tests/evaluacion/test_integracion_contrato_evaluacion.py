@@ -1,10 +1,9 @@
 # Spec: plataforma-web · Requirement: Endpoint de verificación de salud y contratos OpenAPI (RC03, AC06)
-from app.main import crear_app
-from tests.conftest import crear_cliente
+from tests.conftest import crear_app_prueba, crear_cliente
 
 
 def test_evaluacion_calificaciones_responde_niveles_y_conclusiones():
-    client = crear_cliente(crear_app())
+    client = crear_cliente(crear_app_prueba())
 
     resp = client.get("/api/v1/evaluacion/estudiantes/est-demo-1/calificaciones")
 
@@ -15,7 +14,7 @@ def test_evaluacion_calificaciones_responde_niveles_y_conclusiones():
 
 
 def test_evaluacion_actividades_diferencia_trabajo_y_sesion_clase():
-    client = crear_cliente(crear_app())
+    client = crear_cliente(crear_app_prueba())
 
     resp = client.get("/api/v1/evaluacion/estudiantes/est-demo-1/actividades")
 
@@ -26,7 +25,7 @@ def test_evaluacion_actividades_diferencia_trabajo_y_sesion_clase():
 
 
 def test_evaluacion_mensajes_lectura_y_respuesta_en_hilo():
-    client = crear_cliente(crear_app())
+    client = crear_cliente(crear_app_prueba())
 
     lista = client.get("/api/v1/evaluacion/estudiantes/est-demo-1/mensajes")
     assert lista.status_code == 200
@@ -52,7 +51,7 @@ def test_evaluacion_mensajes_lectura_y_respuesta_en_hilo():
 
 # Spec: evaluacion · Requirement: Registro de sesiones de clase, criterios y Nota del día
 def test_evaluacion_docente_panel_y_sesiones_k1_k4():
-    client = crear_cliente(crear_app())
+    client = crear_cliente(crear_app_prueba())
 
     panel = client.get("/api/v1/evaluacion/docentes/doc-demo-1/secciones/3B/clases")
     assert panel.status_code == 200
@@ -98,7 +97,7 @@ def test_evaluacion_docente_panel_y_sesiones_k1_k4():
 
 # Spec: evaluacion · Scenario: Bloqueo de publicación por criterios incompletos
 def test_evaluacion_docente_guardado_y_validacion_notas_sesion():
-    client = crear_cliente(crear_app())
+    client = crear_cliente(crear_app_prueba())
 
     incompleta = client.put(
         "/api/v1/evaluacion/docentes/doc-demo-1/secciones/3B/sesiones/3Bs16/notas",
@@ -126,7 +125,7 @@ def test_evaluacion_docente_guardado_y_validacion_notas_sesion():
 
 # Spec: evaluacion · Requirement: Gestión de actividades, cierre RF22 y observaciones RF24
 def test_evaluacion_docente_actividades_cierre_y_observaciones():
-    client = crear_cliente(crear_app())
+    client = crear_cliente(crear_app_prueba())
 
     act = client.post(
         "/api/v1/evaluacion/docentes/doc-demo-1/secciones/3B/actividades",
@@ -216,7 +215,7 @@ def test_evaluacion_docente_actividades_cierre_y_observaciones():
 
 # Spec: evaluacion · Requirement: Envío docente de mensajes a sección o estudiante sin adjuntos
 def test_evaluacion_docente_mensajes_listar_enviar_y_validar():
-    client = crear_cliente(crear_app())
+    client = crear_cliente(crear_app_prueba())
 
     bandeja = client.get("/api/v1/evaluacion/docentes/doc-demo-1/mensajes")
     assert bandeja.status_code == 200
@@ -265,7 +264,7 @@ def test_evaluacion_docente_mensajes_listar_enviar_y_validar():
 
 # Spec: evaluacion · Requirement: Consulta multi-hijo de calificaciones cualitativas y trabajos para el apoderado (RF08, RF22, RF23, HU06, HU10, DA05, RC08)
 def test_evaluacion_multi_hijo_y_pertenencia_apoderado():
-    client = crear_cliente(crear_app())
+    client = crear_cliente(crear_app_prueba())
 
     calif_2 = client.get(
         "/api/v1/evaluacion/estudiantes/est-demo-2/calificaciones?apoderado_id=apo-demo-1"

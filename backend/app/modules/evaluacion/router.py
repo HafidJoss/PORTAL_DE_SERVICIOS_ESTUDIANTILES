@@ -1,9 +1,9 @@
 """Endpoints contractuales (stub) del módulo de evaluación."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.core.errores import ErrorAplicacion
-from app.core.pertenencia import validar_pertenencia_apoderado
+from app.core.pertenencia import VerificadorPertenencia, obtener_verificador_pertenencia
 
 from .schemas import (
     ActividadDocenteCreateIn,
@@ -48,9 +48,10 @@ router = APIRouter(prefix="/evaluacion", tags=["evaluacion"])
 def obtener_calificaciones_estudiante(
     estudiante_id: str,
     apoderado_id: str | None = None,
+    verificar_pertenencia: VerificadorPertenencia = Depends(obtener_verificador_pertenencia),
 ) -> CalificacionesEstudianteOut:
     """Devuelve niveles por competencia, conclusiones y calificativos publicados (RF08, DA05)."""
-    validar_pertenencia_apoderado(apoderado_id, estudiante_id)
+    verificar_pertenencia(apoderado_id, estudiante_id)
     if estudiante_id == "est-demo-2":
         return CalificacionesEstudianteOut(
             trimestre_actual=3,
@@ -148,9 +149,10 @@ def obtener_calificaciones_estudiante(
 def listar_actividades_estudiante(
     estudiante_id: str,
     apoderado_id: str | None = None,
+    verificar_pertenencia: VerificadorPertenencia = Depends(obtener_verificador_pertenencia),
 ) -> ListaActividadesOut:
     """Lista trabajos y sesiones de clase (nota del día) del estudiante (RF23, DA05)."""
-    validar_pertenencia_apoderado(apoderado_id, estudiante_id)
+    verificar_pertenencia(apoderado_id, estudiante_id)
     if estudiante_id == "est-demo-2":
         return ListaActividadesOut(
             pendientes=1,
@@ -225,9 +227,10 @@ def listar_actividades_estudiante(
 def listar_mensajes_estudiante(
     estudiante_id: str,
     apoderado_id: str | None = None,
+    verificar_pertenencia: VerificadorPertenencia = Depends(obtener_verificador_pertenencia),
 ) -> ListaMensajesOut:
     """Devuelve la bandeja de mensajes e hilos del estudiante o apoderado (RF25, DA05)."""
-    validar_pertenencia_apoderado(apoderado_id, estudiante_id)
+    verificar_pertenencia(apoderado_id, estudiante_id)
     if estudiante_id == "est-demo-2":
         return ListaMensajesOut(
             sin_leer=1,

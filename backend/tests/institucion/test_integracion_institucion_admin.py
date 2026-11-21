@@ -1,19 +1,18 @@
 # Spec: institucion · Requirement: Tablero operativo de inicio del Administrador y ciclo de vida de trimestres (RF05, RF18, RF27, RF30, RF31)
 """Pruebas de integración del contrato API de institución y auditoría base (RF05, RF18, RF27, RF30, RF31)."""
 
-from app.main import crear_app
 from app.modules.auditoria.registro_stub import (
     listar_eventos_auditoria,
     reiniciar_eventos_auditoria,
 )
 from app.modules.institucion.router import reiniciar_estado_institucion
-from tests.conftest import crear_cliente
+from tests.conftest import crear_app_prueba, crear_cliente
 
 
 def _preparar_cliente():
     reiniciar_estado_institucion()
     reiniciar_eventos_auditoria()
-    return crear_cliente(crear_app())
+    return crear_cliente(crear_app_prueba())
 
 
 def test_tablero_admin_devuelve_kpis_solicitudes_avance_y_trimestre():
@@ -135,8 +134,8 @@ def test_reapertura_rechaza_422_y_salto_invalido_rechaza_409():
 
 
 def test_rechaza_403_para_roles_distintos_a_administrador():
-    client = _preparar_cliente()
-    headers = {"X-Rol-Usuario": "Docente"}
+    client = crear_cliente(crear_app_prueba(rol="docente"))
+    headers: dict[str, str] = {}
 
     assert client.get("/api/v1/institucion/tablero-admin", headers=headers).status_code == 403
     assert client.patch("/api/v1/institucion/solicitudes/r1/atender", headers=headers).status_code == 403
