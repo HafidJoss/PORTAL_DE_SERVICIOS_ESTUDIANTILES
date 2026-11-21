@@ -1,0 +1,23 @@
+# Entorno local de base de datos (ADR-001, docs/06-estandares/base-de-datos.md).
+# Uso: docker compose up -d db
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: portal-bd
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: portal
+    ports:
+      - "${PORTAL_BD_PUERTO:-5432}:5432"
+    volumes:
+      - portal-bd-datos:/var/lib/postgresql/data
+      - ./backend/scripts/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d portal"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  portal-bd-datos:
