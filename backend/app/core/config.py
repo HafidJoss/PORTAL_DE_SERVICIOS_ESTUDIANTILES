@@ -35,6 +35,8 @@ class Configuracion(BaseSettings):
     intentos_maximos: int = 5
     minutos_bloqueo: int = 15
     horas_vigencia_codigo: int = 72
+    # Número de proxies confiables delante del backend (ADR-005, Cloud Run / Firebase Hosting = 1).
+    proxies_confiables: int = 1
 
     # Datos institucionales del perfil de sesión.
     nombre_institucion: str = "G.U.E. Mariscal Cáceres"
@@ -42,6 +44,19 @@ class Configuracion(BaseSettings):
 
     # Semilla de desarrollo (scripts/semilla_desarrollo.py).
     semilla_contrasena: str = "Portal2026!"
+
+    # Almacenamiento privado de documentos (ADR-002, RC05).
+    storage_modo: str = "local"  # "local" | "gcs"
+    storage_bucket: str = "portal-documentos-privados"
+    storage_local_dir: str = str(_RAIZ_BACKEND / ".storage_local")
+
+    # Tareas asíncronas y verificación OIDC (ADR-003).
+    tareas_modo: str = "local"  # "local" | "cloud_tasks"
+    tareas_cola_ruta: str = "projects/portal-dev/locations/southamerica-east1/queues/reportes"
+    tareas_url_base: str = "http://localhost:8000"
+    tareas_oidc_service_account: str = ""
+    tareas_oidc_audience: str = "https://portal.mariscalcaceres.edu.pe"
+    tareas_secret_local: str = "token-interno-solo-desarrollo-local"
 
     @property
     def url_aplicacion(self) -> str:
