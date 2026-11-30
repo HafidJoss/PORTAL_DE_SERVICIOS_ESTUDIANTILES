@@ -3,7 +3,20 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, Enum, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint, text
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    Integer,
+    SmallInteger,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base, ConId, ConMarcasTiempo
@@ -116,6 +129,8 @@ class SituacionFinal(ConId, ConMarcasTiempo, Base):
     anioLectivoId: Mapped[uuid.UUID] = mapped_column(ForeignKey("anioLectivo.id"))
     codigo: Mapped[str] = mapped_column(ENUM_SITUACION_FINAL)
     observacion: Mapped[str | None] = mapped_column(Text)
+    esManual: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    decididaPorId: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("usuario.id"))
     calculadaEn: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
 
 

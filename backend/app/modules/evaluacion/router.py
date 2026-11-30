@@ -1,853 +1,444 @@
-"""Endpoints contractuales (stub) del módulo de evaluación."""
+"""Endpoints REST del módulo de evaluación CNEB sobre PostgreSQL 16 (RF05–RF08, RF18, RF22–RF28, ADR-008, ADR-009)."""
 
-from fastapi import APIRouter, Depends
+import uuid
 
+from fastapi import APIRouter, Body, Depends, Request, status
+from sqlalchemy.orm import Session
+
+from app.core.database import obtener_sesion_bd
 from app.core.errores import ErrorAplicacion
 from app.core.pertenencia import VerificadorPertenencia, obtener_verificador_pertenencia
+from app.modules.identidad.dependencies import exigir_roles, ip_cliente
+from app.modules.identidad.service import UsuarioAutenticado
+from app.modules.institucion.exceptions import InstitucionError
 
+from .dependencies import (
+    DocenteEnSeccion,
+    error_http,
+    exigir_docente_de_seccion,
+    obtener_personal_docente,
+    obtener_servicio_evaluacion,
+    registrar_post_commit,
+)
+from .exceptions import EvaluacionError
 from .schemas import (
     ActividadDocenteCreateIn,
     ActividadDocenteOut,
-    ActividadOut,
+    ActualizarNivelTrimestreIn,
+    ActualizarResultadoIn,
     BandejaEnviadosDocenteOut,
     CalificacionesEstudianteOut,
-    CalificativoPublicadoOut,
-    CompetenciaCatalogoOut,
-    CompetenciaNivelOut,
-    ConclusionOut,
+    CerrarTrimestreIn,
+    CierreTrimestreOut,
     ConfirmacionCierreOut,
     ConfirmarCierreIn,
-    CursoCalificacionesOut,
-    DestinatarioEstudianteOut,
-    EstudianteSeccionOut,
     LecturaConfirmadaOut,
     ListaActividadesOut,
     ListaMensajesOut,
     MensajeDocenteCreateIn,
     MensajeEnviadoDocenteOut,
-    MensajeOut,
-    NivelGuardadoDocenteOut,
+    NivelTrimestreOut,
     NotasSesionPutIn,
     ObservacionDocenteCreateIn,
     ObservacionDocenteOut,
     PanelEvaluacionSeccionOut,
     RespuestaHiloOut,
     RespuestaMensajeIn,
-    SeccionDestinatariosOut,
+    ResultadoActividadOut,
     SesionClaseCreateIn,
     SesionClaseOut,
+    SituacionFinalManualIn,
+    SituacionFinalOut,
 )
+from .service import ServicioEvaluacion
 
 router = APIRouter(prefix="/evaluacion", tags=["evaluacion"])
 
+_exigir_estudiante_o_apoderado = exigir_roles("estudiante", "apoderado")
+_exigir_mensajeria = exigir_roles("estudiante", "apoderado", "docente")
+_exigir_administrador = exigir_roles("administrador")
+_exigir_admin_o_direccion = exigir_roles("administrador", "direccion")
 
-@router.get(
-    "/estudiantes/{estudiante_id}/calificaciones",
-    response_model=CalificacionesEstudianteOut,
-)
+
+def _parsear_uuid(valor: str, *, nombre: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(valor.strip())
+    except ValueError as err:
+        raise ErrorAplicacion(
+            title=f"{nombre} no encontrado",
+            detail=f"No existe el identificador '{valor}'.",
+            status_code=404,
+        ) from err
+
+
+def _traducir_institucion(error: InstitucionError) -> ErrorAplicacion:
+    return ErrorAplicacion(
+        title=error.titulo,
+        detail=str(error),
+        status_code=error.estado_http,
+        error_type=error.tipo,
+    )
+
+
+# --- Vistas de Estudiante y Apoderado (RF08, RF23, RF25, DA05) ----------------------------------
+
+
+@router.get("/estudiantes/{estudiante_id}/calificaciones", response_model=CalificacionesEstudianteOut)
 def obtener_calificaciones_estudiante(
     estudiante_id: str,
     apoderado_id: str | None = None,
     verificar_pertenencia: VerificadorPertenencia = Depends(obtener_verificador_pertenencia),
+    _: UsuarioAutenticado = Depends(_exigir_estudiante_o_apoderado),
+    servicio: ServicioEvaluacion = Depends(obtener_servicio_evaluacion),
 ) -> CalificacionesEstudianteOut:
     """Devuelve niveles por competencia, conclusiones y calificativos publicados (RF08, DA05)."""
     verificar_pertenencia(apoderado_id, estudiante_id)
-    if estudiante_id == "est-demo-2":
-        return CalificacionesEstudianteOut(
-            trimestre_actual=3,
-            estado_trimestre="En Evaluación",
-            criterio_sugerencia="mediana_capacidades",
-            cursos=[
-                CursoCalificacionesOut(
-                    asignatura_id="cta",
-                    nombre="Ciencia y Tecnología",
-                    docente="Prof. Ana Lucía Torres",
-                    competencias=[
-                        CompetenciaNivelOut(
-                            nombre="Indaga mediante métodos científicos",
-                            trimestres=["AD", "A", "AD"],
-                        )
-                    ],
-                    conclusiones=[
-                        ConclusionOut(
-                            trimestre="II Trimestre",
-                            competencia="Explica el mundo físico basándose en conocimientos",
-                            nivel="A",
-                            texto="Formula hipótesis claras y argumenta con evidencias de laboratorio.",
-                        )
-                    ],
-                    calificativos_publicados=[
-                        CalificativoPublicadoOut(
-                            id="act-cta-2",
-                            tipo="sesion_clase",
-                            titulo="Sesión 12: Método científico",
-                            fecha="12 nov",
-                            competencia="Indaga mediante métodos científicos",
-                            nivel="AD",
-                            comentario="Sofía lideró el registro de observaciones en laboratorio.",
-                        )
-                    ],
-                ),
-                CursoCalificacionesOut(
-                    asignatura_id="mat",
-                    nombre="Matemática",
-                    docente="Prof. Luis Herrera Paredes",
-                    competencias=[
-                        CompetenciaNivelOut(
-                            nombre="Resuelve problemas de cantidad",
-                            trimestres=["A", "AD", "A"],
-                        )
-                    ],
-                    conclusiones=[],
-                    calificativos_publicados=[],
-                ),
-            ],
-        )
-    return CalificacionesEstudianteOut(
-        trimestre_actual=3,
-        estado_trimestre="En Evaluación",
-        criterio_sugerencia="mediana_capacidades",
-        cursos=[
-            CursoCalificacionesOut(
-                asignatura_id="mat",
-                nombre="Matemática",
-                docente="Prof. Julio Gamboa Rojas",
-                competencias=[
-                    CompetenciaNivelOut(
-                        nombre="Resuelve problemas de cantidad",
-                        trimestres=["A", "A", "AD"],
-                    )
-                ],
-                conclusiones=[
-                    ConclusionOut(
-                        trimestre="I Trimestre",
-                        competencia="Resuelve problemas de regularidad, equivalencia y cambio",
-                        nivel="B",
-                        texto="Resuelve ecuaciones sencillas; practicar problemas de contexto.",
-                    )
-                ],
-                calificativos_publicados=[
-                    CalificativoPublicadoOut(
-                        id="act-1",
-                        tipo="trabajo",
-                        titulo="Práctica calificada: sistemas de ecuaciones",
-                        fecha="12 nov",
-                        competencia="Regularidad, equivalencia y cambio",
-                        nivel="A",
-                        comentario="Planteas bien las ecuaciones; revisa los signos al despejar.",
-                    )
-                ],
-            )
-        ],
-    )
+    est_uuid = _parsear_uuid(estudiante_id, nombre="Estudiante")
+    try:
+        return servicio.obtener_calificaciones_estudiante(est_uuid)
+    except EvaluacionError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error
 
 
-@router.get(
-    "/estudiantes/{estudiante_id}/actividades",
-    response_model=ListaActividadesOut,
-)
+@router.get("/estudiantes/{estudiante_id}/actividades", response_model=ListaActividadesOut)
 def listar_actividades_estudiante(
     estudiante_id: str,
     apoderado_id: str | None = None,
     verificar_pertenencia: VerificadorPertenencia = Depends(obtener_verificador_pertenencia),
+    _: UsuarioAutenticado = Depends(_exigir_estudiante_o_apoderado),
+    servicio: ServicioEvaluacion = Depends(obtener_servicio_evaluacion),
 ) -> ListaActividadesOut:
     """Lista trabajos y sesiones de clase (nota del día) del estudiante (RF23, DA05)."""
     verificar_pertenencia(apoderado_id, estudiante_id)
-    if estudiante_id == "est-demo-2":
-        return ListaActividadesOut(
-            pendientes=1,
-            vencen_pronto=0,
-            actividades=[
-                ActividadOut(
-                    id="act-cta-1",
-                    tipo="trabajo",
-                    titulo="Maqueta del sistema solar",
-                    curso="Ciencia y Tecnología",
-                    asignada="10 nov",
-                    fecha_entrega="17 nov",
-                    estado="pendiente",
-                    urgente=False,
-                    competencia="Explica el mundo físico basándose en conocimientos",
-                    capacidad="Comprende y usa conocimientos sobre los seres vivos y universo",
-                    descripcion="Presentar maqueta rotulada en clase con materiales reciclados.",
-                ),
-                ActividadOut(
-                    id="act-cta-s1",
-                    tipo="sesion_clase",
-                    titulo="Sesión 12: Método científico (Nota del día)",
-                    curso="Ciencia y Tecnología",
-                    asignada="12 nov",
-                    fecha_entrega=None,
-                    estado="calificado",
-                    competencia="Indaga mediante métodos científicos",
-                    capacidad="Genera y registra datos e información",
-                    nivel="AD",
-                    comentario="Excelente desempeño durante el experimento guiado.",
-                ),
-            ],
-        )
-    return ListaActividadesOut(
-        pendientes=1,
-        vencen_pronto=1,
-        actividades=[
-            ActividadOut(
-                id="act-t1",
-                tipo="trabajo",
-                titulo="Ficha: funciones lineales",
-                curso="Matemática",
-                asignada="11 nov",
-                fecha_entrega="18 nov",
-                estado="pendiente",
-                urgente=True,
-                competencia="Resuelve problemas de regularidad, equivalencia y cambio",
-                capacidad="Traduce datos y condiciones a expresiones algebraicas",
-                descripcion="Resuelve los ejercicios 1 al 12 en tu cuaderno.",
-            ),
-            ActividadOut(
-                id="act-s1",
-                tipo="sesion_clase",
-                titulo="Sesión 16: método de igualación (Nota del día)",
-                curso="Matemática",
-                asignada="12 nov",
-                fecha_entrega=None,
-                estado="calificado",
-                competencia="Resuelve problemas de regularidad, equivalencia y cambio",
-                capacidad="Comunica su comprensión sobre las relaciones algebraicas",
-                nivel="A",
-                comentario="Buena participación en pizarra.",
-            ),
-        ],
-    )
+    est_uuid = _parsear_uuid(estudiante_id, nombre="Estudiante")
+    try:
+        return servicio.listar_actividades_estudiante(est_uuid)
+    except EvaluacionError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error
 
 
-@router.get(
-    "/estudiantes/{estudiante_id}/mensajes",
-    response_model=ListaMensajesOut,
-)
+@router.get("/estudiantes/{estudiante_id}/mensajes", response_model=ListaMensajesOut)
 def listar_mensajes_estudiante(
     estudiante_id: str,
     apoderado_id: str | None = None,
     verificar_pertenencia: VerificadorPertenencia = Depends(obtener_verificador_pertenencia),
+    actor: UsuarioAutenticado = Depends(_exigir_estudiante_o_apoderado),
+    servicio: ServicioEvaluacion = Depends(obtener_servicio_evaluacion),
 ) -> ListaMensajesOut:
     """Devuelve la bandeja de mensajes e hilos del estudiante o apoderado (RF25, DA05)."""
     verificar_pertenencia(apoderado_id, estudiante_id)
-    if estudiante_id == "est-demo-2":
-        return ListaMensajesOut(
-            sin_leer=1,
-            mensajes=[
-                MensajeOut(
-                    id="msg-sof-1",
-                    tipo="Tarea",
-                    remitente="Prof. Ana Lucía Torres",
-                    curso="Ciencia y Tecnología",
-                    asunto="Indicaciones de maqueta del sistema solar para Sofía",
-                    fecha="Hoy",
-                    fecha_larga="hoy, 09:20",
-                    destinatarios="1.° A · Sofía Quispe Huamán",
-                    cuerpo="Se recuerda traer la maqueta con rótulos legibles el martes 17.",
-                    actividad_id="act-cta-1",
-                    no_leido=True,
-                    lectura_confirmada=False,
-                    respuestas=[],
-                )
-            ],
-        )
-    return ListaMensajesOut(
-        sin_leer=1,
-        mensajes=[
-            MensajeOut(
-                id="msg-1",
-                tipo="Tarea",
-                remitente="Prof. Julio Gamboa Rojas",
-                curso="Matemática",
-                asunto="Nueva ficha: funciones lineales",
-                fecha="Ayer",
-                fecha_larga="ayer, 19:05",
-                destinatarios="3.° B",
-                cuerpo="Resuelvan los ejercicios 1 al 12 de la ficha entregada en clase.",
-                actividad_id="act-t1",
-                no_leido=True,
-                lectura_confirmada=False,
-                respuestas=[],
-            )
-        ],
-    )
+    est_uuid = _parsear_uuid(estudiante_id, nombre="Estudiante")
+    try:
+        return servicio.listar_mensajes_estudiante(actor, estudiante_id=est_uuid)
+    except EvaluacionError as error:
+        raise error_http(error) from error
 
 
 @router.post("/mensajes/{mensaje_id}/leer", response_model=LecturaConfirmadaOut)
-def confirmar_lectura_mensaje(mensaje_id: str) -> LecturaConfirmadaOut:
-    """Registra la confirmación de lectura de un mensaje."""
-    return LecturaConfirmadaOut(mensaje_id=mensaje_id, lectura_confirmada=True)
+def confirmar_lectura_mensaje(
+    mensaje_id: str,
+    actor: UsuarioAutenticado = Depends(_exigir_mensajeria),
+    servicio: ServicioEvaluacion = Depends(obtener_servicio_evaluacion),
+) -> LecturaConfirmadaOut:
+    """Registra confirmación de lectura idempotente de un mensaje (RF25)."""
+    msg_uuid = _parsear_uuid(mensaje_id, nombre="Mensaje")
+    try:
+        return servicio.confirmar_lectura_mensaje(actor, mensaje_id=msg_uuid)
+    except EvaluacionError as error:
+        raise error_http(error) from error
 
 
 @router.post("/mensajes/{mensaje_id}/respuestas", response_model=RespuestaHiloOut)
 def responder_mensaje(
-    mensaje_id: str, datos: RespuestaMensajeIn
+    mensaje_id: str,
+    datos: RespuestaMensajeIn,
+    actor: UsuarioAutenticado = Depends(_exigir_mensajeria),
+    servicio: ServicioEvaluacion = Depends(obtener_servicio_evaluacion),
 ) -> RespuestaHiloOut:
-    """Publica una respuesta acotada dentro del hilo de un mensaje (RF25)."""
-    return RespuestaHiloOut(
-        id="resp-1",
-        mensaje_id=mensaje_id,
-        autor="Luis Ángel Quispe Huamán",
-        rol_autor="Estudiante",
-        contenido=datos.contenido,
-        fecha="Ahora",
-    )
+    """Registra una respuesta dentro del hilo de un mensaje sin archivos adjuntos (RF25, RC08)."""
+    msg_uuid = _parsear_uuid(mensaje_id, nombre="Mensaje")
+    try:
+        return servicio.responder_mensaje(actor, mensaje_id=msg_uuid, datos=datos)
+    except EvaluacionError as error:
+        raise error_http(error) from error
 
 
-
-_SECCIONES_DOCENTE_META: dict[str, tuple[str, int]] = {
-    "3A": ("3.° A", 32),
-    "3B": ("3.° B", 30),
-    "4A": ("4.° A", 31),
-    "4C": ("4.° C", 29),
-}
-
-_NOMBRES_PILOTO = [
-    "Luis Ángel", "María José", "Diego", "Ana Lucía", "Jhon", "Rosa", "Kevin",
-    "Milagros", "Carlos", "Yesenia", "Edwin", "Lucero", "Frank", "Nayeli",
-    "Alexander", "Sofía", "Brayan", "Fiorella", "Jhordan", "Valeria", "Renzo",
-    "Camila", "Joel", "Dayana", "Gabriel", "Andrea", "Rodrigo", "Xiomara",
-    "Josué", "Mayra", "Elmer", "Karina",
-]
-_APELLIDOS_PILOTO = [
-    "Quispe Huamán", "Huamaní Ccori", "Palomino Tito", "Cárdenas Rojas",
-    "Mendoza Yupanqui", "Pariona Gómez", "Ayala Bautista", "Gutiérrez Ore",
-    "Tineo Prado", "Ccahuana Flores", "Vílchez Sulca", "Alarcón Medina",
-    "Bendezú Lapa", "Torres Chávez", "Quispe Ramos", "Huamán Allcca",
-    "Prado Infanzón", "Cisneros Aguilar", "Llactahuamán Soto", "Rojas Najarro",
-]
-
-_COMPETENCIAS_CATALOGO: list[CompetenciaCatalogoOut] = [
-    CompetenciaCatalogoOut(
-        codigo="C1",
-        nombre="Resuelve problemas de cantidad",
-        capacidades=[
-            "Traduce cantidades a expresiones numéricas",
-            "Comunica su comprensión sobre los números y las operaciones",
-            "Usa estrategias y procedimientos de estimación y cálculo",
-            "Argumenta afirmaciones sobre las relaciones numéricas y las operaciones",
-        ],
-    ),
-    CompetenciaCatalogoOut(
-        codigo="C2",
-        nombre="Resuelve problemas de regularidad, equivalencia y cambio",
-        capacidades=[
-            "Traduce datos y condiciones a expresiones algebraicas y gráficas",
-            "Comunica su comprensión sobre las relaciones algebraicas",
-            "Usa estrategias y procedimientos para encontrar equivalencias y reglas generales",
-            "Argumenta afirmaciones sobre relaciones de cambio y equivalencia",
-        ],
-    ),
-    CompetenciaCatalogoOut(
-        codigo="C3",
-        nombre="Resuelve problemas de forma, movimiento y localización",
-        capacidades=[
-            "Modela objetos con formas geométricas y sus transformaciones",
-            "Comunica su comprensión sobre las formas y relaciones geométricas",
-            "Usa estrategias y procedimientos para medir y orientarse en el espacio",
-            "Argumenta afirmaciones sobre relaciones geométricas",
-        ],
-    ),
-    CompetenciaCatalogoOut(
-        codigo="C4",
-        nombre="Resuelve problemas de gestión de datos e incertidumbre",
-        capacidades=[
-            "Representa datos con gráficos y medidas estadísticas o probabilísticas",
-            "Comunica su comprensión de los conceptos estadísticos y probabilísticos",
-            "Usa estrategias y procedimientos para recopilar y procesar datos",
-            "Sustenta conclusiones o decisiones con base en la información obtenida",
-        ],
-    ),
-]
-
-_CRITERIOS_BASE: list[list[str]] = [
-    [
-        "Identifica los datos del problema",
-        "Traduce las condiciones a una expresión",
-        "Representa con gráfico o material",
-        "Verifica que la expresión cumpla las condiciones",
-    ],
-    [
-        "Usa lenguaje matemático adecuado",
-        "Explica su procedimiento con claridad",
-        "Relaciona distintas representaciones",
-        "Responde preguntas de sus compañeros",
-    ],
-    [
-        "Selecciona una estrategia pertinente",
-        "Aplica el procedimiento correctamente",
-        "Realiza cálculos sin errores",
-        "Revisa y corrige su resultado",
-    ],
-    [
-        "Plantea una afirmación",
-        "La justifica con ejemplos",
-        "Usa propiedades para sustentarla",
-        "Identifica errores en otros razonamientos",
-    ],
-]
-
-_SESIONES_PLAN: list[tuple[str, int, str, str, str]] = [
-    ("C4", 0, "Tablas de frecuencia", "Tabla de frecuencias de una encuesta", "23 sep"),
-    ("C4", 2, "Gráficos de barras", "Gráfico de barras de la encuesta", "25 sep"),
-    ("C3", 0, "Prismas y su desarrollo", "Desarrollo plano de un prisma", "30 sep"),
-    ("C3", 2, "Área lateral y total", "Cálculo de áreas en prismas", "2 oct"),
-    ("C3", 3, "Propiedades de los prismas", "Justificación escrita", "7 oct"),
-    ("C1", 0, "Porcentajes", "Problemas de porcentaje", "9 oct"),
-    ("C1", 2, "Descuentos sucesivos", "Ficha de descuentos", "14 oct"),
-    ("C1", 1, "Aumentos y descuentos", "Exposición en pares", "16 oct"),
-    ("C1", 3, "Interés simple", "Argumentación de resultados", "21 oct"),
-    ("C2", 0, "Plantear ecuaciones", "Traducción de enunciados", "23 oct"),
-    ("C2", 0, "Sistemas de ecuaciones 2×2", "Planteamiento de sistemas", "28 oct"),
-    ("C2", 2, "Método de sustitución", "Resolución en la pizarra", "30 oct"),
-    ("C2", 2, "Método de reducción", "Práctica dirigida", "4 nov"),
-    ("C2", 1, "Interpretación gráfica", "Gráfica de dos rectas", "6 nov"),
-    ("C2", 2, "Práctica calificada", "Práctica de sistemas de ecuaciones", "9 nov"),
-    ("C2", 0, "Funciones lineales", "Tabla y gráfica de una función", "11 nov"),
-    ("C2", 3, "Pendiente y razón de cambio", "Explicación de la pendiente", "12 nov"),
-]
-
-_ACTIVIDADES_REGISTRO: dict[str, ActividadDocenteOut] = {
-    "a5": ActividadDocenteOut(
-        id="a5",
-        titulo="Encuesta y gráficos de barras",
-        fecha_entrega="20 oct",
-        competencia="C4",
-        descripcion="Aplica una encuesta a 20 personas y representa los resultados en un gráfico de barras.",
-        estado="publicada",
-    ),
-    "a2": ActividadDocenteOut(
-        id="a2",
-        titulo="Construcción de prismas",
-        fecha_entrega="27 oct",
-        competencia="C3",
-        descripcion="Construye un prisma con su desarrollo plano y calcula su área lateral.",
-        estado="publicada",
-    ),
-    "a1": ActividadDocenteOut(
-        id="a1",
-        titulo="Ficha: porcentajes y descuentos",
-        fecha_entrega="3 nov",
-        competencia="C1",
-        descripcion="Resuelve los problemas de la ficha sobre descuentos sucesivos.",
-        estado="publicada",
-    ),
-    "a3": ActividadDocenteOut(
-        id="a3",
-        titulo="Práctica calificada: sistemas de ecuaciones",
-        fecha_entrega="12 nov",
-        competencia="C2",
-        descripcion="Práctica individual en clase.",
-        estado="publicada",
-    ),
-    "a4": ActividadDocenteOut(
-        id="a4",
-        titulo="Ficha: funciones lineales",
-        fecha_entrega="18 nov",
-        competencia="C2",
-        descripcion="Ejercicios 1 al 12 de la ficha entregada en clase.",
-        estado="publicada",
-    ),
-    "a6": ActividadDocenteOut(
-        id="a6",
-        titulo="Proyecto: presupuesto familiar",
-        fecha_entrega="25 nov",
-        competencia="C1",
-        descripcion="Elabora el presupuesto mensual de una familia de cuatro integrantes.",
-        estado="borrador",
-    ),
-}
+# --- Flujo Docente (RF04, RF06, RF07, RF08, RF22, RF23, RF24, RF25) -----------------------------
 
 
-def _hash_unitario(clave: str) -> float:
-    h = 2166136261
-    for ch in clave:
-        h ^= ord(ch)
-        h = (h * 16777619) & 0xFFFFFFFF
-    return h / 4294967295.0
-
-
-def _validar_seccion(seccion_id: str) -> tuple[str, int]:
-    meta = _SECCIONES_DOCENTE_META.get(seccion_id)
-    if meta is None:
-        raise ErrorAplicacion(
-            title="Sección no encontrada",
-            detail=f"No existe la sección '{seccion_id}' asignada al docente.",
-            status_code=404,
-        )
-    return meta
-
-
-def _nomina_estudiantes(seccion_id: str, total: int) -> list[EstudianteSeccionOut]:
-    si = list(_SECCIONES_DOCENTE_META.keys()).index(seccion_id)
-    nombres_usados: set[str] = set()
-    lista: list[str] = []
-    i = 0
-    while len(lista) < total:
-        nm = f"{_APELLIDOS_PILOTO[(i * 7 + si * 3) % 20]}, {_NOMBRES_PILOTO[(i * 5 + si * 11 + i // 20) % 32]}"
-        if nm not in nombres_usados:
-            nombres_usados.add(nm)
-            lista.append(nm)
-        i += 1
-    if seccion_id == "3B" and lista:
-        lista[0] = "Quispe Huamán, Luis Ángel"
-    lista.sort()
-    estudiantes: list[EstudianteSeccionOut] = []
-    for idx, nombre in enumerate(lista):
-        partes = nombre.split(", ")
-        nombre_pila = partes[1] if len(partes) > 1 else nombre
-        iniciales = f"{nombre_pila[0]}{nombre[0]}".upper()
-        correlativo = str(3487210000 + int(_hash_unitario(f"{seccion_id}{nombre}") * 9999))[-10:]
-        estudiantes.append(
-            EstudianteSeccionOut(
-                indice=idx,
-                codigo=f"0512{correlativo}",
-                nombre=nombre,
-                iniciales=iniciales,
-                observaciones_total=1 if (seccion_id == "3B" and idx == 2) else 0,
-            )
-        )
-    return estudiantes
-
-
-def _construir_sesiones(seccion_id: str, total: int) -> list[SesionClaseOut]:
-    sesiones: list[SesionClaseOut] = []
-    for j, (comp, cap_idx, tema, evid, fecha) in enumerate(_SESIONES_PLAN):
-        pendiente = seccion_id != "3A" and j == len(_SESIONES_PLAN) - 1
-        notas: dict[str, list[str]] = {}
-        if not pendiente:
-            for idx in range(total):
-                criterios_alumno: list[str] = []
-                base_stu = _hash_unitario(f"{seccion_id}|{idx}")
-                for k in range(4):
-                    r = _hash_unitario(f"{seccion_id}|{idx}|s{j}|{k}") * 0.6 + base_stu * 0.4
-                    nivel = "C" if r < 0.12 else "B" if r < 0.36 else "A" if r < 0.82 else "AD"
-                    criterios_alumno.append(nivel)
-                notas[str(idx)] = criterios_alumno
-        sesiones.append(
-            SesionClaseOut(
-                id=f"{seccion_id}s{j}",
-                competencia=comp,  # type: ignore[arg-type]
-                capacidad_idx=cap_idx,
-                tema=tema,
-                evidencia=evid,
-                fecha=fecha,
-                criterios=list(_CRITERIOS_BASE[cap_idx]),
-                notas_por_estudiante=notas,
-                ajustes_manuales={},
-                estado="pendiente" if pendiente else "registrada",
-            )
-        )
-    return sesiones
-
-
-@router.get(
-    "/docentes/{docente_id}/secciones/{seccion_id}/clases",
-    response_model=PanelEvaluacionSeccionOut,
-)
+@router.get("/docentes/{docente_id}/secciones/{seccion_id}/clases", response_model=PanelEvaluacionSeccionOut)
 def obtener_panel_evaluacion_seccion(
-    docente_id: str, seccion_id: str
+    docente_id: str,
+    contexto: DocenteEnSeccion = Depends(exigir_docente_de_seccion),
+    servicio: ServicioEvaluacion = Depends(obtener_servicio_evaluacion),
 ) -> PanelEvaluacionSeccionOut:
-    """Devuelve catálogo de competencias, nómina, sesiones, actividades y cierres de sección."""
-    _ = docente_id
-    nombre_sec, total = _validar_seccion(seccion_id)
-    confirmadas = {"C1", "C2", "C3", "C4"} if seccion_id == "3A" else {"C1"} if seccion_id == "4A" else set()
-    cierres = [
-        NivelGuardadoDocenteOut(
-            competencia=comp.codigo,
-            confirmada=comp.codigo in confirmadas,
-            niveles_por_estudiante={},
-            conclusiones_por_estudiante={},
-        )
-        for comp in _COMPETENCIAS_CATALOGO
-    ]
-    return PanelEvaluacionSeccionOut(
-        seccion_id=seccion_id,
-        seccion_nombre=nombre_sec,
-        asignatura_nombre="Matemática",
-        nivel_educativo="Secundaria",
-        competencias=_COMPETENCIAS_CATALOGO,
-        estudiantes=_nomina_estudiantes(seccion_id, total),
-        sesiones=_construir_sesiones(seccion_id, total),
-        actividades=list(_ACTIVIDADES_REGISTRO.values()),
-        cierres=cierres,
-        observaciones=[
-            ObservacionDocenteOut(
-                id="obs-1",
-                estudiante_idx=2,
-                tipo="Positiva",
-                texto="Mejoró su participación en clase resolviendo sistemas en pizarra.",
-                fecha="9 nov",
-            )
-        ]
-        if seccion_id == "3B"
-        else [],
-    )
+    """Devuelve el panel de evaluación continua, actividades, cierres y observaciones (RF04, RF06)."""
+    try:
+        return servicio.obtener_panel_docente(personal_id=contexto.personal_id, seccion_id=contexto.seccion_id)
+    except EvaluacionError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error
 
 
 @router.post(
     "/docentes/{docente_id}/secciones/{seccion_id}/sesiones",
     response_model=SesionClaseOut,
-    status_code=201,
+    status_code=status.HTTP_201_CREATED,
 )
 def crear_sesion_clase(
-    docente_id: str, seccion_id: str, datos: SesionClaseCreateIn
+    docente_id: str,
+    datos: SesionClaseCreateIn,
+    contexto: DocenteEnSeccion = Depends(exigir_docente_de_seccion),
+    servicio: ServicioEvaluacion = Depends(obtener_servicio_evaluacion),
 ) -> SesionClaseOut:
-    """Crea una nueva sesión de clase con cuatro criterios evaluables K1..K4."""
-    _ = docente_id
-    _validar_seccion(seccion_id)
-    return SesionClaseOut(
-        id=f"{seccion_id}s-nueva",
-        competencia=datos.competencia,
-        capacidad_idx=datos.capacidad_idx,
-        tema=datos.tema,
-        evidencia=datos.evidencia.strip() or "Registro de desempeño en clase",
-        fecha=datos.fecha,
-        criterios=datos.criterios,
-        notas_por_estudiante={},
-        ajustes_manuales={},
-        estado="pendiente",
-    )
+    """Crea una sesión de clase con cuatro criterios K1..K4 en borrador (RF06, RF07)."""
+    try:
+        return servicio.crear_sesion_clase(
+            personal_id=contexto.personal_id, seccion_id=contexto.seccion_id, datos=datos
+        )
+    except EvaluacionError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error
 
 
-@router.put(
-    "/docentes/{docente_id}/secciones/{seccion_id}/sesiones/{sesion_id}/notas",
-    response_model=SesionClaseOut,
-)
+@router.put("/docentes/{docente_id}/secciones/{seccion_id}/sesiones/{sesion_id}/notas", response_model=SesionClaseOut)
 def guardar_notas_sesion(
-    docente_id: str, seccion_id: str, sesion_id: str, datos: NotasSesionPutIn
+    docente_id: str,
+    sesion_id: str,
+    datos: NotasSesionPutIn,
+    request: Request,
+    contexto: DocenteEnSeccion = Depends(exigir_docente_de_seccion),
+    servicio: ServicioEvaluacion = Depends(obtener_servicio_evaluacion),
 ) -> SesionClaseOut:
-    """Guarda avances o publica la sesión exigiendo 4 criterios válidos por estudiante."""
-    _ = docente_id
-    _, total = _validar_seccion(seccion_id)
-    niveles_validos = {"AD", "A", "B", "C"}
-
-    if datos.publicar:
-        pendientes = 0
-        for idx in range(total):
-            criterios = datos.notas_por_estudiante.get(str(idx), [])
-            if len(criterios) != 4 or any(c not in niveles_validos for c in criterios):
-                pendientes += 1
-        if pendientes > 0:
-            raise ErrorAplicacion(
-                title="Criterios incompletos",
-                detail=(
-                    f"Faltan criterios por completar en {pendientes} estudiante(s) "
-                    "antes de publicar la sesión."
-                ),
-                status_code=400,
-            )
-
-    sesiones = {s.id: s for s in _construir_sesiones(seccion_id, total)}
-    base = sesiones.get(sesion_id)
-    return SesionClaseOut(
-        id=sesion_id,
-        competencia=base.competencia if base else "C2",
-        capacidad_idx=base.capacidad_idx if base else 0,
-        tema=base.tema if base else "Sesión registrada",
-        evidencia=base.evidencia if base else "Registro de clase",
-        fecha=base.fecha if base else "Hoy",
-        criterios=base.criterios if base else list(_CRITERIOS_BASE[0]),
-        notas_por_estudiante=datos.notas_por_estudiante,
-        ajustes_manuales=dict(datos.ajustes_manuales),
-        estado="registrada" if datos.publicar else "pendiente",
-    )
+    """Guarda o publica los criterios K1..K4 calculando la nota del día por mediana (RF07, RF18)."""
+    sesion_uuid = _parsear_uuid(sesion_id, nombre="Sesión")
+    try:
+        return servicio.guardar_notas_sesion(
+            contexto.actor,
+            personal_id=contexto.personal_id,
+            seccion_id=contexto.seccion_id,
+            sesion_id=sesion_uuid,
+            datos=datos,
+            ip=ip_cliente(request),
+        )
+    except EvaluacionError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error
 
 
 @router.post(
     "/docentes/{docente_id}/secciones/{seccion_id}/actividades",
     response_model=ActividadDocenteOut,
-    status_code=201,
+    status_code=status.HTTP_201_CREATED,
 )
 def crear_actividad_docente(
-    docente_id: str, seccion_id: str, datos: ActividadDocenteCreateIn
+    docente_id: str,
+    datos: ActividadDocenteCreateIn,
+    contexto: DocenteEnSeccion = Depends(exigir_docente_de_seccion),
+    servicio: ServicioEvaluacion = Depends(obtener_servicio_evaluacion),
 ) -> ActividadDocenteOut:
-    """Registra una actividad académica como borrador o publicada sin adjuntos (RC08)."""
-    _ = docente_id
-    _validar_seccion(seccion_id)
-    nueva = ActividadDocenteOut(
-        id=f"act-{seccion_id.lower()}-101",
-        titulo=datos.titulo,
-        fecha_entrega=datos.fecha_entrega,
-        competencia=datos.competencia,
-        descripcion=datos.descripcion.strip() or "Sin indicaciones adicionales.",
-        estado=datos.estado,
-    )
-    _ACTIVIDADES_REGISTRO[nueva.id] = nueva
-    return nueva
-
-
-@router.post(
-    "/docentes/{docente_id}/actividades/{actividad_id}/publicar",
-    response_model=ActividadDocenteOut,
-)
-def publicar_actividad_docente(docente_id: str, actividad_id: str) -> ActividadDocenteOut:
-    """Publica una actividad que se encontraba en borrador."""
-    _ = docente_id
-    actividad = _ACTIVIDADES_REGISTRO.get(actividad_id)
-    if actividad is None:
-        raise ErrorAplicacion(
-            title="Actividad no encontrada",
-            detail=f"No existe la actividad '{actividad_id}'.",
-            status_code=404,
+    """Crea una actividad académica sin archivos adjuntos (RF23, RC08)."""
+    try:
+        return servicio.crear_actividad(
+            personal_id=contexto.personal_id, seccion_id=contexto.seccion_id, datos=datos
         )
-    actualizada = actividad.model_copy(update={"estado": "publicada"})
-    _ACTIVIDADES_REGISTRO[actividad_id] = actualizada
-    return actualizada
+    except EvaluacionError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error
 
 
-@router.post(
-    "/docentes/{docente_id}/secciones/{seccion_id}/cierre/confirmar",
-    response_model=ConfirmacionCierreOut,
-)
+@router.post("/docentes/{docente_id}/actividades/{actividad_id}/publicar", response_model=ActividadDocenteOut)
+def publicar_actividad_docente(
+    docente_id: str,
+    actividad_id: str,
+    docente: tuple[UsuarioAutenticado, uuid.UUID] = Depends(obtener_personal_docente),
+    servicio: ServicioEvaluacion = Depends(obtener_servicio_evaluacion),
+) -> ActividadDocenteOut:
+    """Publica una actividad en borrador para que sea visible al estudiante y apoderado (RF23)."""
+    act_uuid = _parsear_uuid(actividad_id, nombre="Actividad")
+    _, personal_id = docente
+    try:
+        return servicio.publicar_actividad(personal_id=personal_id, actividad_id=act_uuid)
+    except EvaluacionError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error
+
+
+@router.post("/docentes/{docente_id}/secciones/{seccion_id}/cierre/confirmar", response_model=ConfirmacionCierreOut)
 def confirmar_cierre_competencia(
-    docente_id: str, seccion_id: str, datos: ConfirmarCierreIn
+    docente_id: str,
+    datos: ConfirmarCierreIn,
+    request: Request,
+    contexto: DocenteEnSeccion = Depends(exigir_docente_de_seccion),
+    servicio: ServicioEvaluacion = Depends(obtener_servicio_evaluacion),
 ) -> ConfirmacionCierreOut:
-    """Valida completitud de niveles y conclusiones obligatorias (RF22) al confirmar cierre."""
-    _ = docente_id
-    _validar_seccion(seccion_id)
-    obligatorios = {"B", "C"} if datos.nivel_educativo == "Primaria" else {"C"}
-    sin_nivel = 0
-    sin_conclusion = 0
-
-    for fila in datos.filas:
-        if fila.nivel not in {"AD", "A", "B", "C"}:
-            sin_nivel += 1
-            continue
-        if fila.nivel in obligatorios and len(fila.conclusion.strip()) < 10:
-            sin_conclusion += 1
-
-    if sin_nivel > 0 or sin_conclusion > 0:
-        raise ErrorAplicacion(
-            title="Validación de cierre incompleta",
-            detail=(
-                f"No se puede confirmar {datos.competencia}: {sin_nivel} sin nivel asignado "
-                f"y {sin_conclusion} con conclusión descriptiva pendiente (mín. 10 caracteres)."
-            ),
-            status_code=400,
+    """Confirma niveles trimestrales y conclusiones descriptivas aplicando Strategy CNEB (RF08, RF22, RF18)."""
+    try:
+        return servicio.confirmar_cierre_competencia(
+            contexto.actor,
+            personal_id=contexto.personal_id,
+            seccion_id=contexto.seccion_id,
+            datos=datos,
+            ip=ip_cliente(request),
         )
-
-    return ConfirmacionCierreOut(
-        seccion_id=seccion_id,
-        competencia=datos.competencia,
-        confirmada=True,
-        total_confirmados=len(datos.filas),
-    )
+    except EvaluacionError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error
 
 
 @router.post(
     "/docentes/{docente_id}/secciones/{seccion_id}/observaciones",
     response_model=ObservacionDocenteOut,
-    status_code=201,
+    status_code=status.HTTP_201_CREATED,
 )
 def registrar_observacion_docente(
-    docente_id: str, seccion_id: str, datos: ObservacionDocenteCreateIn
+    docente_id: str,
+    datos: ObservacionDocenteCreateIn,
+    contexto: DocenteEnSeccion = Depends(exigir_docente_de_seccion),
+    servicio: ServicioEvaluacion = Depends(obtener_servicio_evaluacion),
 ) -> ObservacionDocenteOut:
-    """Publica una observación cualitativa dirigida al estudiante y su apoderado (RF24)."""
-    _ = docente_id
-    _validar_seccion(seccion_id)
-    return ObservacionDocenteOut(
-        id=f"obs-{seccion_id.lower()}-{datos.estudiante_idx}",
-        estudiante_idx=datos.estudiante_idx,
-        tipo=datos.tipo,
-        texto=datos.texto,
-        fecha="Hoy",
-    )
-
-
-_ENVIADOS_DOCENTE_BASE: list[MensajeEnviadoDocenteOut] = [
-    MensajeEnviadoDocenteOut(
-        id="env-1",
-        tipo="Tarea",
-        seccion_id="3B",
-        destinatario="3.° B",
-        asunto="Nueva ficha: funciones lineales",
-        cuerpo="Resuelvan los ejercicios 1 al 12. Entrega: miércoles 18 de noviembre.",
-        fecha="Ayer, 19:05",
-    ),
-    MensajeEnviadoDocenteOut(
-        id="env-2",
-        tipo="Recordatorio",
-        seccion_id="4A",
-        destinatario="4.° A",
-        asunto="Traer calculadora científica el viernes",
-        cuerpo="La utilizaremos para verificar razones trigonométricas y pendientes.",
-        fecha="10 nov",
-    ),
-    MensajeEnviadoDocenteOut(
-        id="env-3",
-        tipo="Observación · Positiva",
-        seccion_id="3B",
-        destinatario="Diego Cárdenas Rojas y apoderado (3.° B)",
-        asunto="Mejoró su participación en clase",
-        cuerpo="Resolvió correctamente los problemas propuestos en pizarra.",
-        fecha="9 nov",
-    ),
-    MensajeEnviadoDocenteOut(
-        id="env-4",
-        tipo="Tarea",
-        seccion_id="4C",
-        destinatario="4.° C",
-        asunto="Práctica de sistemas de ecuaciones",
-        cuerpo="Repasar el método de igualación y sustitución.",
-        fecha="5 nov",
-    ),
-]
-
-
-@router.get(
-    "/docentes/{docente_id}/mensajes",
-    response_model=BandejaEnviadosDocenteOut,
-)
-def listar_mensajes_docente(docente_id: str) -> BandejaEnviadosDocenteOut:
-    """Devuelve catálogo de secciones/estudiantes e historial de mensajes enviados."""
-    _ = docente_id
-    secciones = [
-        SeccionDestinatariosOut(
-            seccion_id=sec_id,
-            nombre=nombre,
-            estudiantes_total=total,
-            estudiantes=[
-                DestinatarioEstudianteOut(indice=est.indice, nombre=est.nombre)
-                for est in _nomina_estudiantes(sec_id, total)
-            ],
+    """Publica una observación pedagógica sobre un estudiante de la sección (RF24)."""
+    try:
+        return servicio.registrar_observacion(
+            personal_id=contexto.personal_id, seccion_id=contexto.seccion_id, datos=datos
         )
-        for sec_id, (nombre, total) in _SECCIONES_DOCENTE_META.items()
-    ]
-    return BandejaEnviadosDocenteOut(secciones=secciones, enviados=_ENVIADOS_DOCENTE_BASE)
+    except EvaluacionError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error
+
+
+@router.get("/docentes/{docente_id}/mensajes", response_model=BandejaEnviadosDocenteOut)
+def listar_mensajes_docente(
+    docente_id: str,
+    docente: tuple[UsuarioAutenticado, uuid.UUID] = Depends(obtener_personal_docente),
+    servicio: ServicioEvaluacion = Depends(obtener_servicio_evaluacion),
+) -> BandejaEnviadosDocenteOut:
+    """Devuelve secciones destinatarias y mensajes enviados por el docente (RF25)."""
+    actor, personal_id = docente
+    try:
+        return servicio.listar_mensajes_docente(actor, personal_id=personal_id)
+    except EvaluacionError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error
 
 
 @router.post(
     "/docentes/{docente_id}/mensajes",
     response_model=MensajeEnviadoDocenteOut,
-    status_code=201,
+    status_code=status.HTTP_201_CREATED,
 )
 def enviar_mensaje_docente(
-    docente_id: str, datos: MensajeDocenteCreateIn
+    docente_id: str,
+    datos: MensajeDocenteCreateIn,
+    docente: tuple[UsuarioAutenticado, uuid.UUID] = Depends(obtener_personal_docente),
+    servicio: ServicioEvaluacion = Depends(obtener_servicio_evaluacion),
 ) -> MensajeEnviadoDocenteOut:
-    """Registra y envía un mensaje docente (Tarea o Recordatorio) sin archivos adjuntos."""
-    _ = docente_id
-    nombre_sec, total = _validar_seccion(datos.seccion_id)
-    destinatario = nombre_sec
+    """Envía un mensaje o recordatorio sin archivos adjuntos a una sección o estudiante (RF25, RC08)."""
+    actor, personal_id = docente
+    try:
+        return servicio.enviar_mensaje_docente(actor, personal_id=personal_id, datos=datos)
+    except EvaluacionError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error
 
-    if datos.estudiante_idx is not None:
-        nomina = _nomina_estudiantes(datos.seccion_id, total)
-        if datos.estudiante_idx < 0 or datos.estudiante_idx >= len(nomina):
-            raise ErrorAplicacion(
-                title="Destinatario no encontrado",
-                detail=f"El estudiante índice {datos.estudiante_idx} no pertenece a {nombre_sec}.",
-                status_code=404,
-            )
-        alumno = nomina[datos.estudiante_idx].nombre
-        destinatario = f"{alumno} y apoderado ({nombre_sec})"
 
-    return MensajeEnviadoDocenteOut(
-        id=f"env-{datos.seccion_id.lower()}-{len(_ENVIADOS_DOCENTE_BASE) + 1}",
-        tipo=datos.tipo,
-        seccion_id=datos.seccion_id,
-        destinatario=destinatario,
-        asunto=datos.asunto,
-        cuerpo=datos.cuerpo,
-        fecha="Hoy, ahora",
-    )
+# --- Bloqueo optimista, cierre trimestral/anual y situación final (RF05, RF18, RF28, ADR-009) ---
+
+
+@router.patch("/resultados/{resultado_id}", response_model=ResultadoActividadOut)
+def actualizar_resultado_actividad(
+    resultado_id: str,
+    datos: ActualizarResultadoIn,
+    request: Request,
+    docente: tuple[UsuarioAutenticado, uuid.UUID] = Depends(obtener_personal_docente),
+    servicio: ServicioEvaluacion = Depends(obtener_servicio_evaluacion),
+) -> ResultadoActividadOut:
+    """Actualiza un resultado de actividad con bloqueo optimista (`version`) y auditoría si está publicado."""
+    res_uuid = _parsear_uuid(resultado_id, nombre="Resultado")
+    actor, _ = docente
+    try:
+        return servicio.actualizar_resultado_optimista(
+            actor, resultado_id=res_uuid, datos=datos, ip=ip_cliente(request)
+        )
+    except EvaluacionError as error:
+        raise error_http(error) from error
+
+
+@router.patch("/niveles/{nivel_id}", response_model=NivelTrimestreOut)
+def actualizar_nivel_trimestre(
+    nivel_id: str,
+    datos: ActualizarNivelTrimestreIn,
+    request: Request,
+    docente: tuple[UsuarioAutenticado, uuid.UUID] = Depends(obtener_personal_docente),
+    servicio: ServicioEvaluacion = Depends(obtener_servicio_evaluacion),
+) -> NivelTrimestreOut:
+    """Actualiza un nivel trimestral con bloqueo optimista (`version`), Strategy RF22 y auditoría."""
+    niv_uuid = _parsear_uuid(nivel_id, nombre="Nivel trimestral")
+    actor, personal_id = docente
+    try:
+        return servicio.actualizar_nivel_optimista(
+            actor, personal_id=personal_id, nivel_id=niv_uuid, datos=datos, ip=ip_cliente(request)
+        )
+    except EvaluacionError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error
+
+
+@router.post("/trimestres/{trimestre_id}/cerrar", response_model=CierreTrimestreOut)
+def cerrar_trimestre_orquestado(
+    trimestre_id: str,
+    request: Request,
+    datos: CerrarTrimestreIn | None = Body(default=None),
+    actor: UsuarioAutenticado = Depends(_exigir_administrador),
+    sesion: Session = Depends(obtener_sesion_bd),
+    servicio: ServicioEvaluacion = Depends(obtener_servicio_evaluacion),
+) -> CierreTrimestreOut:
+    """Orquesta el cierre trimestral/anual, auditoría y encolado post-commit de libretas (ADR-009)."""
+    payload = datos or CerrarTrimestreIn()
+    post_commit = registrar_post_commit(sesion) if isinstance(sesion, Session) else None
+    try:
+        return servicio.cerrar_trimestre(
+            actor,
+            trimestre_identificador=trimestre_id,
+            datos=payload,
+            ip=ip_cliente(request),
+            registrar_post_commit=post_commit,
+        )
+    except EvaluacionError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error
+
+
+@router.put("/estudiantes/{estudiante_id}/situacion-final", response_model=SituacionFinalOut)
+def registrar_situacion_final_manual(
+    estudiante_id: str,
+    datos: SituacionFinalManualIn,
+    request: Request,
+    actor: UsuarioAutenticado = Depends(_exigir_admin_o_direccion),
+    servicio: ServicioEvaluacion = Depends(obtener_servicio_evaluacion),
+) -> SituacionFinalOut:
+    """Registra una decisión manual excepcional de situación final con sustento auditado (RF28, RF18)."""
+    est_uuid = _parsear_uuid(estudiante_id, nombre="Estudiante")
+    try:
+        return servicio.registrar_situacion_final_manual(
+            actor, estudiante_id=est_uuid, datos=datos, ip=ip_cliente(request)
+        )
+    except EvaluacionError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error

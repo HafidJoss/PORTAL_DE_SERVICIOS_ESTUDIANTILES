@@ -1,10 +1,12 @@
-"""Esquemas Pydantic de salida para el módulo de asistencia."""
+"""Esquemas Pydantic de entrada y salida para el módulo de asistencia."""
 
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 CodigoAsistencia = Literal["P", "T", "F", "FJ", "TJ", "FE", ""]
+CodigoAsistenciaRegistro = Literal["P", "T", "F", "FJ", "TJ", "FE"]
 
 
 class DiaAsistenciaOut(BaseModel):
@@ -67,3 +69,70 @@ class AsistenciaMesOut(BaseModel):
     kpis: KpisAsistenciaOut
     dias: list[DiaAsistenciaOut]
     incidencias: list[IncidenciaAsistenciaOut]
+
+
+class RegistroDiarioItemIn(BaseModel):
+    """Marcación individual de asistencia diaria para un estudiante (RF19)."""
+
+    estudiante_id: str = Field(..., min_length=1, max_length=60)
+    codigo: str = Field(..., min_length=1, max_length=5)
+    observacion: str | None = Field(default=None, max_length=200)
+
+
+class RegistroDiarioMasivoIn(BaseModel):
+    """Carga masiva idempotente de asistencia de una sección en una fecha (RF19)."""
+
+    fecha: date
+    registros: list[RegistroDiarioItemIn] = Field(..., min_length=1)
+
+
+class FilaAsistenciaDiariaOut(BaseModel):
+    """Estado diario de asistencia de un estudiante dentro de la nómina de sección."""
+
+    estudiante_id: str
+    nombre: str
+    codigo_siagie: str
+    codigo: CodigoAsistencia
+    nombre_estado: str
+    observacion: str | None = None
+    justificacion_pendiente: bool = False
+
+
+class AsistenciaDiariaSeccionOut(BaseModel):
+    """Respuesta de consulta y registro diario por sección para el Auxiliar (RF19)."""
+
+    seccion_id: str
+    seccion_nombre: str
+    fecha: date
+    total_estudiantes: int
+    registrados: int
+    filas: list[FilaAsistenciaDiariaOut]
+
+
+class ResolverJustificacionIn(BaseModel):
+    """Decisión del Auxiliar sobre una solicitud de justificación (RF19, RF20)."""
+
+    accion: Literal["aprobar", "rechazar"]
+    respuesta: str | None = Field(default=None, max_length=500)
+
+
+class JustificacionAuxiliarOut(BaseModel):
+    """Detalle de una justificación vista y resuelta por el Auxiliar."""
+
+    id: str
+    incidencia_id: str
+    estudiante_id: str
+    estudiante_nombre: str
+    fecha: str
+    codigo_asistencia: CodigoAsistenciaRegistro
+    motivo: str
+    estado: Literal["en_revision", "aprobada", "rechazada"]
+    respuesta: str | None = None
+
+
+class ListaJustificacionesSeccionOut(BaseModel):
+    """Listado de justificaciones asociadas a una sección."""
+
+    seccion_id: str
+    pendientes: int
+    justificaciones: list[JustificacionAuxiliarOut]

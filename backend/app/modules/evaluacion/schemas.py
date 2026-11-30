@@ -349,7 +349,7 @@ class MensajeDocenteCreateIn(BaseModel):
     """Payload de envío saliente docente sin adjuntos (RF25, RC08)."""
 
     tipo: Literal["Tarea", "Recordatorio"]
-    seccion_id: str = Field(..., min_length=1, max_length=16)
+    seccion_id: str = Field(..., min_length=1, max_length=60)
     estudiante_idx: int | None = Field(default=None, ge=0)
     asunto: str = Field(..., min_length=3, max_length=160)
     cuerpo: str = Field(..., min_length=5, max_length=2000)
@@ -369,3 +369,84 @@ class MensajeDocenteCreateIn(BaseModel):
         if len(limpio) < 5:
             raise ValueError("El mensaje debe tener al menos 5 caracteres.")
         return limpio
+
+
+# --- Concurrencia optimista, cierre trimestral/anual y situación final (RF05, RF18, RF28, ADR-009) --
+
+
+class ActualizarResultadoIn(BaseModel):
+    """Actualización directa de un resultado de actividad con control de versión optimista."""
+
+    nivel: NivelCalificativo
+    comentario: str = Field(default="", max_length=1000)
+    version: int = Field(..., ge=1)
+
+
+class ResultadoActividadOut(BaseModel):
+    """Estado persistido de un resultado de actividad con su versión vigente."""
+
+    id: str
+    actividad_id: str
+    estudiante_id: str
+    estado: Literal["pendiente", "entregado", "calificado"]
+    nivel: NivelCalificativo | None = None
+    comentario: str = ""
+    version: int
+
+
+class ActualizarNivelTrimestreIn(BaseModel):
+    """Actualización directa de un nivel trimestral con control de versión optimista y RF22."""
+
+    nivel: NivelCalificativo
+    conclusion: str = Field(default="", max_length=1000)
+    version: int = Field(..., ge=1)
+    publicar: bool = True
+
+
+class NivelTrimestreOut(BaseModel):
+    """Estado persistido de un nivel trimestral de competencia."""
+
+    id: str
+    estudiante_id: str
+    competencia_id: str
+    trimestre_id: str
+    nivel_sugerido: NivelCalificativo | None = None
+    nivel: NivelCalificativo | None = None
+    conclusion: str = ""
+    estado: Literal["borrador", "publicada"]
+    version: int
+
+
+class CerrarTrimestreIn(BaseModel):
+    """Solicitud opcional de versión para orquestar el cierre del trimestre desde evaluación."""
+
+    version: int | None = Field(default=None, ge=1)
+
+
+class CierreTrimestreOut(BaseModel):
+    """Resultado de la orquestación de cierre trimestral y anual (ADR-009)."""
+
+    trimestre_id: str
+    trimestre_numero: int
+    estado: Literal["Cerrado"]
+    version: int
+    secciones_encoladas: int
+    situaciones_calculadas: int = 0
+
+
+class SituacionFinalManualIn(BaseModel):
+    """Decisión manual excepcional de situación final anual con sustento obligatorio (RF28)."""
+
+    codigo: Literal["PRO", "PER", "RR"]
+    sustento: str = Field(..., min_length=1, max_length=1000)
+
+
+class SituacionFinalOut(BaseModel):
+    """Situación final anual persistida para un estudiante."""
+
+    id: str
+    estudiante_id: str
+    anio_lectivo_id: str
+    codigo: Literal["PRO", "PER", "RR"]
+    observacion: str
+    es_manual: bool
