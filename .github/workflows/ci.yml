@@ -1,0 +1,120 @@
+name: Integración Continua
+
+on:
+  push:
+    branches:
+      - dev
+      - main
+  pull_request:
+    branches:
+      - dev
+      - main
+
+jobs:
+  backend:
+    name: Backend (PostgreSQL 16, Alembic y pruebas)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: portalMigrador
+          POSTGRES_PASSWORD: portalMigrador
+          POSTGRES_DB: portal
+        ports:
+          - 5432:5432
+        options: --health-cmd="pg_isready -U portalMigrador -d portal" --health-interval=5s --health-timeout=5s --health-retries=10
+    env:
+      DATABASE_URL: postgresql+psycopg://portalMigrador:portalMigrador@localhost:5432/portal
+      DATABASE_URL_PRUEBAS: postgresql+psycopg://portalMigrador:portalMigrador@localhost:5432/portal
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias de desarrollo del backend
+        run: pip install -e "./backend[dev]"
+
+      - name: Aplicar migraciones Alembic
+        working-directory: backend
+        run: alembic upgrade head
+
+      - name: Verificar sincronización de modelos y migraciones
+        working-directory: backend
+        run: alembic check
+
+      - name: Ejecutar linter Ruff
+        working-directory: backend
+        run: ruff check .
+
+      - name: Verificar fronteras modulares (ADR-008)
+        working-directory: backend
+        run: lint-imports
+
+      - name: Ejecutar suite de pruebas backend
+        working-directory: backend
+        run: pytest tests -v
+
+  frontend:
+    name: Frontend (Lint, Vitest y compilación)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias del frontend
+        run: npm --prefix frontend ci
+
+      - name: Ejecutar ESLint
+        run: npm --prefix frontend run lint
+
+      - name: Ejecutar pruebas unitarias y de integración
+        run: npm --prefix frontend run test
+
+      - name: Compilar aplicación frontend
+        run: npm --prefix frontend run build
+
+  gobernanza:
+    name: Gobernanza (OpenSpec, OpenAPI y auditoría de fase)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar OpenSpec CLI
+        run: npm i -g @fission-ai/openspec
+
+      - name: Instalar dependencias del backend
+        run: pip install -e "./backend"
+
+      - name: Validar especificaciones OpenSpec en modo estricto
+        run: openspec validate --specs --strict
+
+      - name: Verificar contrato OpenAPI actualizado
+        run: |
+          python backend/export_openapi.py
+          git diff --exit-code backend/openapi.json
+
+      - name: Auditar estado de fase en modo estricto
+        run: python .agents/skills/cierre-fase-tdd/scripts/auditar_estado_fase.py --estricto
