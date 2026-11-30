@@ -1,222 +1,101 @@
 # Spec: plataforma-web · Requirement: Endpoint de verificación de salud y contratos OpenAPI (RC03, AC06)
+# Spec: seguimiento · Requirement: Composición real de seguimiento multi-hijo, cursor en novedades y última visita (RF01, RF26, DA05, ADR-006)
+# Spec: seguimiento · Requirement: Avance de calificaciones, asistencia y pendientes por sección (RF31, HU17, AC04)
+"""Pruebas de integración HTTP de seguimiento compuesto (multi-hijo real, cursor, ultimaVisita y RF31)."""
+
+import uuid
+
+from app.core.database import obtener_sesion_bd
+from app.core.pertenencia import obtener_verificador_pertenencia, verificador_desde_mapa
+from app.main import crear_app
+from app.modules.identidad.dependencies import obtener_usuario_actual
+from app.modules.seguimiento.dependencies import (
+    obtener_actor_y_personal_opcional,
+    obtener_personal_docente_seguimiento,
+    obtener_servicio_seguimiento,
+)
 from tests.conftest import crear_app_prueba, crear_cliente
+from tests.seguimiento.test_unitario_servicio_seguimiento import _armar
 
 
-def test_seguimiento_inicio_responde_datos_para_variantes_a_b_y_c():
-    client = crear_cliente(crear_app_prueba())
-
-    resp = client.get("/api/v1/seguimiento/estudiantes/est-demo-1/inicio")
-
-    assert resp.status_code == 200
-    body = resp.json()
-    assert "novedades" in body
-    assert "kpis" in body
-    assert "agenda_semanal" in body
-    assert "distribucion_niveles" in body
-
-
-def test_seguimiento_marcar_visto_responde_200():
-    client = crear_cliente(crear_app_prueba())
-
-    resp = client.post("/api/v1/seguimiento/estudiantes/est-demo-1/novedades/visto")
-
-    assert resp.status_code == 200
-    assert resp.json()["visto"] is True
-
-
-def test_seguimiento_cursos_y_detalle_de_curso():
-    client = crear_cliente(crear_app_prueba())
-
-    lista = client.get("/api/v1/seguimiento/estudiantes/est-demo-1/cursos")
-    assert lista.status_code == 200
-    cursos = lista.json()["cursos"]
-    assert len(cursos) >= 1
-
-    curso_id = cursos[0]["asignatura_id"]
-    detalle = client.get(f"/api/v1/seguimiento/estudiantes/est-demo-1/cursos/{curso_id}")
-    assert detalle.status_code == 200
-    assert detalle.json()["asignatura_id"] == curso_id
-    assert len(detalle.json()["equipo"]) >= 1
-
-
-# Spec: seguimiento · Scenario: Visualización integral del tablero inicial del docente
-def test_seguimiento_docente_inicio_responde_bandeja_clases_y_alertas():
-    client = crear_cliente(crear_app_prueba())
-
-    resp = client.get("/api/v1/seguimiento/docentes/doc-demo-1/inicio")
-
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body["docente_id"] == "doc-demo-1"
-    assert len(body["mensajes_bandeja"]) >= 4
-    assert len(body["clases_hoy"]) >= 1
-    assert len(body["notas_pendientes"]) >= 1
-    assert len(body["alertas"]) >= 1
-    assert len(body["etapas_trimestre"]) == 4
-
-
-# Spec: seguimiento · Scenario: Marcado masivo y respuesta en hilo a consulta de estudiante
-def test_seguimiento_docente_bandeja_leer_y_responder_hilo():
-    client = crear_cliente(crear_app_prueba())
-
-    leer_uno = client.post("/api/v1/seguimiento/docentes/doc-demo-1/bandeja/m1/leer")
-    assert leer_uno.status_code == 200
-    assert leer_uno.json()["ok"] is True
-
-    leer_todo = client.post("/api/v1/seguimiento/docentes/doc-demo-1/bandeja/leer-todo")
-    assert leer_todo.status_code == 200
-    assert leer_todo.json()["ok"] is True
-
-    responder = client.post(
-        "/api/v1/seguimiento/docentes/doc-demo-1/bandeja/m2/responder",
-        json={"texto": "Revisaremos el ejercicio 7 hoy en clase."},
+def _app_seg(rol: str, servicio, *, personal_id=None, apo_id: str | None = None, hijos: set[str] | None = None):
+    app = crear_app_prueba(rol=rol)
+    app.dependency_overrides[obtener_servicio_seguimiento] = lambda: servicio
+    app.dependency_overrides[obtener_actor_y_personal_opcional] = lambda: (
+        app.dependency_overrides[obtener_usuario_actual](),
+        personal_id,
     )
-    assert responder.status_code == 200
-    assert responder.json()["mensaje_id"] == "m2"
-    assert responder.json()["texto"] == "Revisaremos el ejercicio 7 hoy en clase."
+    if rol == "docente" and personal_id is not None:
+        app.dependency_overrides[obtener_personal_docente_seguimiento] = lambda: (
+            app.dependency_overrides[obtener_usuario_actual](),
+            personal_id,
+        )
+    if apo_id is not None and hijos is not None:
+        app.dependency_overrides[obtener_verificador_pertenencia] = lambda: verificador_desde_mapa({apo_id: hijos})
+    return app
 
 
-# Spec: seguimiento · Scenario: Validación de respuesta vacía y mensajes institucionales de solo lectura
-def test_seguimiento_docente_rechaza_respuesta_a_institucion_o_invalida():
-    client = crear_cliente(crear_app_prueba())
+def test_seguimiento_estudiante_inicio_cursor_visto_y_cursos():
+    servicio, _, inst, _, est1_id, _ = _armar()
+    cli = crear_cliente(_app_seg("estudiante", servicio))
 
-    inst = client.post(
-        "/api/v1/seguimiento/docentes/doc-demo-1/bandeja/m1/responder",
-        json={"texto": "Respuesta no permitida"},
+    p1 = cli.get(f"/api/v1/seguimiento/estudiantes/{est1_id}/inicio", params={"limite": 2})
+    assert p1.status_code == 200
+    body1 = p1.json()
+    assert len(body1["novedades"]) == 2
+    assert body1["siguiente_cursor"] is not None
+
+    p2 = cli.get(
+        f"/api/v1/seguimiento/estudiantes/{est1_id}/inicio",
+        params={"limite": 2, "cursor": body1["siguiente_cursor"]},
     )
-    assert inst.status_code == 400
-    assert inst.json()["status"] == 400
+    assert p2.status_code == 200
+    assert {n["id"] for n in body1["novedades"]}.isdisjoint({n["id"] for n in p2.json()["novedades"]})
 
-    vacio = client.post(
-        "/api/v1/seguimiento/docentes/doc-demo-1/bandeja/m2/responder",
-        json={"texto": "a"},
-    )
-    assert vacio.status_code == 422
+    # Cursor corrupto -> 422
+    assert cli.get(f"/api/v1/seguimiento/estudiantes/{est1_id}/inicio", params={"cursor": "invalido"}).status_code == 422
 
-    inexistente = client.post(
-        "/api/v1/seguimiento/docentes/doc-demo-1/bandeja/no-existe/leer"
-    )
-    assert inexistente.status_code == 404
+    visto = cli.post(f"/api/v1/seguimiento/estudiantes/{est1_id}/novedades/visto")
+    assert visto.status_code == 200 and visto.json()["visto"] is True
 
-
-# Spec: seguimiento · Scenario: Visualización de tarjetas por sección en Mis cursos del docente
-def test_seguimiento_docente_cursos_responde_secciones_asignadas():
-    client = crear_cliente(crear_app_prueba())
-
-    resp = client.get("/api/v1/seguimiento/docentes/doc-demo-1/cursos")
-
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body["asignatura_nombre"] == "Matemática"
-    assert len(body["secciones"]) >= 4
-    primera = body["secciones"][0]
-    assert "horario" in primera
-    assert "aula" in primera
-    assert "competencias_confirmadas" in primera
+    cursos = cli.get(f"/api/v1/seguimiento/estudiantes/{est1_id}/cursos")
+    assert cursos.status_code == 200 and len(cursos.json()["cursos"]) >= 1
+    asig_id = cursos.json()["cursos"][0]["asignatura_id"]
+    assert cli.get(f"/api/v1/seguimiento/estudiantes/{est1_id}/cursos/{asig_id}").status_code == 200
+    assert cli.get(f"/api/v1/seguimiento/estudiantes/{est1_id}/cursos/inexistente").status_code == 404
 
 
-# Spec: seguimiento · Requirement: Detalle de sección docente y anuncios unidireccionales
-def test_seguimiento_docente_detalle_seccion_y_anuncios():
-    client = crear_cliente(crear_app_prueba())
+def test_seguimiento_apoderado_multi_hijo_por_uuid_real_y_pertenencia_da05():
+    servicio, _, _, _, est1_id, est2_id = _armar()
+    apo_id = str(uuid.uuid4())
+    est_ajeno = uuid.uuid4()
+    cli = crear_cliente(_app_seg("apoderado", servicio, apo_id=apo_id, hijos={str(est1_id), str(est2_id)}))
 
-    detalle = client.get("/api/v1/seguimiento/docentes/doc-demo-1/secciones/3B")
-    assert detalle.status_code == 200
-    body = detalle.json()
-    assert body["seccion_id"] == "3B"
-    assert len(body["distribucion_niveles"]) == 4
-    assert len(body["stream"]) >= 1
+    h1 = cli.get(f"/api/v1/seguimiento/apoderados/{apo_id}/hijos/{est1_id}/inicio")
+    h2 = cli.get(f"/api/v1/seguimiento/apoderados/{apo_id}/hijos/{est2_id}/inicio")
+    assert h1.status_code == 200 and h1.json()["grado_seccion"] == "3.° B"
+    assert h2.status_code == 200 and h2.json()["grado_seccion"] == "1.° A"
 
-    no_existe = client.get("/api/v1/seguimiento/docentes/doc-demo-1/secciones/9Z")
-    assert no_existe.status_code == 404
-    assert no_existe.json()["status"] == 404
-
-    anuncio_vacio = client.post(
-        "/api/v1/seguimiento/docentes/doc-demo-1/secciones/3B/anuncios",
-        json={"tipo": "Aviso", "texto": "Hi"},
-    )
-    assert anuncio_vacio.status_code == 422
-    assert anuncio_vacio.json()["status"] == 422
-
-    anuncio_ok = client.post(
-        "/api/v1/seguimiento/docentes/doc-demo-1/secciones/3B/anuncios",
-        json={
-            "tipo": "Recordatorio",
-            "texto": "Traer regla y compás para la sesión del viernes.",
-        },
-    )
-    assert anuncio_ok.status_code == 201
-    assert anuncio_ok.json()["tipo"] == "Recordatorio"
+    assert cli.get(f"/api/v1/seguimiento/apoderados/{apo_id}/hijos/{est_ajeno}/inicio").status_code == 403
 
 
+def test_seguimiento_avance_por_seccion_rf31_y_rbac():
+    servicio, _, inst, tutor_id, est1_id, _ = _armar()
 
-# Spec: seguimiento · Requirement: Tablero de inicio del apoderado y confirmación de lectura (RF01, RF25, DA05)
-def test_seguimiento_apoderado_inicio_multi_hijo_pertenencia_y_lectura():
-    client = crear_cliente(crear_app_prueba())
+    cli_dir = crear_cliente(_app_seg("direccion", servicio))
+    cli_sec = crear_cliente(_app_seg("secretariaAcademica", servicio))
+    cli_tutor = crear_cliente(_app_seg("docente", servicio, personal_id=tutor_id))
+    cli_aux = crear_cliente(_app_seg("auxiliar", servicio))
 
-    hijo_1 = client.get("/api/v1/seguimiento/apoderados/apo-demo-1/hijos/est-demo-1/inicio")
-    assert hijo_1.status_code == 200
-    body_1 = hijo_1.json()
-    assert body_1["estudiante_id"] == "est-demo-1"
-    assert "Luis Ángel" in body_1["estudiante_nombre"]
-    assert len(body_1["mensajes_bandeja"]) >= 4
-    assert len(body_1["proximas_entregas"]) >= 1
+    assert cli_dir.get("/api/v1/seguimiento/secciones/avance").json()["total_secciones"] == 2
+    assert cli_sec.get("/api/v1/seguimiento/secciones/avance").json()["total_secciones"] == 2
+    assert cli_tutor.get("/api/v1/seguimiento/secciones/avance").json()["total_secciones"] == 1
+    assert cli_tutor.get(f"/api/v1/seguimiento/secciones/{inst.sec1_id}/avance").status_code == 200
+    assert cli_tutor.get(f"/api/v1/seguimiento/secciones/{inst.sec2_id}/avance").status_code == 403
+    assert cli_aux.get("/api/v1/seguimiento/secciones/avance").status_code == 403
 
-    hijo_2 = client.get("/api/v1/seguimiento/apoderados/apo-demo-1/hijos/est-demo-2/inicio")
-    assert hijo_2.status_code == 200
-    body_2 = hijo_2.json()
-    assert body_2["estudiante_id"] == "est-demo-2"
-    assert "Sofía" in body_2["estudiante_nombre"]
-
-    ajeno = client.get("/api/v1/seguimiento/apoderados/apo-demo-1/hijos/est-ajeno/inicio")
-    assert ajeno.status_code == 403
-    assert ajeno.json()["status"] == 403
-
-    lectura = client.post(
-        "/api/v1/seguimiento/apoderados/apo-demo-1/comunicados/i1/confirmar-lectura"
-    )
-    assert lectura.status_code == 200
-    assert lectura.json()["ok"] is True
-
-    no_existe = client.post(
-        "/api/v1/seguimiento/apoderados/apo-demo-1/comunicados/no-existe/confirmar-lectura"
-    )
-    assert no_existe.status_code == 404
-
-
-
-# Spec: seguimiento · Requirement: Consulta multi-hijo de cursos y detalle de curso para el apoderado (RF04, HU12, DA05, RC08)
-def test_seguimiento_cursos_multi_hijo_y_pertenencia_apoderado():
-    client = crear_cliente(crear_app_prueba())
-
-    cursos_1 = client.get(
-        "/api/v1/seguimiento/estudiantes/est-demo-1/cursos?apoderado_id=apo-demo-1"
-    )
-    assert cursos_1.status_code == 200
-    assert cursos_1.json()["grado_seccion"] == "3.° de Secundaria B"
-
-    cursos_2 = client.get(
-        "/api/v1/seguimiento/estudiantes/est-demo-2/cursos?apoderado_id=apo-demo-1"
-    )
-    assert cursos_2.status_code == 200
-    assert cursos_2.json()["grado_seccion"] == "1.° de Secundaria A"
-    ids_2 = {c["asignatura_id"] for c in cursos_2.json()["cursos"]}
-    assert "cta" in ids_2
-
-    detalle_2 = client.get(
-        "/api/v1/seguimiento/estudiantes/est-demo-2/cursos/cta?apoderado_id=apo-demo-1"
-    )
-    assert detalle_2.status_code == 200
-    assert detalle_2.json()["asignatura_id"] == "cta"
-    assert detalle_2.json()["nombre"] == "Ciencia y Tecnología"
-
-    ajeno = client.get(
-        "/api/v1/seguimiento/estudiantes/est-ajeno/cursos?apoderado_id=apo-demo-1"
-    )
-    assert ajeno.status_code == 403
-    assert ajeno.json()["status"] == 403
-
-    detalle_ajeno = client.get(
-        "/api/v1/seguimiento/estudiantes/est-ajeno/cursos/mat?apoderado_id=apo-demo-1"
-    )
-    assert detalle_ajeno.status_code == 403
-    assert detalle_ajeno.json()["status"] == 403
+    app_sin_sesion = crear_app()
+    app_sin_sesion.dependency_overrides[obtener_sesion_bd] = lambda: None
+    sin_sesion = crear_cliente(app_sin_sesion)
+    assert sin_sesion.get(f"/api/v1/seguimiento/estudiantes/{est1_id}/inicio").status_code == 401
+    assert sin_sesion.get("/api/v1/seguimiento/secciones/avance").status_code == 401

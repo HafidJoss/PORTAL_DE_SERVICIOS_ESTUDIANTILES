@@ -1,24 +1,58 @@
-"""Endpoints contractuales (stub) del módulo de reportes."""
+"""Endpoints REST del módulo de reportes y worker interno sobre PostgreSQL 16 (RF15, RF16, RF27–RF30)."""
 
-from fastapi import APIRouter, Depends
+import uuid
+
+from fastapi import APIRouter, Depends, Request
 
 from app.core.errores import ErrorAplicacion
 from app.core.pertenencia import VerificadorPertenencia, obtener_verificador_pertenencia
+from app.modules.identidad.dependencies import exigir_roles, ip_cliente
+from app.modules.identidad.service import UsuarioAutenticado
+from app.modules.institucion.exceptions import InstitucionError
 
+from .dependencies import (
+    error_http,
+    exigir_worker_interno,
+    obtener_personal_docente_reportes,
+    obtener_servicio_reportes,
+)
+from .exceptions import ReportesError
 from .schemas import (
-    AreaLibretaOut,
-    FilaLibretaCompetenciaOut,
     LibretasOut,
+    LoteLibretasTareaIn,
+    ResultadoLoteLibretasOut,
     ResumenSiagieDocenteOut,
-    SeccionSiagieEstadoOut,
-    SituacionFinalOut,
+    ResumenSiagieInstitucionalOut,
     SolicitudDescargaSiagieIn,
-    TrimestreLibretaOut,
-    TrimestreSiagieOut,
     UrlDescargaOut,
 )
+from .service import ServicioReportes
 
 router = APIRouter(prefix="/reportes", tags=["reportes"])
+router_interno = APIRouter(prefix="/internal/tareas/reportes", tags=["tareas-internas"])
+
+_exigir_estudiante_o_apoderado = exigir_roles("estudiante", "apoderado")
+_exigir_institucional = exigir_roles("direccion", "secretariaAcademica", "administrador")
+
+
+def _parsear_uuid(valor: str, *, nombre: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(valor.strip())
+    except ValueError as err:
+        raise ErrorAplicacion(
+            title=f"{nombre} no encontrado",
+            detail=f"No existe el identificador '{valor}'.",
+            status_code=404,
+        ) from err
+
+
+def _traducir_institucion(error: InstitucionError) -> ErrorAplicacion:
+    return ErrorAplicacion(
+        title=error.titulo,
+        detail=str(error),
+        status_code=error.estado_http,
+        error_type=error.tipo,
+    )
 
 
 @router.get("/estudiantes/{estudiante_id}/libretas", response_model=LibretasOut)
@@ -26,192 +60,129 @@ def obtener_libretas_estudiante(
     estudiante_id: str,
     apoderado_id: str | None = None,
     verificar_pertenencia: VerificadorPertenencia = Depends(obtener_verificador_pertenencia),
+    _: UsuarioAutenticado = Depends(_exigir_estudiante_o_apoderado),
+    servicio: ServicioReportes = Depends(obtener_servicio_reportes),
 ) -> LibretasOut:
-    """Devuelve las libretas trimestrales y situación final (contrato stub, DA05)."""
+    """Devuelve las libretas trimestrales y la situación final del estudiante (RF15, RF28, DA05)."""
     verificar_pertenencia(apoderado_id, estudiante_id)
-    if estudiante_id == "est-demo-2":
-        areas_demo = [
-            AreaLibretaOut(
-                nombre="Ciencia y Tecnología",
-                competencias=[
-                    FilaLibretaCompetenciaOut(
-                        competencia="Indaga mediante métodos científicos",
-                        nivel="AD",
-                        conclusion="Sobresale en la formulación de hipótesis y experimentación.",
-                    )
-                ],
-            ),
-            AreaLibretaOut(
-                nombre="Matemática",
-                competencias=[
-                    FilaLibretaCompetenciaOut(
-                        competencia="Resuelve problemas de cantidad",
-                        nivel="A",
-                        conclusion="",
-                    )
-                ],
-            ),
-        ]
-        grado_seccion = "1.° Secundaria · A"
-    else:
-        areas_demo = [
-            AreaLibretaOut(
-                nombre="Matemática",
-                competencias=[
-                    FilaLibretaCompetenciaOut(
-                        competencia="Resuelve problemas de cantidad",
-                        nivel="A",
-                        conclusion="",
-                    )
-                ],
-            )
-        ]
-        grado_seccion = "3.° Secundaria · B"
-    return LibretasOut(
-        estudiante_id=estudiante_id,
-        anio_escolar=2026,
-        grado_seccion=grado_seccion,
-        trimestres=[
-            TrimestreLibretaOut(
-                trimestre_id=1,
-                nombre="I Trimestre",
-                rango_fechas="9 mar – 29 may",
-                publicada=True,
-                fecha_publicacion="2026-06-05",
-                areas=areas_demo,
-            ),
-            TrimestreLibretaOut(
-                trimestre_id=2,
-                nombre="II Trimestre",
-                rango_fechas="1 jun – 11 sep",
-                publicada=True,
-                fecha_publicacion="2026-09-11",
-                areas=areas_demo,
-            ),
-            TrimestreLibretaOut(
-                trimestre_id=3,
-                nombre="III Trimestre",
-                rango_fechas="14 sep – 18 dic",
-                publicada=False,
-                fecha_publicacion=None,
-                areas=[],
-            ),
-        ],
-        situacion_final=SituacionFinalOut(calculada=False, codigo=None, etiqueta=None),
-    )
+    est_uuid = _parsear_uuid(estudiante_id, nombre="Estudiante")
+    try:
+        return servicio.obtener_libretas_estudiante(est_uuid)
+    except ReportesError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error
 
 
-@router.get(
-    "/estudiantes/{estudiante_id}/libretas/{trimestre_id}/descarga",
-    response_model=UrlDescargaOut,
-)
+@router.get("/estudiantes/{estudiante_id}/libretas/{trimestre_id}/descarga", response_model=UrlDescargaOut)
 def obtener_url_descarga_libreta(
     estudiante_id: str,
     trimestre_id: int,
+    request: Request,
     apoderado_id: str | None = None,
     verificar_pertenencia: VerificadorPertenencia = Depends(obtener_verificador_pertenencia),
+    actor: UsuarioAutenticado = Depends(_exigir_estudiante_o_apoderado),
+    servicio: ServicioReportes = Depends(obtener_servicio_reportes),
 ) -> UrlDescargaOut:
-    """Devuelve una URL firmada temporal de 15 min para descargar el PDF (RC05, DA05)."""
+    """Devuelve URL firmada temporal de 15 min si la libreta está publicada (RF15, RF27, RF29, RC05)."""
     verificar_pertenencia(apoderado_id, estudiante_id)
-    return UrlDescargaOut(
-        url_firmada=f"https://storage.googleapis.com/portal-mariscal-stub/libreta-{estudiante_id}-t{trimestre_id}.pdf?X-Goog-Expires=900",
-        expira_en_segundos=900,
-        nombre_archivo=f"libreta_T{trimestre_id}_{estudiante_id}.pdf",
-    )
-
-
-
-_SECCIONES_SIAGIE_META: list[tuple[str, str, int, int]] = [
-    ("3A", "3.° A", 32, 4),
-    ("3B", "3.° B", 30, 0),
-    ("4A", "4.° A", 31, 1),
-    ("4C", "4.° C", 29, 0),
-]
-
-
-def _construir_trimestres_siagie() -> list[TrimestreSiagieOut]:
-    trimestres: list[TrimestreSiagieOut] = []
-    for trim_id, nombre, cerrado in (
-        (1, "I Trim.", True),
-        (2, "II Trim.", True),
-        (3, "III Trim.", False),
-    ):
-        secciones = [
-            SeccionSiagieEstadoOut(
-                seccion_id=sec_id,
-                nombre=sec_nombre,
-                estudiantes_total=total,
-                competencias_confirmadas=4 if trim_id < 3 else conf_t3,
-                competencias_total=4,
-                listo_para_exportar=(trim_id < 3 or conf_t3 == 4),
-            )
-            for sec_id, sec_nombre, total, conf_t3 in _SECCIONES_SIAGIE_META
-        ]
-        trimestres.append(
-            TrimestreSiagieOut(
-                trimestre_id=trim_id,
-                nombre=nombre,
-                cerrado=cerrado,
-                secciones=secciones,
-            )
+    est_uuid = _parsear_uuid(estudiante_id, nombre="Estudiante")
+    try:
+        return servicio.generar_descarga_libreta(
+            actor, estudiante_id=est_uuid, trimestre_numero=trimestre_id, ip=ip_cliente(request)
         )
-    return trimestres
+    except ReportesError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error
 
 
-@router.get(
-    "/docentes/{docente_id}/siagie",
-    response_model=ResumenSiagieDocenteOut,
-)
-def obtener_resumen_siagie_docente(docente_id: str) -> ResumenSiagieDocenteOut:
-    """Devuelve estado de preparación SIAGIE y Actas por trimestre y sección."""
-    _ = docente_id
-    return ResumenSiagieDocenteOut(
-        asignatura="Matemática",
-        trimestres=_construir_trimestres_siagie(),
-    )
+@router.get("/docentes/{docente_id}/siagie", response_model=ResumenSiagieDocenteOut)
+def obtener_resumen_siagie_docente(
+    docente_id: str,
+    docente: tuple[UsuarioAutenticado, uuid.UUID] = Depends(obtener_personal_docente_reportes),
+    servicio: ServicioReportes = Depends(obtener_servicio_reportes),
+) -> ResumenSiagieDocenteOut:
+    """Devuelve el estado de preparación SIAGIE de las secciones asignadas al docente (RF16)."""
+    _, personal_id = docente
+    try:
+        return servicio.obtener_resumen_siagie_docente(personal_id=personal_id)
+    except ReportesError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error
 
 
-@router.post(
-    "/docentes/{docente_id}/siagie/{seccion_id}/descarga",
-    response_model=UrlDescargaOut,
-)
+@router.post("/docentes/{docente_id}/siagie/{seccion_id}/descarga", response_model=UrlDescargaOut)
 def generar_descarga_siagie_docente(
-    docente_id: str, seccion_id: str, datos: SolicitudDescargaSiagieIn
+    docente_id: str,
+    seccion_id: str,
+    datos: SolicitudDescargaSiagieIn,
+    request: Request,
+    docente: tuple[UsuarioAutenticado, uuid.UUID] = Depends(obtener_personal_docente_reportes),
+    servicio: ServicioReportes = Depends(obtener_servicio_reportes),
 ) -> UrlDescargaOut:
-    """Emite URL firmada temporal (TTL 15 min) para Excel SIAGIE o Acta preliminar (RF16, RC05)."""
-    trimestres = {t.trimestre_id: t for t in _construir_trimestres_siagie()}
-    trimestre = trimestres[datos.trimestre_id]
-    mapa_sec = {s.seccion_id: s for s in trimestre.secciones}
-    seccion = mapa_sec.get(seccion_id)
-
-    if seccion is None:
-        raise ErrorAplicacion(
-            title="Sección no encontrada",
-            detail=f"No existe la sección '{seccion_id}' asignada al docente.",
-            status_code=404,
+    """Genera URL firmada de Excel SIAGIE o Acta preliminar para una sección del docente (RF16, RC06)."""
+    sec_uuid = _parsear_uuid(seccion_id, nombre="Sección")
+    actor, personal_id = docente
+    try:
+        return servicio.exportar_siagie_docente(
+            actor, personal_id=personal_id, seccion_id=sec_uuid, datos=datos, ip=ip_cliente(request)
         )
+    except ReportesError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error
 
-    if not seccion.listo_para_exportar:
-        faltantes = seccion.competencias_total - seccion.competencias_confirmadas
-        raise ErrorAplicacion(
-            title="Cierre incompleto para exportar",
-            detail=(
-                f"La sección {seccion.nombre} aún tiene {faltantes} competencia(s) "
-                "sin confirmar en este trimestre."
-            ),
-            status_code=400,
+
+@router.get("/institucional/siagie", response_model=ResumenSiagieInstitucionalOut)
+def obtener_resumen_siagie_institucional(
+    _: UsuarioAutenticado = Depends(_exigir_institucional),
+    servicio: ServicioReportes = Depends(obtener_servicio_reportes),
+) -> ResumenSiagieInstitucionalOut:
+    """Lista el estado de cierre de todas las secciones del año lectivo para Dirección y Secretaría (RF16)."""
+    try:
+        return servicio.obtener_resumen_siagie_institucional()
+    except ReportesError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error
+
+
+@router.post("/institucional/secciones/{seccion_id}/descarga", response_model=UrlDescargaOut)
+def generar_descarga_siagie_institucional(
+    seccion_id: str,
+    datos: SolicitudDescargaSiagieIn,
+    request: Request,
+    actor: UsuarioAutenticado = Depends(_exigir_institucional),
+    servicio: ServicioReportes = Depends(obtener_servicio_reportes),
+) -> UrlDescargaOut:
+    """Exporta Excel SIAGIE o Acta preliminar completa de una sección para Dirección o Secretaría (RF16)."""
+    sec_uuid = _parsear_uuid(seccion_id, nombre="Sección")
+    try:
+        return servicio.exportar_siagie_institucional(
+            actor, seccion_id=sec_uuid, datos=datos, ip=ip_cliente(request)
         )
+    except ReportesError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error
 
-    if datos.formato == "excel_siagie":
-        nombre_archivo = f"SIAGIE_Matematica_{seccion_id}_T{datos.trimestre_id}.xlsx"
-    else:
-        nombre_archivo = f"Acta_preliminar_{seccion_id}_T{datos.trimestre_id}.pdf"
 
-    return UrlDescargaOut(
-        url_firmada=(
-            f"https://storage.googleapis.com/portal-mariscal-stub/docente-{docente_id}/"
-            f"{nombre_archivo}?X-Goog-Expires=900"
-        ),
-        expira_en_segundos=900,
-        nombre_archivo=nombre_archivo,
-    )
+@router_interno.post("/libretas-lote", response_model=ResultadoLoteLibretasOut)
+def procesar_lote_libretas_worker(
+    datos: LoteLibretasTareaIn,
+    _: dict = Depends(exigir_worker_interno),
+    servicio: ServicioReportes = Depends(obtener_servicio_reportes),
+) -> ResultadoLoteLibretasOut:
+    """Worker interno protegido por OIDC/token que genera el lote de libretas PDF de una sección (ADR-003)."""
+    trim_uuid = _parsear_uuid(datos.trimestre_id, nombre="Trimestre")
+    sec_uuid = _parsear_uuid(datos.seccion_id, nombre="Sección")
+    try:
+        return servicio.procesar_lote_libretas_seccion(
+            trimestre_id=trim_uuid, seccion_id=sec_uuid, clave_lote=datos.clave_idempotencia
+        )
+    except ReportesError as error:
+        raise error_http(error) from error
+    except InstitucionError as error:
+        raise _traducir_institucion(error) from error

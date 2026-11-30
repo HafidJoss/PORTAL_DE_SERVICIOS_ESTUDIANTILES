@@ -76,6 +76,7 @@ class InicioEstudianteOut(BaseModel):
     ultima_visita: str
     novedades_sin_ver: int
     novedades: list[NovedadItemOut]
+    siguiente_cursor: str | None = None
     kpis: list[KpiInicioOut]
     distribucion_niveles: list[DistribucionNivelItemOut]
     agenda_semanal: list[DiaAgendaOut]
@@ -375,3 +376,36 @@ class InicioApoderadoOut(BaseModel):
     mensajes_bandeja: list[MensajeBandejaApoderadoOut]
     proximas_entregas: list[EntregaProximaOut]
     resumen_asistencia: ResumenAsistenciaApoderadoOut
+
+
+class ResumenAvanceSeccionOut(BaseModel):
+    """Métricas agregadas de avance, asistencia y pendientes de una sección (RF31, HU17)."""
+
+    seccion_id: str
+    nombre: str
+    nivel: str
+    grado: int
+    tutor: str
+    estudiantes_total: int
+    competencias_confirmadas: int
+    competencias_total: int
+    porcentaje_avance_cierre: int
+    porcentaje_asistencia: int
+    pendientes_total: int
+
+
+class ListaAvanceSeccionesOut(BaseModel):
+    """Listado de avance por secciones dentro del alcance del usuario (RF31)."""
+
+    trimestre_actual: str
+    total_secciones: int
+    secciones: list[ResumenAvanceSeccionOut]
+
+
+class DetalleAvanceSeccionOut(BaseModel):
+    """Detalle de avance de evaluación, asistencia y pendientes de una sección (RF31)."""
+
+    trimestre_actual: str
+    resumen: ResumenAvanceSeccionOut
+    actividades_publicadas: int
+    observaciones_total: int

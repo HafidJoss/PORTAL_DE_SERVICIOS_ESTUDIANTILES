@@ -93,3 +93,27 @@ class SolicitudDescargaSiagieIn(BaseModel):
 
     trimestre_id: Literal[1, 2, 3]
     formato: Literal["excel_siagie", "acta_preliminar"]
+
+
+class ResumenSiagieInstitucionalOut(BaseModel):
+    """Resumen institucional de estado de exportación SIAGIE para Dirección y Secretaría (RF16)."""
+
+    alcance: str = "Institucional"
+    trimestres: list[TrimestreSiagieOut]
+
+
+class LoteLibretasTareaIn(BaseModel):
+    """Payload del worker interno para generar libretas PDF de una sección (ADR-003, ADR-009)."""
+
+    trimestre_id: str
+    seccion_id: str
+    clave_idempotencia: str
+
+
+class ResultadoLoteLibretasOut(BaseModel):
+    """Resultado idempotente del procesamiento de un lote de libretas."""
+
+    trimestre_id: str
+    seccion_id: str
+    generadas: int
+    reutilizadas: int
