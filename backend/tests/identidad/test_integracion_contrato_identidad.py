@@ -7,11 +7,15 @@
 """Integración de los endpoints de identidad con PostgreSQL 16 real y cookies de sesión."""
 
 import logging
+from datetime import date
 
 import pytest
+from sqlalchemy import func, select
 
-from app.modules.auditoria.registro_stub import listar_eventos_auditoria, reiniciar_eventos_auditoria
+from app.modules.auditoria.models import EventoAuditoria
 from app.modules.identidad.models import Usuario
+from app.modules.institucion.models import AnioLectivo, AsignacionDocente, Asignatura, Seccion
+from app.modules.matriculas.models import Matricula
 from tests.conftest import crear_cliente, iniciar_sesion
 from tests.fabricas import CONTRASENA_PRUEBA, crear_aviso, crear_codigo, crear_cuenta, vincular_apoderado
 
@@ -206,8 +210,7 @@ def test_aviso_de_privacidad_vigente_desde_la_base(app_bd, sesion_bd):
 
 def test_ingreso_fallido_va_al_log_de_accesos_y_no_a_la_bitacora(app_bd, sesion_bd, caplog):
     crear_cuenta(sesion_bd, rol="estudiante", documento="72458193")
-    reiniciar_eventos_auditoria()
-    eventos_antes = len(listar_eventos_auditoria("Todos"))
+    eventos_antes = sesion_bd.scalar(select(func.count()).select_from(EventoAuditoria)) or 0
 
     with caplog.at_level(logging.INFO, logger="portal.accesos"):
         crear_cliente(app_bd).post(
@@ -215,4 +218,43 @@ def test_ingreso_fallido_va_al_log_de_accesos_y_no_a_la_bitacora(app_bd, sesion_
         )
 
     assert any('"evento": "inicioFallido"' in r.getMessage() and "181.65.22.14" in r.getMessage() for r in caplog.records)
-    assert len(listar_eventos_auditoria("Todos")) == eventos_antes
+    assert (sesion_bd.scalar(select(func.count()).select_from(EventoAuditoria)) or 0) == eventos_antes
+
+
+def test_sesion_enriquece_grado_seccion_tutor_y_secciones_a_cargo(app_bd, sesion_bd):
+    docente = crear_cuenta(sesion_bd, rol="docente", documento="41257836", nombres="Julio", apellidos="Gamboa Rojas")
+    apoderado = crear_cuenta(sesion_bd, rol="apoderado", documento="40871256", nombres="Rosa", apellidos="Huamán Ccori")
+    estudiante = crear_cuenta(
+        sesion_bd,
+        rol="estudiante",
+        documento="72458193",
+        nombres="Luis Ángel",
+        apellidos="Quispe Huamán",
+        codigo_siagie="05123487210042",
+    )
+    vincular_apoderado(sesion_bd, apoderado, estudiante)
+
+    anio = AnioLectivo(anio=2026, fechaInicio=date(2026, 3, 1), fechaFin=date(2026, 12, 20), vigente=True)
+    sesion_bd.add(anio)
+    sesion_bd.flush()
+
+    seccion = Seccion(anioLectivoId=anio.id, nivel="secundaria", grado=3, letra="B", tutorId=docente.personal.id)
+    area = Asignatura(nombre="Matemática", nivel="secundaria")
+    sesion_bd.add_all([seccion, area])
+    sesion_bd.flush()
+
+    sesion_bd.add(AsignacionDocente(seccionId=seccion.id, asignaturaId=area.id, titularId=docente.personal.id))
+    sesion_bd.add(Matricula(estudianteId=estudiante.estudiante.id, anioLectivoId=anio.id, seccionId=seccion.id, nivel="secundaria", grado=3))
+    sesion_bd.flush()
+
+    cliente = crear_cliente(app_bd)
+    perfil_est = iniciar_sesion(cliente, "72458193", CONTRASENA_PRUEBA).json()["usuario"]
+    assert perfil_est["grado_seccion"] == "3.° B"
+    assert perfil_est["tutor"] == "Julio Gamboa Rojas"
+
+    perfil_apo = iniciar_sesion(crear_cliente(app_bd), "40871256", CONTRASENA_PRUEBA).json()["usuario"]
+    assert perfil_apo["hijos_vinculados"][0]["grado_seccion"] == "3.° B"
+    assert perfil_apo["hijos_vinculados"][0]["tutor"] == "Julio Gamboa Rojas"
+
+    perfil_doc = iniciar_sesion(crear_cliente(app_bd), "41257836", CONTRASENA_PRUEBA).json()["usuario"]
+    assert perfil_doc["secciones_a_cargo"] == ["3.° B"]

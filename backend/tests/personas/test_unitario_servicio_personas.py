@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from app.core.ocupacion import ContextoEstudiante, registrar_contexto_escolar
 from app.modules.identidad.service import ResumenCuenta, UsuarioAutenticado
 from app.modules.personas.exceptions import (
     CuentaDuplicadaError,
@@ -16,7 +17,7 @@ from app.modules.personas.exceptions import (
     OperacionCuentaProtegidaError,
     PermisoCuentaDenegadoError,
 )
-from app.modules.personas.service import ServicioPersonas
+from app.modules.personas.service import InfoEstudiante, ServicioPersonas
 
 AHORA = datetime(2026, 11, 20, 15, 0, tzinfo=UTC)
 IP = "181.65.22.14"
@@ -32,11 +33,20 @@ class PersonaFalsa:
     id: uuid.UUID = field(default_factory=uuid.uuid4)
 
 
+@dataclass
+class EstudianteFalso:
+    personaId: uuid.UUID
+    codigoSiagie: str
+    id: uuid.UUID = field(default_factory=uuid.uuid4)
+
+
 class RepositorioFalso:
     def __init__(self) -> None:
         self.personas: dict[uuid.UUID, PersonaFalsa] = {}
         self.personal: dict[uuid.UUID, tuple[str, bool]] = {}
         self.menores: dict[uuid.UUID, int] = {}
+        self.estudiantes: dict[uuid.UUID, EstudianteFalso] = {}
+        self.apoderados_principales: dict[uuid.UUID, str] = {}
 
     def listar_cuentas(self):
         return [p for p in self.personas.values() if p.usuarioId is not None]
@@ -68,6 +78,30 @@ class RepositorioFalso:
 
     def contar_menores(self, persona_ids):
         return {persona_id: self.menores.get(persona_id, 0) for persona_id in persona_ids}
+
+    def registrar_estudiante(
+        self, persona_id: uuid.UUID, codigo_siagie: str, apoderado: str | None = None
+    ) -> EstudianteFalso:
+        est = EstudianteFalso(personaId=persona_id, codigoSiagie=codigo_siagie)
+        self.estudiantes[persona_id] = est
+        if apoderado is not None:
+            self.apoderados_principales[est.id] = apoderado
+        return est
+
+    def obtener_estudiantes_de_personas(self, persona_ids):
+        return {pid: self.estudiantes[pid] for pid in persona_ids if pid in self.estudiantes}
+
+    def obtener_datos_estudiantes(self, estudiante_ids):
+        por_id = {est.id: est for est in self.estudiantes.values()}
+        resultado = []
+        for eid in estudiante_ids:
+            est = por_id.get(eid)
+            if est is None:
+                continue
+            persona = self.personas[est.personaId]
+            apoderado = self.apoderados_principales.get(est.id, "Sin apoderado vinculado")
+            resultado.append((est, persona, apoderado))
+        return resultado
 
 
 class IdentidadFalsa:
@@ -109,14 +143,44 @@ class AuditorFalso:
     def __init__(self) -> None:
         self.eventos: list[dict] = []
 
-    def __call__(self, **evento) -> None:
-        self.eventos.append(evento)
+    def registrar(
+        self,
+        *,
+        tipo: str,
+        entidad: str,
+        antes: str | None,
+        despues: str | None,
+        usuario: str,
+        rol: str,
+        ip: str | None = None,
+        usuario_id: uuid.UUID | None = None,
+        entidad_id: uuid.UUID | None = None,
+    ) -> None:
+        self.eventos.append(
+            {
+                "tipo": tipo,
+                "entidad": entidad,
+                "antes": antes,
+                "despues": despues,
+                "usuario": usuario,
+                "rol": rol,
+                "ip": ip,
+                "usuario_id": usuario_id,
+                "entidad_id": entidad_id,
+            }
+        )
 
 
 @pytest.fixture
 def entorno():
     repositorio, identidad, auditor = RepositorioFalso(), IdentidadFalsa(), AuditorFalso()
-    servicio = ServicioPersonas(repositorio, identidad, auditor=auditor, reloj=lambda: AHORA)
+    servicio = ServicioPersonas(
+        repositorio,
+        identidad,
+        auditoria=auditor,
+        sesion=object(),  # type: ignore[arg-type]
+        reloj=lambda: AHORA,
+    )
     return servicio, repositorio, identidad, auditor
 
 
@@ -181,6 +245,8 @@ def test_crear_cuenta_de_personal_registra_auditoria_con_el_actor(entorno):
         "usuario": "Patricia Vílchez Sulca",
         "rol": "Secretaría Académica",
         "ip": IP,
+        "usuario_id": actor.id,
+        "entidad_id": persona.id,
     }
 
 
@@ -234,6 +300,7 @@ def test_editar_registra_un_evento_por_campo_cambiado_y_ajusta_personal(entorno)
     assert repositorio.personal[persona.id] == ("docente", False)
     assert [e["entidad"] for e in auditor.eventos] == ["Cuenta de Julio Gamboa Rojas · DNI", "Cuenta de Julio Gamboa Rojas · Rol"]
     assert auditor.eventos[-1]["antes"] == "Docente" and auditor.eventos[-1]["despues"] == "Apoderado"
+    assert all(e["usuario_id"] == actor.id and e["ip"] == IP for e in auditor.eventos)
 
 
 def test_cuenta_administrador_esta_protegida_y_cuenta_inexistente_responde_404(entorno):
@@ -265,6 +332,8 @@ def test_solo_el_administrador_restablece(entorno):
     assert identidad.restablecidas == [usuario_id]
     assert auditor.eventos[-1]["antes"] == "Activa"
     assert auditor.eventos[-1]["despues"] == "Contraseña restablecida"
+    assert auditor.eventos[-1]["usuario_id"] == administrador.id
+    assert auditor.eventos[-1]["ip"] == IP
 
 
 def test_bloquear_y_desbloquear_con_auditoria(entorno):
@@ -276,3 +345,62 @@ def test_bloquear_y_desbloquear_con_auditoria(entorno):
     assert servicio.cambiar_estado(actor, persona.id, "activa", ip=IP).estado == "activa"
     assert [(e["antes"], e["despues"]) for e in auditor.eventos] == [("Activa", "Bloqueada"), ("Bloqueada", "Activa")]
     assert auditor.eventos[0]["entidad"] == "Cuenta de Rosa Huamán Ccori"
+    assert all(e["usuario_id"] == actor.id and e["ip"] == IP for e in auditor.eventos)
+
+
+def test_listar_incluye_grado_seccion_en_extra_de_estudiantes_via_contexto_escolar(entorno):
+    servicio, repositorio, identidad, _ = entorno
+    actor = _actor(repositorio, identidad)
+    persona_con_aula, _ = _cuenta(
+        repositorio, identidad, rol="estudiante", documento="72458193", nombres="Luis", apellidos="Quispe Huamán"
+    )
+    persona_en_pool, _ = _cuenta(
+        repositorio, identidad, rol="estudiante", documento="78120046", nombres="Sofía", apellidos="Quispe Huamán"
+    )
+    est_con_aula = repositorio.registrar_estudiante(persona_con_aula.id, "05123472458193")
+    est_en_pool = repositorio.registrar_estudiante(persona_en_pool.id, "05123478120046")
+
+    class _ContextoFalso:
+        def contexto_estudiantes(self, sesion, estudiante_ids):
+            assert sesion is not None
+            assert set(estudiante_ids) == {est_con_aula.id, est_en_pool.id}
+            return {
+                est_con_aula.id: ContextoEstudiante(grado_seccion="3.° B", tutor="Prof. Julio Gamboa"),
+                est_en_pool.id: ContextoEstudiante(grado_seccion="", tutor=""),
+            }
+
+        def secciones_de_docente(self, sesion, personal_id):
+            return []
+
+    registrar_contexto_escolar(_ContextoFalso())
+    try:
+        resultado = servicio.listar(actor, estado="todas", rol="Estudiante", q="")
+    finally:
+        registrar_contexto_escolar(None)
+
+    extras = {c.dni: c.extra for c in resultado.cuentas}
+    assert extras == {"72458193": " · 3.° B", "78120046": ""}
+
+
+def test_datos_estudiantes_devuelve_ficha_y_apoderado_principal(entorno):
+    servicio, repositorio, identidad, _ = entorno
+    p1, _ = _cuenta(
+        repositorio, identidad, rol="estudiante", documento="72458193", nombres="Luis Ángel", apellidos="Quispe Huamán"
+    )
+    p2, _ = _cuenta(
+        repositorio, identidad, rol="estudiante", documento="78120046", nombres="Sofía", apellidos="Quispe Huamán"
+    )
+    est1 = repositorio.registrar_estudiante(p1.id, "05123472458193", apoderado="Rosa Huamán Ccori")
+    est2 = repositorio.registrar_estudiante(p2.id, "05123478120046")
+
+    assert servicio.datos_estudiantes([]) == {}
+    datos = servicio.datos_estudiantes([est1.id, est2.id])
+    assert datos[est1.id] == InfoEstudiante(
+        estudiante_id=est1.id,
+        persona_id=p1.id,
+        nombre_completo="Luis Ángel Quispe Huamán",
+        documento="72458193",
+        codigo_siagie="05123472458193",
+        apoderado_principal="Rosa Huamán Ccori",
+    )
+    assert datos[est2.id].apoderado_principal == "Sin apoderado vinculado"

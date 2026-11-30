@@ -1,9 +1,49 @@
-"""Reglas de negocio puras para asignación y movimiento de nómina escolar (RF21, HU13)."""
+"""Reglas de negocio puras para asignación, movimiento de nómina escolar y permisos (RF21, HU13, AC04)."""
 
 from .exceptions import (
     AsignacionGradoIncompatibleError,
     MovimientoSeccionInvalidoError,
+    PermisoMatriculaDenegadoError,
 )
+
+SECCION_POOL_ID = "__pool"
+ROLES_GESTION_MATRICULAS: frozenset[str] = frozenset({"administrador", "secretariaAcademica"})
+
+_ESTADO_UI_A_BD: dict[str, str] = {
+    "Activo": "activo",
+    "Retirado": "retirado",
+    "Trasladado": "trasladado",
+}
+_ESTADO_BD_A_UI: dict[str, str] = {bd: etiqueta for etiqueta, bd in _ESTADO_UI_A_BD.items()}
+
+
+def estado_matricula_a_bd(estado_ui: str) -> str:
+    """Convierte la etiqueta UI del estado de matrícula al valor físico de `enumEstadoMatricula`."""
+    try:
+        return _ESTADO_UI_A_BD[estado_ui]
+    except KeyError as error:
+        raise ValueError(f"Estado de matrícula inválido: '{estado_ui}'.") from error
+
+
+def estado_bd_a_matricula(estado_bd: str) -> str:
+    """Convierte el valor físico de `enumEstadoMatricula` en PostgreSQL a su etiqueta UI."""
+    try:
+        return _ESTADO_BD_A_UI[estado_bd]
+    except KeyError as error:
+        raise ValueError(f"Estado de matrícula en BD inválido: '{estado_bd}'.") from error
+
+
+def validar_es_retiro_al_pool(seccion_destino_id: str) -> bool:
+    """Indica si el identificador de destino corresponde al retiro hacia el pool sin sección."""
+    return seccion_destino_id == SECCION_POOL_ID
+
+
+def validar_permiso_matriculas(rol: str) -> None:
+    """Verifica que el rol esté autorizado para consultar o modificar matrículas (RF21, AC04)."""
+    if rol not in ROLES_GESTION_MATRICULAS:
+        raise PermisoMatriculaDenegadoError(
+            "Solo Administrador o Secretaría Académica pueden gestionar matrículas."
+        )
 
 
 def validar_asignacion_desde_pool(

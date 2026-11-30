@@ -55,6 +55,58 @@ class RepositorioPersonasBD:
     def estudiante_de_persona(self, persona_id: uuid.UUID) -> Estudiante | None:
         return self._sesion.scalar(select(Estudiante).where(Estudiante.personaId == persona_id))
 
+    def listar_personal_activo(self, cargos: tuple[str, ...] | None = None) -> list[tuple[Personal, Persona]]:
+        """Lista el personal activo junto con sus datos personales, filtrado opcionalmente por cargo."""
+        consulta = (
+            select(Personal, Persona)
+            .join(Persona, Persona.id == Personal.personaId)
+            .where(Personal.activo.is_(True))
+            .order_by(Persona.apellidos, Persona.nombres)
+        )
+        if cargos is not None:
+            if not cargos:
+                return []
+            consulta = consulta.where(Personal.cargo.in_(cargos))
+        return [(personal, persona) for personal, persona in self._sesion.execute(consulta)]
+
+    def obtener_estudiantes_de_personas(self, persona_ids: list[uuid.UUID]) -> dict[uuid.UUID, Estudiante]:
+        """Devuelve `{persona_id: Estudiante}` para las personas que tienen fila de estudiante."""
+        if not persona_ids:
+            return {}
+        estudiantes = self._sesion.scalars(select(Estudiante).where(Estudiante.personaId.in_(persona_ids)))
+        return {est.personaId: est for est in estudiantes}
+
+    def obtener_datos_estudiantes(self, estudiante_ids: list[uuid.UUID]) -> list[tuple[Estudiante, Persona, str]]:
+        """Devuelve `(estudiante, persona, apoderado_principal)` priorizando `esPrincipal DESC, creadoEn ASC`."""
+        if not estudiante_ids:
+            return []
+        filas_estudiantes = list(
+            self._sesion.execute(
+                select(Estudiante, Persona)
+                .join(Persona, Persona.id == Estudiante.personaId)
+                .where(Estudiante.id.in_(estudiante_ids))
+                .order_by(Persona.apellidos, Persona.nombres)
+            )
+        )
+        vinculos = self._sesion.execute(
+            select(VinculoApoderado.estudianteId, Persona)
+            .join(Persona, Persona.id == VinculoApoderado.apoderadoId)
+            .where(VinculoApoderado.estudianteId.in_(estudiante_ids))
+            .order_by(
+                VinculoApoderado.estudianteId,
+                VinculoApoderado.esPrincipal.desc(),
+                VinculoApoderado.creadoEn.asc(),
+            )
+        )
+        apoderados: dict[uuid.UUID, str] = {}
+        for estudiante_id, persona_apoderado in vinculos:
+            if estudiante_id not in apoderados:
+                apoderados[estudiante_id] = f"{persona_apoderado.nombres} {persona_apoderado.apellidos}".strip()
+        return [
+            (estudiante, persona, apoderados.get(estudiante.id, "Sin apoderado vinculado"))
+            for estudiante, persona in filas_estudiantes
+        ]
+
     def asegurar_personal(self, persona_id: uuid.UUID, cargo: str) -> None:
         personal = self.personal_de_persona(persona_id)
         if personal is None:

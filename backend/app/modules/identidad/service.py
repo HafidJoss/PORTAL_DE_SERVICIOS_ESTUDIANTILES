@@ -13,6 +13,7 @@ from typing import Any, Protocol
 
 from app.core.config import Configuracion, obtener_configuracion
 from app.core.directorio import DirectorioPersonas, PerfilPersona
+from app.core.ocupacion import ContextoEscolar, ContextoEstudiante
 from app.core.roles import etiqueta_rol
 from app.core.seguridad import (
     TokenInvalidoError,
@@ -105,12 +106,14 @@ class ServicioIdentidad:
         *,
         sesion: Any = None,
         directorio: DirectorioPersonas | None = None,
+        contexto_escolar: ContextoEscolar | None = None,
         configuracion: Configuracion | None = None,
         reloj: Callable[[], datetime] | None = None,
     ) -> None:
         self._repo = repositorio
         self._sesion = sesion
         self._directorio = directorio
+        self._contexto_escolar = contexto_escolar
         self._config = configuracion or obtener_configuracion()
         self._reloj = reloj or (lambda: datetime.now(UTC))
 
@@ -248,19 +251,37 @@ class ServicioIdentidad:
         if perfil and perfil.estudiante_id:
             datos["estudiante_id"] = str(perfil.estudiante_id)
             datos["codigo_estudiante"] = perfil.codigo_estudiante
+            if self._contexto_escolar:
+                ctx = self._contexto_escolar.contexto_estudiantes(self._sesion, [perfil.estudiante_id]).get(
+                    perfil.estudiante_id
+                )
+                if ctx is not None:
+                    datos["grado_seccion"] = ctx.grado_seccion
+                    datos["tutor"] = ctx.tutor
         if perfil and perfil.personal_id and usuario.rol == "docente":
             datos["docente_id"] = str(perfil.personal_id)
+            if self._contexto_escolar:
+                datos["secciones_a_cargo"] = self._contexto_escolar.secciones_de_docente(
+                    self._sesion, perfil.personal_id
+                )
         if perfil and usuario.rol == "apoderado":
             datos["apoderado_id"] = str(perfil.persona_id)
+            contextos: dict[uuid.UUID, ContextoEstudiante] = (
+                self._contexto_escolar.contexto_estudiantes(self._sesion, [hijo.estudiante_id for hijo in perfil.hijos])
+                if self._contexto_escolar and perfil.hijos
+                else {}
+            )
             datos["hijos_vinculados"] = [
                 HijoVinculadoOut(
                     estudiante_id=str(hijo.estudiante_id),
                     codigo=hijo.codigo,
                     nombres=hijo.nombres,
                     apellidos=hijo.apellidos,
-                    grado_seccion="",
+                    grado_seccion=contextos[hijo.estudiante_id].grado_seccion
+                    if hijo.estudiante_id in contextos
+                    else "",
                     iniciales=reglas.iniciales(hijo.nombres, hijo.apellidos),
-                    tutor="",
+                    tutor=contextos[hijo.estudiante_id].tutor if hijo.estudiante_id in contextos else "",
                 )
                 for hijo in perfil.hijos
             ]

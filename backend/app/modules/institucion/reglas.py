@@ -1,14 +1,17 @@
-"""Reglas de negocio puras para el ciclo de vida de trimestres (RF05, RF27, RF30)."""
+"""Reglas de negocio puras para el ciclo de vida de trimestres y catálogo escolar (RF03–RF05, RF27, RF30)."""
 
-from typing import Literal
+from typing import Literal, TypeVar
 
 from .exceptions import (
     DatosCatalogoInvalidosError,
     DatosReaperturaInvalidosError,
+    PermisoInstitucionDenegadoError,
     SeccionConEstudiantesError,
     SeccionDuplicadaError,
     TransicionTrimestreInvalidaError,
 )
+
+_T = TypeVar("_T")
 
 EstadoTrimestreLiteral = Literal[
     "Aperturado",
@@ -32,6 +35,88 @@ TRANSICIONES_AVANCE: dict[tuple[EstadoTrimestreLiteral, AccionTrimestreLiteral],
 
 MIN_LONGITUD_MOTIVO_REAPERTURA = 15
 MIN_LONGITUD_DOCUMENTO_UGEL = 5
+
+_ESTADO_BD_A_UI: dict[str, EstadoTrimestreLiteral] = {
+    "aperturado": "Aperturado",
+    "enEvaluacion": "En Evaluación",
+    "cierrePreliminar": "Cierre Preliminar",
+    "cerrado": "Cerrado",
+}
+_ESTADO_UI_A_BD: dict[str, str] = {etiqueta: bd for bd, etiqueta in _ESTADO_BD_A_UI.items()}
+
+_NIVEL_BD_A_UI: dict[str, str] = {
+    "primaria": "Primaria",
+    "secundaria": "Secundaria",
+}
+_NIVEL_UI_A_BD: dict[str, str] = {etiqueta: bd for bd, etiqueta in _NIVEL_BD_A_UI.items()}
+
+ROLES_PUBLICACION_LIBRETA: frozenset[str] = frozenset({"administrador", "direccion"})
+_DOCENTE_LICENCIA_DEMO = "Prof. Miriam Huamaní Torres"
+
+
+def _mapear_valor(mapa: dict[str, _T], clave: str, descripcion: str) -> _T:
+    try:
+        return mapa[clave]
+    except KeyError as error:
+        raise ValueError(f"{descripcion} desconocido: '{clave}'.") from error
+
+
+def estado_bd_a_trimestre(estado_bd: str) -> EstadoTrimestreLiteral:
+    """Convierte el valor físico de `enumEstadoTrimestre` en PostgreSQL a su etiqueta UI."""
+    return _mapear_valor(_ESTADO_BD_A_UI, estado_bd, "Estado de trimestre en BD")
+
+
+def estado_trimestre_a_bd(estado_etiqueta: str) -> str:
+    """Convierte la etiqueta UI del trimestre al valor físico de `enumEstadoTrimestre`."""
+    return _mapear_valor(_ESTADO_UI_A_BD, estado_etiqueta, "Estado de trimestre")
+
+
+def nivel_bd_a_etiqueta(nivel_bd: str) -> str:
+    """Convierte el valor físico de `enumNivelEducativo` en PostgreSQL a su etiqueta UI."""
+    return _mapear_valor(_NIVEL_BD_A_UI, nivel_bd, "Nivel educativo en BD")
+
+
+def nivel_a_bd(nivel_etiqueta: str) -> str:
+    """Convierte la etiqueta UI del nivel educativo al valor físico de `enumNivelEducativo`."""
+    return _mapear_valor(_NIVEL_UI_A_BD, nivel_etiqueta, "Nivel educativo")
+
+
+def validar_permiso_transicion(rol: str, accion: AccionTrimestreLiteral | str) -> None:
+    """Valida si el rol puede ejecutar la acción sobre el ciclo del trimestre (RF05, RF30, AC04)."""
+    if rol == "administrador":
+        return
+    if rol == "direccion" and accion == "reabrir":
+        return
+    if rol == "direccion":
+        raise PermisoInstitucionDenegadoError(
+            "Dirección solo puede ejecutar la reapertura excepcional de un trimestre cerrado."
+        )
+    raise PermisoInstitucionDenegadoError(
+        "Tu rol no tiene permiso para modificar el estado del trimestre."
+    )
+
+
+def validar_permiso_publicacion(rol: str) -> None:
+    """Permite publicar libretas únicamente a Administrador y Dirección (RF27, AC04)."""
+    if rol not in ROLES_PUBLICACION_LIBRETA:
+        raise PermisoInstitucionDenegadoError(
+            "Solo Administrador o Dirección pueden publicar la libreta del trimestre."
+        )
+
+
+def siguiente_hito_trimestre(
+    estado_etiqueta: EstadoTrimestreLiteral | str,
+    libreta_publicada: bool,
+    numero: int,
+) -> str:
+    """Devuelve un texto descriptivo claro con el siguiente hito operativo del trimestre."""
+    if estado_etiqueta == "Aperturado":
+        return f"Trimestre {numero}: pendiente iniciar evaluación"
+    if estado_etiqueta == "En Evaluación":
+        return "Siguiente: Cierre Preliminar"
+    if estado_etiqueta == "Cierre Preliminar":
+        return "Siguiente: Cierre definitivo"
+    return "Libreta publicada" if libreta_publicada else "Libreta por publicar"
 
 
 def validar_transicion_trimestre(
@@ -121,3 +206,16 @@ def validar_eliminacion_seccion(cantidad_estudiantes: int) -> None:
             f"No se puede eliminar la sección: tiene {cantidad_estudiantes} estudiantes asignados. "
             "Muévelos a otra sección o quítalos primero."
         )
+
+
+def calcular_alerta_asignacion(titular: str | None, suplente: str | None) -> str | None:
+    """Calcula la alerta operativa para una asignación docente (RF04)."""
+    titular_limpio = (titular or "").strip()
+    suplente_limpio = (suplente or "").strip()
+    if not titular_limpio and not suplente_limpio:
+        return "Sin docente titular asignado"
+    if not titular_limpio:
+        return "Sin docente titular"
+    if titular_limpio == _DOCENTE_LICENCIA_DEMO and not suplente_limpio:
+        return "Titular con licencia del 16 al 27 nov: asigna suplente"
+    return None

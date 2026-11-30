@@ -9,6 +9,9 @@ from app.modules.institucion.exceptions import (
     SeccionDuplicadaError,
 )
 from app.modules.institucion.reglas import (
+    calcular_alerta_asignacion,
+    nivel_a_bd,
+    nivel_bd_a_etiqueta,
     validar_eliminacion_seccion,
     validar_nueva_seccion,
 )
@@ -66,3 +69,36 @@ class TestReglasSeccionesCatalogo:
     def test_bloquea_eliminacion_de_seccion_con_estudiantes(self) -> None:
         with pytest.raises(SeccionConEstudiantesError, match="estudiantes"):
             validar_eliminacion_seccion(cantidad_estudiantes=5)
+
+
+class TestNivelYAlertasCatalogo:
+    """Verifica conversión de nivel educativo BD ↔ UI y cálculo de alertas docentes (RF03, RF04)."""
+
+    @pytest.mark.parametrize(
+        ("nivel_bd", "etiqueta"),
+        [
+            ("primaria", "Primaria"),
+            ("secundaria", "Secundaria"),
+        ],
+    )
+    def test_conversion_bidireccional_nivel_educativo(self, nivel_bd: str, etiqueta: str) -> None:
+        assert nivel_bd_a_etiqueta(nivel_bd) == etiqueta
+        assert nivel_a_bd(etiqueta) == nivel_bd
+
+    def test_rechaza_nivel_educativo_desconocido(self) -> None:
+        with pytest.raises(ValueError):
+            nivel_bd_a_etiqueta("inicial")
+        with pytest.raises(ValueError):
+            nivel_a_bd("Inicial")
+
+    def test_alerta_sin_titular_ni_suplente(self) -> None:
+        assert calcular_alerta_asignacion("", "") == "Sin docente titular asignado"
+        assert calcular_alerta_asignacion(None, None) == "Sin docente titular asignado"
+
+    def test_alerta_compatible_con_catalogo_actual(self) -> None:
+        assert calcular_alerta_asignacion("", "Prof. Lucía Tineo Prado") == "Sin docente titular"
+        alerta_licencia = calcular_alerta_asignacion("Prof. Miriam Huamaní Torres", "")
+        assert alerta_licencia is not None
+        assert "licencia" in alerta_licencia.lower()
+        assert calcular_alerta_asignacion("Prof. Miriam Huamaní Torres", "Prof. Lucía Tineo Prado") is None
+        assert calcular_alerta_asignacion("Prof. Julio Gamboa Rojas", "") is None

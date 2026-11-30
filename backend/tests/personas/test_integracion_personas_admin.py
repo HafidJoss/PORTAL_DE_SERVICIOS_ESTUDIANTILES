@@ -3,8 +3,12 @@
 """Integración de la gestión de cuentas con PostgreSQL 16 real, sesión por cookie y auditoría."""
 
 import pytest
+from sqlalchemy import select
 
-from app.modules.auditoria.registro_stub import listar_eventos_auditoria, reiniciar_eventos_auditoria
+from app.core.errores import ErrorAplicacion
+from app.core.ocupacion import ContextoEstudiante, registrar_contexto_escolar
+from app.modules.auditoria.models import EventoAuditoria
+from app.modules.identidad.service import ServicioIdentidad
 from tests.conftest import crear_cliente, iniciar_sesion
 from tests.fabricas import CONTRASENA_PRUEBA, crear_cuenta
 
@@ -17,7 +21,6 @@ IP = {"X-Forwarded-For": "181.65.22.14"}
 @pytest.fixture
 def directorio(sesion_bd):
     """Cuentas base: Administrador, Dirección, Secretaría, Docente y dos apoderados."""
-    reiniciar_eventos_auditoria()
     return {
         "admin": crear_cuenta(sesion_bd, rol="administrador", documento="10456723", nombres="Marco", apellidos="Ayala Sulca"),
         "direccion": crear_cuenta(sesion_bd, rol="direccion", documento="09871245", nombres="Gloria", apellidos="Mendoza Yupanqui"),
@@ -34,7 +37,7 @@ def _cliente_de(app_bd, documento: str):
     return cliente
 
 
-def test_administrador_lista_crea_edita_restablece_y_bloquea_con_auditoria(app_bd, directorio):
+def test_administrador_lista_crea_edita_restablece_y_bloquea_con_auditoria(app_bd, sesion_bd, directorio):
     admin = _cliente_de(app_bd, "10456723")
 
     lista = admin.get(CUENTAS).json()
@@ -65,13 +68,21 @@ def test_administrador_lista_crea_edita_restablece_y_bloquea_con_auditoria(app_b
     admin_id = str(directorio["admin"].persona.id)
     assert admin.patch(f"{CUENTAS}/{admin_id}/estado", json={"estado": "bloqueada"}).status_code == 403
 
-    eventos = listar_eventos_auditoria(tipo="Cuenta")
-    creacion = next(e for e in eventos if e["despues"] == "Creada")
-    assert (creacion["usuario"], creacion["rol"], creacion["ip"]) == ("Marco Ayala Sulca", "Administrador", "181.65.22.14")
-    assert any(e["despues"] == "Bloqueada" for e in eventos)
+    eventos = list(sesion_bd.scalars(select(EventoAuditoria).where(EventoAuditoria.tipo == "Cuenta")))
+    creacion = next(e for e in eventos if e.valorNuevo == {"texto": "Creada"})
+    assert (creacion.usuarioNombre, creacion.rol, str(creacion.ipOrigen)) == (
+        "Marco Ayala Sulca",
+        "Administrador",
+        "181.65.22.14",
+    )
+    assert creacion.usuarioId == directorio["admin"].usuario.id
+    assert creacion.valorAnterior == {"texto": "—"}
+    assert any(e.valorNuevo == {"texto": "Docente"} for e in eventos)
+    assert any(e.valorNuevo == {"texto": "Nuevo código de activación"} for e in eventos)
+    assert any(e.valorNuevo == {"texto": "Bloqueada"} for e in eventos)
 
 
-def test_secretaria_gestiona_operativos_pero_no_direccion(app_bd, directorio):
+def test_secretaria_gestiona_operativos_pero_no_direccion(app_bd, sesion_bd, directorio):
     secretaria = _cliente_de(app_bd, "40128833")
     docente_id = str(directorio["docente"].persona.id)
 
@@ -80,7 +91,58 @@ def test_secretaria_gestiona_operativos_pero_no_direccion(app_bd, directorio):
     assert secretaria.post(CUENTAS, json={"nombre": "Ana Torres Lapa", "dni": "48123457", "rol": "Dirección"}).status_code == 403
     ascenso = secretaria.patch(f"{CUENTAS}/{docente_id}", json={"nombre": "Julio Gamboa Rojas", "dni": "41257836", "rol": "Dirección"})
     assert ascenso.status_code == 403
-    assert not any("Dirección" in e["entidad"] for e in listar_eventos_auditoria(tipo="Cuenta"))
+    eventos = list(sesion_bd.scalars(select(EventoAuditoria).where(EventoAuditoria.tipo == "Cuenta")))
+    assert not any("Dirección" in e.entidad for e in eventos)
+
+
+def test_fallo_durante_mutacion_revierte_persona_y_auditoria_en_misma_peticion(app_bd, sesion_bd, directorio, monkeypatch):
+    admin = _cliente_de(app_bd, "10456723")
+    docente_id = str(directorio["docente"].persona.id)
+
+    def _fallar_actualizacion(*args, **kwargs):
+        raise ErrorAplicacion(title="Fallo simulado", detail="Debe revertir todo", status_code=400)
+
+    monkeypatch.setattr(ServicioIdentidad, "actualizar_cuenta", _fallar_actualizacion)
+
+    respuesta = admin.patch(
+        f"{CUENTAS}/{docente_id}",
+        json={"nombre": "Julio Gamboa Cambiado", "dni": "41257836", "rol": "Docente"},
+        headers=IP,
+    )
+
+    assert respuesta.status_code == 400
+    assert sesion_bd.scalars(select(EventoAuditoria).where(EventoAuditoria.tipo == "Cuenta")).all() == []
+    sesion_bd.refresh(directorio["docente"].persona)
+    assert directorio["docente"].persona.apellidos == "Gamboa Rojas"
+
+
+def test_listado_incluye_extra_de_estudiante_con_contexto_escolar(app_bd, sesion_bd, directorio):
+    estudiante = crear_cuenta(
+        sesion_bd,
+        rol="estudiante",
+        documento="72458193",
+        nombres="Luis Ángel",
+        apellidos="Quispe Huamán",
+    )
+
+    class _ContextoFalso:
+        def contexto_estudiantes(self, sesion, estudiante_ids):
+            if estudiante.estudiante.id in estudiante_ids:
+                return {estudiante.estudiante.id: ContextoEstudiante(grado_seccion="4.° A", tutor="Prof. Julio Gamboa")}
+            return {}
+
+        def secciones_de_docente(self, sesion, personal_id):
+            return []
+
+    registrar_contexto_escolar(_ContextoFalso())
+    try:
+        admin = _cliente_de(app_bd, "10456723")
+        lista = admin.get(CUENTAS, params={"rol": "Estudiante"}).json()
+    finally:
+        registrar_contexto_escolar(None)
+
+    assert len(lista["cuentas"]) == 1
+    assert lista["cuentas"][0]["extra"] == " · 4.° A"
 
 
 def test_solo_el_administrador_restablece(app_bd, directorio):

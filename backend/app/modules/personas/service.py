@@ -6,14 +6,15 @@ No importa FastAPI ni hace commit.
 
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from sqlalchemy.orm import Session
 
-from app.core.directorio import HijoPerfil, PerfilPersona
+from app.core.directorio import HijoPerfil, PerfilPersona, PersonalActivo, ResumenCuentasDirectorio
+from app.core.ocupacion import ContextoEstudiante, obtener_contexto_escolar
 from app.core.roles import ROLES_PERSONAL, etiqueta_rol, valor_rol
-from app.modules.auditoria.registro_stub import registrar_evento_auditoria
 from app.modules.identidad.service import ResumenCuenta, UsuarioAutenticado
 
 from . import reglas
@@ -41,6 +42,55 @@ class RepositorioPersonas(Protocol):
     def asegurar_personal(self, persona_id: uuid.UUID, cargo: str) -> None: ...
     def desactivar_personal(self, persona_id: uuid.UUID) -> None: ...
     def contar_menores(self, persona_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]: ...
+    def obtener_estudiantes_de_personas(self, persona_ids: list[uuid.UUID]) -> dict[uuid.UUID, Any]: ...
+    def obtener_datos_estudiantes(self, estudiante_ids: list[uuid.UUID]) -> list[tuple[Any, Any, str]]: ...
+
+
+class RegistradorAuditoria(Protocol):
+    """Puerto compatible con `ServicioAuditoria` para auditoría atómica en la misma transacción."""
+
+    def registrar(
+        self,
+        *,
+        tipo: str,
+        entidad: str,
+        antes: str | None,
+        despues: str | None,
+        usuario: str,
+        rol: str,
+        ip: str | None = None,
+        usuario_id: uuid.UUID | None = None,
+        entidad_id: uuid.UUID | None = None,
+    ) -> Any: ...
+
+
+@dataclass(frozen=True)
+class InfoEstudiante:
+    """Resumen básico de un estudiante y su apoderado principal para consumo entre módulos."""
+
+    estudiante_id: uuid.UUID
+    persona_id: uuid.UUID
+    nombre_completo: str
+    documento: str
+    codigo_siagie: str
+    apoderado_principal: str
+
+
+class _AuditoriaNula:
+    """Respaldo neutro cuando el servicio se instancia en pruebas sin registrador de auditoría."""
+
+    def registrar(self, **_: Any) -> None:
+        return None
+
+
+class _AdaptadorAuditorCallable:
+    """Adaptador temporal para llamadas legadas que inyectan una función auditora."""
+
+    def __init__(self, funcion: Callable[..., Any]) -> None:
+        self._funcion = funcion
+
+    def registrar(self, **kwargs: Any) -> Any:
+        return self._funcion(**kwargs)
 
 
 class OperacionesIdentidad(Protocol):
@@ -62,12 +112,20 @@ class ServicioPersonas:
         repositorio: RepositorioPersonas,
         identidad: OperacionesIdentidad,
         *,
-        auditor: Callable[..., Any] = registrar_evento_auditoria,
+        auditoria: RegistradorAuditoria | None = None,
+        auditor: Callable[..., Any] | None = None,
+        sesion: Session | None = None,
         reloj: Callable[[], datetime] | None = None,
     ) -> None:
         self._repo = repositorio
         self._identidad = identidad
-        self._auditor = auditor
+        if auditoria is not None:
+            self._auditoria: RegistradorAuditoria = auditoria
+        elif auditor is not None:
+            self._auditoria = _AdaptadorAuditorCallable(auditor)
+        else:
+            self._auditoria = _AuditoriaNula()
+        self._sesion = sesion
         self._reloj = reloj or (lambda: datetime.now(UTC))
 
     # --- Consultas ------------------------------------------------------------------------------
@@ -77,8 +135,15 @@ class ServicioPersonas:
         personas = self._repo.listar_cuentas()
         resumenes = self._identidad.resumen_cuentas([p.usuarioId for p in personas])
         menores = self._repo.contar_menores([p.id for p in personas])
+        estudiantes = [p for p in personas if p.usuarioId in resumenes and resumenes[p.usuarioId].rol == "estudiante"]
+        contextos = self._contextos_estudiantes(estudiantes)
         cuentas = [
-            self._presentar(persona, resumenes[persona.usuarioId], menores.get(persona.id, 0))
+            self._presentar(
+                persona,
+                resumenes[persona.usuarioId],
+                menores.get(persona.id, 0),
+                contexto=contextos.get(persona.id),
+            )
             for persona in sorted(personas, key=lambda p: (-p.creadoEn.timestamp(), p.apellidos))
             if persona.usuarioId in resumenes
         ]
@@ -98,6 +163,22 @@ class ServicioPersonas:
             cuentas=filtradas,
         )
 
+    def datos_estudiantes(self, estudiante_ids: list[uuid.UUID]) -> dict[uuid.UUID, InfoEstudiante]:
+        """Devuelve ficha nominal y apoderado principal indexada por `estudiante_id`."""
+        if not estudiante_ids:
+            return {}
+        return {
+            estudiante.id: InfoEstudiante(
+                estudiante_id=estudiante.id,
+                persona_id=persona.id,
+                nombre_completo=_nombre(persona),
+                documento=persona.documento,
+                codigo_siagie=estudiante.codigoSiagie,
+                apoderado_principal=apoderado_principal,
+            )
+            for estudiante, persona, apoderado_principal in self._repo.obtener_datos_estudiantes(estudiante_ids)
+        }
+
     # --- Alta y edición -------------------------------------------------------------------------
 
     def crear(self, actor: UsuarioAutenticado, *, nombre: str, dni: str, rol: str, ip: str) -> CuentaCodigoGeneradoOut:
@@ -112,7 +193,14 @@ class ServicioPersonas:
         if valor in ROLES_PERSONAL:
             self._repo.asegurar_personal(persona.id, valor)
 
-        self._auditar(actor, entidad=f"Cuenta de {nombre} ({rol})", antes="—", despues="Creada", ip=ip)
+        self._auditar(
+            actor,
+            entidad=f"Cuenta de {nombre} ({rol})",
+            antes="—",
+            despues="Creada",
+            ip=ip,
+            entidad_id=persona.id,
+        )
         cuenta = self._presentar_por_id(persona.id, codigo=codigo)
         return CuentaCodigoGeneradoOut(cuenta=cuenta, codigo_activacion=codigo, mensaje=f"Cuenta creada. Código de activación: {codigo}")
 
@@ -130,11 +218,32 @@ class ServicioPersonas:
 
         nombre_actual = _nombre(persona)
         if nombre_actual != nombre:
-            self._auditar(actor, entidad=f"Cuenta de {nombre} · Nombre", antes=nombre_actual, despues=nombre, ip=ip)
+            self._auditar(
+                actor,
+                entidad=f"Cuenta de {nombre} · Nombre",
+                antes=nombre_actual,
+                despues=nombre,
+                ip=ip,
+                entidad_id=persona.id,
+            )
         if persona.documento != dni:
-            self._auditar(actor, entidad=f"Cuenta de {nombre} · DNI", antes=persona.documento, despues=dni, ip=ip)
+            self._auditar(
+                actor,
+                entidad=f"Cuenta de {nombre} · DNI",
+                antes=persona.documento,
+                despues=dni,
+                ip=ip,
+                entidad_id=persona.id,
+            )
         if rol_actual != rol:
-            self._auditar(actor, entidad=f"Cuenta de {nombre} · Rol", antes=rol_actual, despues=rol, ip=ip)
+            self._auditar(
+                actor,
+                entidad=f"Cuenta de {nombre} · Rol",
+                antes=rol_actual,
+                despues=rol,
+                ip=ip,
+                entidad_id=persona.id,
+            )
 
         nombres, apellidos = reglas.separar_nombre_completo(nombre)
         self._repo.actualizar_persona(persona.id, documento=dni, nombres=nombres, apellidos=apellidos)
@@ -158,7 +267,12 @@ class ServicioPersonas:
         codigo = self._identidad.restablecer_cuenta(persona.usuarioId)
         motivo = "Nuevo código de activación" if resumen.estado == "pendiente" else "Contraseña restablecida"
         self._auditar(
-            actor, entidad=f"Cuenta de {_nombre(persona)} ({rol})", antes=_ETIQUETA_ESTADO[resumen.estado], despues=motivo, ip=ip
+            actor,
+            entidad=f"Cuenta de {_nombre(persona)} ({rol})",
+            antes=_ETIQUETA_ESTADO[resumen.estado],
+            despues=motivo,
+            ip=ip,
+            entidad_id=persona.id,
         )
         cuenta = self._presentar_por_id(persona.id, codigo=codigo)
         return CuentaCodigoGeneradoOut(cuenta=cuenta, codigo_activacion=codigo, mensaje=f"Código generado para {_nombre(persona)}: {codigo}")
@@ -176,6 +290,7 @@ class ServicioPersonas:
             antes=_ETIQUETA_ESTADO[resumen.estado],
             despues=_ETIQUETA_ESTADO[resultado],
             ip=ip,
+            entidad_id=persona.id,
         )
         return self._presentar_por_id(persona.id)
 
@@ -206,15 +321,42 @@ class ServicioPersonas:
             return [dni]
         return []
 
+    def _contextos_estudiantes(self, personas_estudiantes: list[Any]) -> dict[uuid.UUID, ContextoEstudiante]:
+        if self._sesion is None or not personas_estudiantes:
+            return {}
+        estudiantes_por_persona = self._repo.obtener_estudiantes_de_personas([p.id for p in personas_estudiantes])
+        if not estudiantes_por_persona:
+            return {}
+        contextos = obtener_contexto_escolar().contexto_estudiantes(
+            self._sesion,
+            [est.id for est in estudiantes_por_persona.values()],
+        )
+        return {
+            persona_id: contextos[est.id]
+            for persona_id, est in estudiantes_por_persona.items()
+            if est.id in contextos
+        }
+
     def _presentar_por_id(self, persona_id: uuid.UUID, codigo: str | None = None) -> CuentaPersonaOut:
         persona, resumen = self._cuenta(persona_id)
         menores = self._repo.contar_menores([persona.id]).get(persona.id, 0)
-        return self._presentar(persona, resumen, menores, codigo=codigo)
+        contexto = self._contextos_estudiantes([persona] if resumen.rol == "estudiante" else []).get(persona.id)
+        return self._presentar(persona, resumen, menores, contexto=contexto, codigo=codigo)
 
-    def _presentar(self, persona: Any, resumen: ResumenCuenta, menores: int, codigo: str | None = None) -> CuentaPersonaOut:
+    def _presentar(
+        self,
+        persona: Any,
+        resumen: ResumenCuenta,
+        menores: int,
+        *,
+        contexto: ContextoEstudiante | None = None,
+        codigo: str | None = None,
+    ) -> CuentaPersonaOut:
         extra = ""
         if resumen.rol == "apoderado" and menores:
             extra = f" · {menores} {'menor' if menores == 1 else 'menores'}"
+        elif resumen.rol == "estudiante" and contexto is not None and contexto.grado_seccion:
+            extra = f" · {contexto.grado_seccion}"
         return CuentaPersonaOut(
             id=str(persona.id),
             nombre=_nombre(persona),
@@ -226,9 +368,18 @@ class ServicioPersonas:
             codigo_activacion=codigo,
         )
 
-    def _auditar(self, actor: UsuarioAutenticado, *, entidad: str, antes: str, despues: str, ip: str) -> None:
+    def _auditar(
+        self,
+        actor: UsuarioAutenticado,
+        *,
+        entidad: str,
+        antes: str,
+        despues: str,
+        ip: str,
+        entidad_id: uuid.UUID | None = None,
+    ) -> None:
         persona = self._repo.persona_de_usuario(actor.id)
-        self._auditor(
+        self._auditoria.registrar(
             tipo="Cuenta",
             entidad=entidad,
             antes=antes,
@@ -236,11 +387,45 @@ class ServicioPersonas:
             usuario=_nombre(persona) if persona else actor.documento,
             rol=etiqueta_rol(actor.rol),
             ip=ip,
+            usuario_id=actor.id,
+            entidad_id=entidad_id,
         )
+
+
+class _IdentidadNula:
+    """Respaldo neutro cuando `ServicioPersonas` se instancia solo para lectura de fichas."""
+
+    def crear_cuenta(self, documento: str, rol: str) -> tuple[uuid.UUID, str]:
+        raise NotImplementedError("ServicioPersonas en modo solo lectura no gestiona cuentas.")
+
+    def actualizar_cuenta(self, usuario_id: uuid.UUID, *, documento: str, rol: str) -> None:
+        raise NotImplementedError("ServicioPersonas en modo solo lectura no gestiona cuentas.")
+
+    def restablecer_cuenta(self, usuario_id: uuid.UUID) -> str:
+        raise NotImplementedError("ServicioPersonas en modo solo lectura no gestiona cuentas.")
+
+    def cambiar_estado_cuenta(self, usuario_id: uuid.UUID, estado: str) -> str:
+        raise NotImplementedError("ServicioPersonas en modo solo lectura no gestiona cuentas.")
+
+    def resumen_cuentas(self, usuario_ids: list[uuid.UUID]) -> dict[uuid.UUID, ResumenCuenta]:
+        return {}
+
+    def documento_registrado(self, documento: str) -> bool:
+        return False
+
+
+def crear_servicio_personas_lectura(sesion: Session) -> ServicioPersonas:
+    """Construye `ServicioPersonas` para consultas entre módulos sin exponer `personas.repository`."""
+    from .repository import RepositorioPersonasBD
+
+    return ServicioPersonas(RepositorioPersonasBD(sesion), _IdentidadNula(), sesion=sesion)
 
 
 class DirectorioPersonasBD:
     """Implementación de `core.directorio.DirectorioPersonas` sobre las tablas de personas."""
+
+    def __init__(self, proveedor_identidad: Callable[[Session], OperacionesIdentidad] | None = None) -> None:
+        self._proveedor_identidad = proveedor_identidad
 
     def perfil_de_usuario(self, sesion: Session, usuario_id: uuid.UUID) -> PerfilPersona | None:
         from .repository import RepositorioPersonasBD
@@ -268,3 +453,31 @@ class DirectorioPersonasBD:
         from .repository import RepositorioPersonasBD
 
         return RepositorioPersonasBD(sesion).estudiantes_de_apoderado(apoderado_id)
+
+    def listar_personal_activo(
+        self, sesion: Session, cargos: tuple[str, ...] | None = None
+    ) -> list[PersonalActivo]:
+        from .repository import RepositorioPersonasBD
+
+        return [
+            PersonalActivo(
+                personal_id=personal.id,
+                persona_id=persona.id,
+                nombre_completo=_nombre(persona),
+                cargo=personal.cargo,
+            )
+            for personal, persona in RepositorioPersonasBD(sesion).listar_personal_activo(cargos)
+        ]
+
+    def resumen_estados_cuentas(self, sesion: Session) -> ResumenCuentasDirectorio:
+        from .repository import RepositorioPersonasBD
+
+        usuario_ids = [p.usuarioId for p in RepositorioPersonasBD(sesion).listar_cuentas() if p.usuarioId is not None]
+        if not usuario_ids or self._proveedor_identidad is None:
+            return ResumenCuentasDirectorio(activas=0, pendientes=0, bloqueadas=0)
+        resumenes = self._proveedor_identidad(sesion).resumen_cuentas(usuario_ids)
+        return ResumenCuentasDirectorio(
+            activas=sum(1 for r in resumenes.values() if r.estado == "activa"),
+            pendientes=sum(1 for r in resumenes.values() if r.estado == "pendiente"),
+            bloqueadas=sum(1 for r in resumenes.values() if r.estado == "bloqueada"),
+        )

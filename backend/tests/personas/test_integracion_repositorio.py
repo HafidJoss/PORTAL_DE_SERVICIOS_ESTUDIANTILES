@@ -4,9 +4,12 @@
 
 import pytest
 
-from app.core.directorio import PerfilPersona
+from app.core.directorio import PerfilPersona, PersonalActivo, ResumenCuentasDirectorio
+from app.modules.identidad.repository import RepositorioIdentidadBD
+from app.modules.identidad.service import ServicioIdentidad
+from app.modules.personas.models import VinculoApoderado
 from app.modules.personas.repository import RepositorioPersonasBD
-from app.modules.personas.service import DirectorioPersonasBD
+from app.modules.personas.service import DirectorioPersonasBD, crear_servicio_personas_lectura
 from tests.fabricas import crear_cuenta, vincular_apoderado
 
 pytestmark = pytest.mark.integracion
@@ -79,3 +82,121 @@ def test_directorio_arma_perfiles_por_rol(sesion_bd):
     assert perfil_hijo.codigo_estudiante == hijo.estudiante.codigoSiagie
     assert perfil_docente.personal_id == docente.personal.id
     assert directorio.estudiantes_de_apoderado(sesion_bd, apoderado.persona.id) == {hijo.estudiante.id, hija.estudiante.id}
+
+
+def test_listar_personal_activo_filtra_por_cargo_y_excluye_inactivos(repositorio, sesion_bd):
+    docente_z = crear_cuenta(sesion_bd, rol="docente", documento="41257836", nombres="Carlos", apellidos="Zúñiga")
+    docente_a = crear_cuenta(sesion_bd, rol="docente", documento="41257837", nombres="Ana", apellidos="Alarcón")
+    auxiliar = crear_cuenta(sesion_bd, rol="auxiliar", documento="41257838", nombres="Elena", apellidos="Prado")
+    inactivo = crear_cuenta(sesion_bd, rol="docente", documento="41257839", nombres="Luis", apellidos="Becerra")
+    repositorio.desactivar_personal(inactivo.persona.id)
+
+    todos = repositorio.listar_personal_activo()
+    assert [p.documento for _, p in todos] == [
+        docente_a.documento,
+        auxiliar.documento,
+        docente_z.documento,
+    ]
+
+    docentes = repositorio.listar_personal_activo(cargos=("docente",))
+    assert [p.documento for _, p in docentes] == [docente_a.documento, docente_z.documento]
+
+    directorio = DirectorioPersonasBD()
+    activos_dir = directorio.listar_personal_activo(sesion_bd, cargos=("docente",))
+    assert activos_dir == [
+        PersonalActivo(
+            personal_id=docente_a.personal.id,
+            persona_id=docente_a.persona.id,
+            nombre_completo="Ana Alarcón",
+            cargo="docente",
+        ),
+        PersonalActivo(
+            personal_id=docente_z.personal.id,
+            persona_id=docente_z.persona.id,
+            nombre_completo="Carlos Zúñiga",
+            cargo="docente",
+        ),
+    ]
+
+
+def test_obtener_estudiantes_de_personas(repositorio, sesion_bd):
+    _, hijo, hija = _familia(sesion_bd)
+    docente = crear_cuenta(sesion_bd, rol="docente", documento="41257836")
+
+    assert repositorio.obtener_estudiantes_de_personas([]) == {}
+    mapa = repositorio.obtener_estudiantes_de_personas([hijo.persona.id, hija.persona.id, docente.persona.id])
+    assert set(mapa) == {hijo.persona.id, hija.persona.id}
+    assert mapa[hijo.persona.id].id == hijo.estudiante.id
+    assert mapa[hija.persona.id].id == hija.estudiante.id
+
+
+def test_obtener_datos_estudiantes_prioriza_apoderado_principal_y_resuelve_sin_vinculo(repositorio, sesion_bd):
+    apo_secundario = crear_cuenta(sesion_bd, rol="apoderado", documento="40871251", nombres="Pedro", apellidos="Quispe")
+    apo_principal = crear_cuenta(sesion_bd, rol="apoderado", documento="40871252", nombres="Rosa", apellidos="Huamán")
+    est_con_principal = crear_cuenta(
+        sesion_bd, rol="estudiante", documento="72458191", nombres="Luis", apellidos="Quispe"
+    )
+    est_sin_principal = crear_cuenta(
+        sesion_bd, rol="estudiante", documento="72458192", nombres="Sofía", apellidos="Quispe"
+    )
+    est_sin_apoderado = crear_cuenta(
+        sesion_bd, rol="estudiante", documento="72458193", nombres="Mateo", apellidos="Rojas"
+    )
+
+    sesion_bd.add(
+        VinculoApoderado(
+            apoderadoId=apo_secundario.persona.id,
+            estudianteId=est_con_principal.estudiante.id,
+            esPrincipal=False,
+        )
+    )
+    sesion_bd.flush()
+    sesion_bd.add(
+        VinculoApoderado(
+            apoderadoId=apo_principal.persona.id,
+            estudianteId=est_con_principal.estudiante.id,
+            esPrincipal=True,
+        )
+    )
+    sesion_bd.add(
+        VinculoApoderado(
+            apoderadoId=apo_secundario.persona.id,
+            estudianteId=est_sin_principal.estudiante.id,
+            esPrincipal=False,
+        )
+    )
+    sesion_bd.flush()
+
+    assert repositorio.obtener_datos_estudiantes([]) == []
+    filas = repositorio.obtener_datos_estudiantes(
+        [est_con_principal.estudiante.id, est_sin_principal.estudiante.id, est_sin_apoderado.estudiante.id]
+    )
+    por_est = {est.id: apoderado for est, _, apoderado in filas}
+    assert por_est == {
+        est_con_principal.estudiante.id: "Rosa Huamán",
+        est_sin_principal.estudiante.id: "Pedro Quispe",
+        est_sin_apoderado.estudiante.id: "Sin apoderado vinculado",
+    }
+
+
+def test_directorio_resumen_estados_cuentas_con_proveedor_identidad(sesion_bd):
+    crear_cuenta(sesion_bd, rol="docente", documento="41257836", estado="activa")
+    crear_cuenta(sesion_bd, rol="apoderado", documento="40871256", estado="pendiente", contrasena=None)
+    crear_cuenta(sesion_bd, rol="apoderado", documento="41522870", estado="bloqueada")
+    RepositorioPersonasBD(sesion_bd).crear_persona(None, "70000000", "Sin", "Cuenta Aún")
+
+    directorio = DirectorioPersonasBD(lambda sesion: ServicioIdentidad(RepositorioIdentidadBD(sesion)))
+    resumen = directorio.resumen_estados_cuentas(sesion_bd)
+
+    assert resumen == ResumenCuentasDirectorio(activas=1, pendientes=1, bloqueadas=1)
+
+
+def test_crear_servicio_personas_lectura_consulta_datos_estudiantes(sesion_bd):
+    _, hijo, _ = _familia(sesion_bd)
+    servicio = crear_servicio_personas_lectura(sesion_bd)
+
+    datos = servicio.datos_estudiantes([hijo.estudiante.id])
+
+    assert datos[hijo.estudiante.id].nombre_completo == "Luis Ángel Quispe Huamán"
+    assert datos[hijo.estudiante.id].documento == "72458193"
+    assert datos[hijo.estudiante.id].apoderado_principal == "Rosa Huamán Ccori"

@@ -14,6 +14,7 @@ from app.core.config import obtener_configuracion
 from app.core.database import obtener_sesion_bd
 from app.core.directorio import obtener_directorio
 from app.core.errores import ErrorAplicacion
+from app.core.ocupacion import obtener_contexto_escolar
 from app.core.roles import etiqueta_rol
 
 from .exceptions import AccesoDenegadoError, IdentidadError
@@ -29,15 +30,30 @@ def error_http(error: IdentidadError) -> ErrorAplicacion:
     return ErrorAplicacion(title=error.titulo, detail=str(error), status_code=error.estado_http, error_type=error.tipo)
 
 
-def ip_cliente(request: Request) -> str:
+def ip_cliente(request: Request, proxies_confiables: int | None = None) -> str:
+    """Extrae la IP del cliente descontando los proxies confiables en X-Forwarded-For (ADR-005)."""
+    proxies = obtener_configuracion().proxies_confiables if proxies_confiables is None else proxies_confiables
+    ip_directa = request.client.host if request.client else "desconocida"
+    if proxies <= 0:
+        return ip_directa
     reenviada = request.headers.get("x-forwarded-for")
-    if reenviada:
-        return reenviada.split(",")[0].strip()
-    return request.client.host if request.client else "desconocida"
+    if not reenviada:
+        return ip_directa
+    saltos = [salto.strip() for salto in reenviada.split(",") if salto.strip()]
+    if not saltos:
+        return ip_directa
+    if len(saltos) >= proxies:
+        return saltos[-proxies]
+    return saltos[0]
 
 
 def obtener_servicio_identidad(sesion: Session = Depends(obtener_sesion_bd)) -> ServicioIdentidad:
-    return ServicioIdentidad(RepositorioIdentidadBD(sesion), sesion=sesion, directorio=obtener_directorio())
+    return ServicioIdentidad(
+        RepositorioIdentidadBD(sesion),
+        sesion=sesion,
+        directorio=obtener_directorio(),
+        contexto_escolar=obtener_contexto_escolar(),
+    )
 
 
 def escribir_cookies_sesion(response: Response, emitida: SesionEmitida) -> None:

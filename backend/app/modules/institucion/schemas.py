@@ -57,6 +57,10 @@ class TrimestreAdminOut(BaseModel):
     reabierto: bool = False
     siguiente_hito: str
     secciones_pendientes_cierre: int = 0
+    version: int = 1
+    version: int = 1
+    version: int = 1
+    version: int = 1
 
 
 class AvanceSeccionOut(BaseModel):
@@ -103,6 +107,34 @@ class TransicionTrimestreIn(BaseModel):
     motivo: str | None = Field(default=None, max_length=500)
     acta_emitida_siagie: bool = False
     documento_ugel: str | None = Field(default=None, max_length=120)
+    version: int | None = None
+
+
+class PublicarLibretaIn(BaseModel):
+    """Cuerpo opcional para validar concurrencia optimista al publicar una libreta (RF27)."""
+
+    version: int | None = None
+    version: int | None = None
+
+
+class PublicarLibretaIn(BaseModel):
+    """Cuerpo opcional para publicar la libreta verificando concurrencia optimista (RF27)."""
+
+    version: int | None = None
+    version: int | None = None
+
+
+class PublicarLibretaIn(BaseModel):
+    """Cuerpo opcional con versión optimista para publicar la libreta de un trimestre (RF27)."""
+
+    version: int | None = None
+    version: int | None = None
+
+
+class PublicarLibretaIn(BaseModel):
+    """Solicitud opcional para publicar la libreta de un trimestre cerrado (RF27)."""
+
+    version: int | None = None
 
 
 NivelCatalogo = Literal["Primaria", "Secundaria"]

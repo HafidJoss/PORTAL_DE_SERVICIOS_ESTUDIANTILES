@@ -11,6 +11,7 @@ import pytest
 
 from app.core.config import Configuracion
 from app.core.directorio import HijoPerfil, PerfilPersona
+from app.core.ocupacion import ContextoEstudiante
 from app.core.seguridad import hashear_contrasena, verificar_contrasena
 from app.modules.identidad.exceptions import (
     CodigoActivacionInvalidoError,
@@ -140,6 +141,20 @@ class DirectorioFalso:
         return set()
 
 
+class ContextoEscolarFalso:
+    def __init__(self) -> None:
+        self.estudiantes: dict[uuid.UUID, ContextoEstudiante] = {}
+        self.docentes: dict[uuid.UUID, list[str]] = {}
+        self.llamadas_contexto: list[list[uuid.UUID]] = []
+
+    def contexto_estudiantes(self, sesion, estudiante_ids):
+        self.llamadas_contexto.append(list(estudiante_ids))
+        return {eid: self.estudiantes[eid] for eid in estudiante_ids if eid in self.estudiantes}
+
+    def secciones_de_docente(self, sesion, personal_id):
+        return list(self.docentes.get(personal_id, []))
+
+
 class Reloj:
     def __init__(self, ahora: datetime) -> None:
         self.ahora = ahora
@@ -159,6 +174,11 @@ def directorio() -> DirectorioFalso:
 
 
 @pytest.fixture
+def contexto_escolar() -> ContextoEscolarFalso:
+    return ContextoEscolarFalso()
+
+
+@pytest.fixture
 def reloj() -> Reloj:
     return Reloj(AHORA)
 
@@ -167,6 +187,19 @@ def reloj() -> Reloj:
 def servicio(repositorio, directorio, reloj) -> ServicioIdentidad:
     configuracion = Configuracion(secreto_jwt="secreto-de-pruebas-con-longitud-suficiente-1234")
     return ServicioIdentidad(repositorio, sesion=None, directorio=directorio, configuracion=configuracion, reloj=reloj)
+
+
+@pytest.fixture
+def servicio_con_contexto(repositorio, directorio, contexto_escolar, reloj) -> ServicioIdentidad:
+    configuracion = Configuracion(secreto_jwt="secreto-de-pruebas-con-longitud-suficiente-1234")
+    return ServicioIdentidad(
+        repositorio,
+        sesion=None,
+        directorio=directorio,
+        contexto_escolar=contexto_escolar,
+        configuracion=configuracion,
+        reloj=reloj,
+    )
 
 
 def _activo(repositorio: RepositorioFalso, rol: str = "estudiante", documento: str = "72458193", **datos) -> UsuarioFalso:
@@ -399,6 +432,71 @@ def test_perfil_de_administrador_incluye_institucion_y_alcance(servicio, reposit
     assert perfil.rol == "Administrador"
     assert perfil.institucion == "G.U.E. Mariscal Cáceres"
     assert perfil.alcance == "Primaria y Secundaria"
+
+
+def test_perfil_de_estudiante_incluye_grado_seccion_y_tutor_cuando_hay_contexto(
+    servicio, servicio_con_contexto, repositorio, directorio, contexto_escolar
+):
+    usuario = _activo(repositorio, rol="estudiante", documento="72458193")
+    est_id = uuid.uuid4()
+    directorio.perfiles[usuario.id] = PerfilPersona(
+        persona_id=uuid.uuid4(),
+        nombres="Luis Ángel",
+        apellidos="Quispe Huamán",
+        estudiante_id=est_id,
+        codigo_estudiante="05123487210042",
+    )
+    contexto_escolar.estudiantes[est_id] = ContextoEstudiante(grado_seccion="3.° B", tutor="Julio Gamboa Rojas")
+
+    sin_ctx = servicio.obtener_perfil(usuario.id)
+    con_ctx = servicio_con_contexto.obtener_perfil(usuario.id)
+
+    assert sin_ctx.grado_seccion is None
+    assert sin_ctx.tutor is None
+    assert con_ctx.grado_seccion == "3.° B"
+    assert con_ctx.tutor == "Julio Gamboa Rojas"
+
+
+def test_perfil_de_apoderado_consulta_hijos_en_lote_y_tolera_hijo_sin_matricula(
+    servicio_con_contexto, repositorio, directorio, contexto_escolar
+):
+    usuario = _activo(repositorio, rol="apoderado", documento="40871256")
+    hijo1_id, hijo2_id = uuid.uuid4(), uuid.uuid4()
+    directorio.perfiles[usuario.id] = PerfilPersona(
+        persona_id=uuid.uuid4(),
+        nombres="Rosa",
+        apellidos="Huamán Ccori",
+        hijos=[
+            HijoPerfil(estudiante_id=hijo1_id, codigo="05123487210042", nombres="Luis Ángel", apellidos="Quispe Huamán"),
+            HijoPerfil(estudiante_id=hijo2_id, codigo="05123487210187", nombres="Sofía", apellidos="Quispe Huamán"),
+        ],
+    )
+    contexto_escolar.estudiantes[hijo1_id] = ContextoEstudiante(grado_seccion="3.° B", tutor="Julio Gamboa Rojas")
+
+    perfil = servicio_con_contexto.obtener_perfil(usuario.id)
+
+    assert contexto_escolar.llamadas_contexto == [[hijo1_id, hijo2_id]]
+    assert perfil.hijos_vinculados[0].grado_seccion == "3.° B"
+    assert perfil.hijos_vinculados[0].tutor == "Julio Gamboa Rojas"
+    assert perfil.hijos_vinculados[1].grado_seccion == ""
+    assert perfil.hijos_vinculados[1].tutor == ""
+
+
+def test_perfil_de_docente_incluye_secciones_a_cargo(servicio_con_contexto, repositorio, directorio, contexto_escolar):
+    usuario = _activo(repositorio, rol="docente", documento="41257836")
+    personal_id = uuid.uuid4()
+    directorio.perfiles[usuario.id] = PerfilPersona(
+        persona_id=uuid.uuid4(),
+        nombres="Julio",
+        apellidos="Gamboa Rojas",
+        personal_id=personal_id,
+    )
+    contexto_escolar.docentes[personal_id] = ["3.° B", "1.° A"]
+
+    perfil = servicio_con_contexto.obtener_perfil(usuario.id)
+
+    assert perfil.docente_id == str(personal_id)
+    assert perfil.secciones_a_cargo == ["3.° B", "1.° A"]
 
 
 # --- Operaciones de cuentas para personas --------------------------------------------------------

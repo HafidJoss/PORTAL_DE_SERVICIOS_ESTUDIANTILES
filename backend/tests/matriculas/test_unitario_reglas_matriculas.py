@@ -5,11 +5,18 @@ import pytest
 
 from app.modules.matriculas.exceptions import (
     AsignacionGradoIncompatibleError,
+    MatriculaNoEncontradaError,
+    MatriculasError,
     MovimientoSeccionInvalidoError,
+    PermisoMatriculaDenegadoError,
 )
 from app.modules.matriculas.reglas import (
+    estado_bd_a_matricula,
+    estado_matricula_a_bd,
     validar_asignacion_desde_pool,
+    validar_es_retiro_al_pool,
     validar_movimiento_seccion,
+    validar_permiso_matriculas,
 )
 
 
@@ -69,3 +76,54 @@ class TestReglasMatriculas:
                 nivel_destino="Secundaria",
                 grado_destino=4,
             )
+
+    @pytest.mark.parametrize(
+        ("etiqueta", "estado_bd"),
+        [
+            ("Activo", "activo"),
+            ("Retirado", "retirado"),
+            ("Trasladado", "trasladado"),
+        ],
+    )
+    def test_conversion_bidireccional_estado_matricula(self, etiqueta: str, estado_bd: str) -> None:
+        assert estado_matricula_a_bd(etiqueta) == estado_bd
+        assert estado_bd_a_matricula(estado_bd) == etiqueta
+
+    def test_rechaza_estado_matricula_invalido(self) -> None:
+        with pytest.raises(ValueError):
+            estado_matricula_a_bd("Suspendido")
+        with pytest.raises(ValueError):
+            estado_bd_a_matricula("suspendido")
+
+    def test_detecta_retiro_al_pool(self) -> None:
+        assert validar_es_retiro_al_pool("__pool") is True
+        assert validar_es_retiro_al_pool("S3A") is False
+        assert validar_es_retiro_al_pool("") is False
+
+    @pytest.mark.parametrize("rol", ["administrador", "secretariaAcademica"])
+    def test_permite_operar_matriculas_a_administrador_y_secretaria(self, rol: str) -> None:
+        validar_permiso_matriculas(rol)
+
+    @pytest.mark.parametrize(
+        "rol",
+        ["direccion", "docente", "auxiliar", "apoderado", "estudiante"],
+    )
+    def test_rechaza_permiso_matriculas_a_otros_roles(self, rol: str) -> None:
+        with pytest.raises(PermisoMatriculaDenegadoError) as exc_info:
+            validar_permiso_matriculas(rol)
+        assert exc_info.value.estado_http == 403
+
+    def test_excepciones_matriculas_declaran_metadatos_problem_details(self) -> None:
+        no_encontrada = MatriculaNoEncontradaError("No existe")
+        denegada = PermisoMatriculaDenegadoError("Denegado")
+        incompatible = AsignacionGradoIncompatibleError("Incompatible")
+        mov_invalido = MovimientoSeccionInvalidoError("Inválido")
+
+        assert isinstance(no_encontrada, MatriculasError)
+        assert no_encontrada.estado_http == 404
+        assert denegada.estado_http == 403
+        assert incompatible.estado_http == 422
+        assert mov_invalido.estado_http == 422
+        for error in (no_encontrada, denegada, incompatible, mov_invalido):
+            assert error.titulo
+            assert error.tipo.startswith("https://portal.mariscal.edu.pe/problemas/")

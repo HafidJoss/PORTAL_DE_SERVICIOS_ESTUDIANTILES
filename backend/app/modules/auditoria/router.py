@@ -1,65 +1,49 @@
-"""Endpoints contractuales (stub) del módulo de auditoría (RF18, RF29, ADR-005)."""
+"""Endpoints de la bitácora inalterable de auditoría y exportación CSV (RF18, RF29, ADR-005)."""
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 
-from app.modules.identidad.dependencies import exigir_roles
+from app.modules.identidad.dependencies import exigir_roles, ip_cliente
 from app.modules.identidad.service import UsuarioAutenticado
-from app.core.errores import ErrorAplicacion
 
-from .registro_stub import listar_eventos_auditoria
-from .schemas import EventoAuditoriaOut, ListaEventosAuditoriaOut
+from .dependencies import error_http, obtener_servicio_auditoria
+from .exceptions import AuditoriaError
+from .schemas import ListaEventosAuditoriaOut
+from .service import ServicioAuditoria
 
 router = APIRouter(prefix="/auditoria", tags=["auditoria"])
 
-
-# Guardia por sesión (ADR-004): reemplaza el header X-Rol-Usuario, que el cliente podía falsificar.
-_exigir_rol_administrador = exigir_roles("administrador")
-
-
-def _escapar_csv(valor: str) -> str:
-    return '"' + str(valor).replace('"', '""') + '"'
+# RF18, AC04: solo Administrador y Dirección acceden a la bitácora.
+_exigir_roles_bitacora = exigir_roles("administrador", "direccion")
 
 
 @router.get("/eventos", response_model=ListaEventosAuditoriaOut)
 def listar_eventos_bitacora(
     tipo: str = Query(default="Todos"),
-    _: UsuarioAutenticado = Depends(_exigir_rol_administrador),
+    actor: UsuarioAutenticado = Depends(_exigir_roles_bitacora),
+    servicio: ServicioAuditoria = Depends(obtener_servicio_auditoria),
 ) -> ListaEventosAuditoriaOut:
-    """Devuelve los eventos críticos registrados en la bitácora en orden cronológico inverso."""
-    eventos = listar_eventos_auditoria(tipo=tipo)
-    return ListaEventosAuditoriaOut(
-        tipo_filtro=tipo,
-        total=len(eventos),
-        eventos=[EventoAuditoriaOut(**e) for e in eventos],
-    )
+    """Devuelve los eventos críticos persistidos en orden cronológico inverso."""
+    try:
+        return servicio.listar(actor, tipo=tipo)
+    except AuditoriaError as error:
+        raise error_http(error) from error
 
 
 @router.get("/eventos/exportar", response_class=Response)
 def exportar_eventos_bitacora_csv(
+    request: Request,
     tipo: str = Query(default="Todos"),
-    _: UsuarioAutenticado = Depends(_exigir_rol_administrador),
+    actor: UsuarioAutenticado = Depends(_exigir_roles_bitacora),
+    servicio: ServicioAuditoria = Depends(obtener_servicio_auditoria),
 ) -> Response:
-    """Exporta los eventos filtrados de la bitácora en formato CSV UTF-8 con BOM."""
-    eventos = listar_eventos_auditoria(tipo=tipo)
-    encabezado = ["Fecha", "Hora", "Usuario", "Rol", "Evento", "Entidad", "Antes", "Después", "IP"]
-    filas = [encabezado] + [
-        [
-            e["fecha"],
-            e["hora"],
-            e["usuario"],
-            e["rol"],
-            e["tipo"],
-            e["entidad"],
-            e["antes"],
-            e["despues"],
-            e["ip"],
-        ]
-        for e in eventos
-    ]
-    cuerpo = "\ufeff" + "\r\n".join(";".join(_escapar_csv(c) for c in fila) for fila in filas)
+    """Exporta los eventos filtrados de la bitácora en CSV UTF-8 con BOM y registra el acceso."""
+    try:
+        contenido = servicio.exportar_csv(actor, tipo=tipo, ip=ip_cliente(request))
+    except AuditoriaError as error:
+        raise error_http(error) from error
     return Response(
-        content=cuerpo.encode("utf-8"),
+        content=contenido,
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="Bitacora_2026.csv"'},
     )

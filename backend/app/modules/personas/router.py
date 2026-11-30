@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.core.database import obtener_sesion_bd
 from app.core.errores import ErrorAplicacion
+from app.modules.auditoria.dependencies import obtener_servicio_auditoria
+from app.modules.auditoria.service import ServicioAuditoria
 from app.modules.identidad.dependencies import exigir_roles, ip_cliente, obtener_servicio_identidad
 from app.modules.identidad.exceptions import IdentidadError
 from app.modules.identidad.service import ServicioIdentidad, UsuarioAutenticado
@@ -33,8 +35,9 @@ _gestor = exigir_roles("administrador", "direccion", "secretariaAcademica")
 def _servicio(
     sesion: Session = Depends(obtener_sesion_bd),
     identidad: ServicioIdentidad = Depends(obtener_servicio_identidad),
+    auditoria: ServicioAuditoria = Depends(obtener_servicio_auditoria),
 ) -> ServicioPersonas:
-    return ServicioPersonas(RepositorioPersonasBD(sesion), identidad)
+    return ServicioPersonas(RepositorioPersonasBD(sesion), identidad, auditoria=auditoria, sesion=sesion)
 
 
 def _http(error: PersonasError | IdentidadError) -> ErrorAplicacion:
