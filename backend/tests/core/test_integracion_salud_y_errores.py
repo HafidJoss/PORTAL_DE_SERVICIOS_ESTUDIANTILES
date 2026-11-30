@@ -104,13 +104,37 @@ def test_openapi_expone_las_18_rutas_base_de_estudiante_v2():
         "/api/v1/evaluacion/docentes/{docente_id}/secciones/{seccion_id}/cierre/confirmar",
         "/api/v1/evaluacion/docentes/{docente_id}/secciones/{seccion_id}/observaciones",
         "/api/v1/evaluacion/docentes/{docente_id}/mensajes",
+        "/api/v1/evaluacion/resultados/{resultado_id}",
+        "/api/v1/evaluacion/niveles/{nivel_id}",
+        "/api/v1/evaluacion/trimestres/{trimestre_id}/cerrar",
+        "/api/v1/evaluacion/estudiantes/{estudiante_id}/situacion-final",
         "/api/v1/asistencia/estudiantes/{estudiante_id}",
         "/api/v1/asistencia/apoderados/{apoderado_id}/hijos/{estudiante_id}/justificaciones",
+        "/api/v1/asistencia/secciones/{seccion_id}/diaria",
+        "/api/v1/asistencia/secciones/{seccion_id}/justificaciones",
+        "/api/v1/asistencia/secciones/{seccion_id}/justificaciones/{justificacion_id}/resolver",
         "/api/v1/reportes/estudiantes/{estudiante_id}/libretas",
         "/api/v1/reportes/estudiantes/{estudiante_id}/libretas/{trimestre_id}/descarga",
         "/api/v1/reportes/docentes/{docente_id}/siagie",
         "/api/v1/reportes/docentes/{docente_id}/siagie/{seccion_id}/descarga",
+        "/api/v1/reportes/institucional/siagie",
+        "/api/v1/reportes/institucional/secciones/{seccion_id}/descarga",
+        "/api/v1/internal/tareas/reportes/libretas-lote",
+        "/api/v1/seguimiento/secciones/avance",
+        "/api/v1/seguimiento/secciones/{seccion_id}/avance",
     }
     assert rutas_esperadas.issubset(paths)
-    assert len(paths) == 59
+    assert len(paths) == 71
+
+
+def test_respuestas_api_incluyen_cache_control_no_store():
+    client = crear_cliente(crear_app_prueba())
+
+    salud = client.get("/api/v1/health")
+    inexistente = client.get("/api/v1/ruta-que-no-existe")
+
+    assert salud.status_code == 200
+    assert salud.headers.get("cache-control") == "private, no-store"
+    assert inexistente.status_code == 404
+    assert inexistente.headers.get("cache-control") == "private, no-store"
 

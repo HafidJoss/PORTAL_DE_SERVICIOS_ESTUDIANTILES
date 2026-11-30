@@ -17,6 +17,10 @@ dependencies = [
   "pydantic-settings>=2.6.0",
   "argon2-cffi>=23.1.0",
   "PyJWT>=2.9.0",
+  "weasyprint>=62.0",
+  "openpyxl>=3.1.5",
+  "google-cloud-storage>=2.18.0",
+  "google-cloud-tasks>=2.16.0",
 ]
 
 [project.optional-dependencies]
@@ -25,6 +29,7 @@ dev = [
   "pytest>=8.3.0",
   "testcontainers[postgres]>=4.8.0",
   "import-linter>=2.1",
+  "ruff>=0.8.0",
 ]
 
 [tool.setuptools.packages.find]
@@ -36,8 +41,21 @@ testpaths = ["tests"]
 addopts = ["--import-mode=importlib"]
 markers = ["integracion: requiere PostgreSQL 16 real (testcontainers o DATABASE_URL_PRUEBAS)"]
 
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/conftest.py" = ["E402"]
+"migrations/**" = ["E501", "I001"]
+
 [tool.importlinter]
 root_package = "app"
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "Los models.py de cada modulo son independientes entre si (ADR-008)"
@@ -66,3 +84,209 @@ type = "forbidden"
 source_modules = ["app.core"]
 forbidden_modules = ["app.modules"]
 ignore_imports = ["app.core.modelos_registro -> app.modules.**"]
+
+[[tool.importlinter.contracts]]
+name = "Negocio de modulos base no importa FastAPI ni routers (ADR-008)"
+type = "forbidden"
+source_modules = [
+  "app.modules.identidad.service",
+  "app.modules.identidad.reglas",
+  "app.modules.personas.service",
+  "app.modules.personas.reglas",
+  "app.modules.auditoria.service",
+  "app.modules.auditoria.reglas",
+  "app.modules.institucion.service",
+  "app.modules.institucion.reglas",
+  "app.modules.matriculas.service",
+  "app.modules.matriculas.reglas",
+  "app.modules.asistencia.service",
+  "app.modules.asistencia.reglas",
+  "app.modules.evaluacion.service",
+  "app.modules.evaluacion.reglas",
+  "app.modules.reportes.service",
+  "app.modules.reportes.reglas",
+  "app.modules.seguimiento.service",
+  "app.modules.seguimiento.reglas",
+]
+forbidden_modules = [
+  "fastapi",
+  "app.modules.identidad.router",
+  "app.modules.personas.router",
+  "app.modules.auditoria.router",
+  "app.modules.institucion.router",
+  "app.modules.matriculas.router",
+  "app.modules.asistencia.router",
+  "app.modules.evaluacion.router",
+  "app.modules.reportes.router",
+  "app.modules.seguimiento.router",
+]
+
+[[tool.importlinter.contracts]]
+name = "personas no importa repository ni models de identidad (ADR-008)"
+type = "forbidden"
+source_modules = ["app.modules.personas"]
+forbidden_modules = [
+  "app.modules.identidad.repository",
+  "app.modules.identidad.models",
+]
+ignore_imports = ["app.modules.identidad.dependencies -> app.modules.identidad.repository"]
+
+[[tool.importlinter.contracts]]
+name = "identidad.router no accede directo a repository ni models (ADR-008)"
+type = "forbidden"
+source_modules = ["app.modules.identidad.router"]
+forbidden_modules = [
+  "app.modules.identidad.repository",
+  "app.modules.identidad.models",
+]
+ignore_imports = ["app.modules.identidad.dependencies -> app.modules.identidad.repository"]
+
+[[tool.importlinter.contracts]]
+name = "Routers de dominio no importan models directamente (ADR-008)"
+type = "forbidden"
+source_modules = [
+  "app.modules.institucion.router",
+  "app.modules.matriculas.router",
+  "app.modules.auditoria.router",
+  "app.modules.seguimiento.router",
+  "app.modules.evaluacion.router",
+  "app.modules.asistencia.router",
+  "app.modules.reportes.router",
+]
+forbidden_modules = [
+  "app.modules.*.models",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "auditoria no importa otros modulos de dominio (ADR-008)"
+type = "forbidden"
+source_modules = ["app.modules.auditoria"]
+forbidden_modules = [
+  "app.modules.personas",
+  "app.modules.institucion",
+  "app.modules.matriculas",
+  "app.modules.evaluacion",
+  "app.modules.asistencia",
+  "app.modules.reportes",
+  "app.modules.seguimiento",
+]
+
+[[tool.importlinter.contracts]]
+name = "institucion no importa matriculas, personas ni modulos superiores (ADR-008)"
+type = "forbidden"
+source_modules = ["app.modules.institucion"]
+forbidden_modules = [
+  "app.modules.matriculas",
+  "app.modules.personas",
+  "app.modules.evaluacion",
+  "app.modules.asistencia",
+  "app.modules.reportes",
+  "app.modules.seguimiento",
+]
+
+[[tool.importlinter.contracts]]
+name = "matriculas no importa modulos superiores (ADR-008)"
+type = "forbidden"
+source_modules = ["app.modules.matriculas"]
+forbidden_modules = [
+  "app.modules.evaluacion",
+  "app.modules.asistencia",
+  "app.modules.reportes",
+  "app.modules.seguimiento",
+]
+
+[[tool.importlinter.contracts]]
+name = "matriculas no importa repository ni models de otros modulos (ADR-008)"
+type = "forbidden"
+source_modules = ["app.modules.matriculas"]
+forbidden_modules = [
+  "app.modules.institucion.repository",
+  "app.modules.institucion.models",
+  "app.modules.personas.repository",
+  "app.modules.personas.models",
+  "app.modules.auditoria.repository",
+  "app.modules.auditoria.models",
+  "app.modules.identidad.repository",
+  "app.modules.identidad.models",
+]
+ignore_imports = [
+  "app.modules.institucion.dependencies -> app.modules.institucion.repository",
+  "app.modules.auditoria.dependencies -> app.modules.auditoria.repository",
+  "app.modules.identidad.dependencies -> app.modules.identidad.repository",
+  "app.modules.personas.service -> app.modules.personas.repository",
+]
+
+[[tool.importlinter.contracts]]
+name = "asistencia y evaluacion no importan reportes ni seguimiento (ADR-008, ADR-009)"
+type = "forbidden"
+source_modules = [
+  "app.modules.asistencia",
+  "app.modules.evaluacion",
+]
+forbidden_modules = [
+  "app.modules.reportes",
+  "app.modules.seguimiento",
+]
+
+[[tool.importlinter.contracts]]
+name = "asistencia y evaluacion no importan repository ni models ajenos (ADR-008)"
+type = "forbidden"
+source_modules = [
+  "app.modules.asistencia",
+  "app.modules.evaluacion",
+]
+forbidden_modules = [
+  "app.modules.institucion.repository",
+  "app.modules.institucion.models",
+  "app.modules.matriculas.repository",
+  "app.modules.matriculas.models",
+  "app.modules.personas.repository",
+  "app.modules.personas.models",
+  "app.modules.auditoria.repository",
+  "app.modules.auditoria.models",
+  "app.modules.identidad.repository",
+  "app.modules.identidad.models",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Nivel 2 sin cruces entre evaluacion y asistencia (ADR-008)"
+type = "independence"
+modules = [
+  "app.modules.evaluacion",
+  "app.modules.asistencia",
+]
+
+[[tool.importlinter.contracts]]
+name = "Nivel 1 sin cruces entre seguimiento y reportes (ADR-008)"
+type = "independence"
+modules = [
+  "app.modules.seguimiento",
+  "app.modules.reportes",
+]
+
+[[tool.importlinter.contracts]]
+name = "reportes y seguimiento no importan repository ni models ajenos (ADR-008)"
+type = "forbidden"
+source_modules = [
+  "app.modules.reportes",
+  "app.modules.seguimiento",
+]
+forbidden_modules = [
+  "app.modules.evaluacion.repository",
+  "app.modules.evaluacion.models",
+  "app.modules.asistencia.repository",
+  "app.modules.asistencia.models",
+  "app.modules.matriculas.repository",
+  "app.modules.matriculas.models",
+  "app.modules.institucion.repository",
+  "app.modules.institucion.models",
+  "app.modules.personas.repository",
+  "app.modules.personas.models",
+  "app.modules.auditoria.repository",
+  "app.modules.auditoria.models",
+  "app.modules.identidad.repository",
+  "app.modules.identidad.models",
+]
+allow_indirect_imports = true

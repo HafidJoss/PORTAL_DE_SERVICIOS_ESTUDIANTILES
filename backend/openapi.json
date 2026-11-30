@@ -631,7 +631,7 @@
           "institucion"
         ],
         "summary": "Listar Trimestres Admin",
-        "description": "Lista los trimestres del año escolar 2026 y su estado vigente.",
+        "description": "Lista los trimestres del año escolar vigente y su estado.",
         "operationId": "listar_trimestres_admin_api_v1_institucion_trimestres_get",
         "responses": {
           "200": {
@@ -693,7 +693,7 @@
           "institucion"
         ],
         "summary": "Ejecutar Transicion Trimestre",
-        "description": "Avanza o reabre un trimestre aplicando reglas puras y registrando auditoría (RF05, RF18, RF30).",
+        "description": "Avanza o reabre un trimestre aplicando reglas por rol, versión optimista y auditoría.",
         "operationId": "ejecutar_transicion_trimestre_api_v1_institucion_trimestres__trimestre_id__transicion_post",
         "parameters": [
           {
@@ -789,6 +789,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PublicarLibretaIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Datos"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1251,7 +1268,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "default": "S3B",
+              "default": "",
               "title": "Seccion Id"
             }
           }
@@ -1386,7 +1403,7 @@
           "matriculas"
         ],
         "summary": "Listar Estudiantes Sin Seccion",
-        "description": "Devuelve los estudiantes de la nómina SIAGIE pendientes de asignación.",
+        "description": "Devuelve los estudiantes de la nómina vigente pendientes de asignación a una sección.",
         "operationId": "listar_estudiantes_sin_seccion_api_v1_matriculas_sin_seccion_get",
         "responses": {
           "200": {
@@ -1448,7 +1465,7 @@
           "matriculas"
         ],
         "summary": "Listar Estudiantes Seccion",
-        "description": "Devuelve la nómina ordenada de estudiantes de una sección con su resumen.",
+        "description": "Devuelve la nómina ordenada alfabéticamente de una sección y sus destinos de traslado.",
         "operationId": "listar_estudiantes_seccion_api_v1_matriculas_secciones__seccion_id__estudiantes_get",
         "parameters": [
           {
@@ -1539,7 +1556,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EstudianteNominaSeccionOut"
+                  "$ref": "#/components/schemas/NominaSeccionOut"
                 }
               }
             }
@@ -1705,7 +1722,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EstudianteNominaSeccionOut"
+                  "$ref": "#/components/schemas/NominaSeccionOut"
                 }
               }
             }
@@ -2168,7 +2185,7 @@
           "auditoria"
         ],
         "summary": "Listar Eventos Bitacora",
-        "description": "Devuelve los eventos críticos registrados en la bitácora en orden cronológico inverso.",
+        "description": "Devuelve los eventos críticos persistidos en orden cronológico inverso.",
         "operationId": "listar_eventos_bitacora_api_v1_auditoria_eventos_get",
         "parameters": [
           {
@@ -2242,7 +2259,7 @@
           "auditoria"
         ],
         "summary": "Exportar Eventos Bitacora Csv",
-        "description": "Exporta los eventos filtrados de la bitácora en formato CSV UTF-8 con BOM.",
+        "description": "Exporta los eventos filtrados de la bitácora en CSV UTF-8 con BOM y registra el acceso.",
         "operationId": "exportar_eventos_bitacora_csv_api_v1_auditoria_eventos_exportar_get",
         "parameters": [
           {
@@ -2309,7 +2326,7 @@
           "seguimiento"
         ],
         "summary": "Obtener Inicio Estudiante",
-        "description": "Compone novedades, KPIs y agenda semanal del estudiante (contrato stub).",
+        "description": "Compone novedades paginadas por cursor, KPIs, agenda y próximas entregas sin caché (RF26).",
         "operationId": "obtener_inicio_estudiante_api_v1_seguimiento_estudiantes__estudiante_id__inicio_get",
         "parameters": [
           {
@@ -2319,6 +2336,36 @@
             "schema": {
               "type": "string",
               "title": "Estudiante Id"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Cursor opaco de paginación de novedades",
+              "title": "Cursor"
+            },
+            "description": "Cursor opaco de paginación de novedades"
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limite"
             }
           }
         ],
@@ -2382,7 +2429,7 @@
           "seguimiento"
         ],
         "summary": "Marcar Novedades Vistas",
-        "description": "Actualiza la marca de última visita del estudiante (contrato stub).",
+        "description": "Actualiza la marca persistida `ultimaVisita` para el estudiante autenticado (RF26).",
         "operationId": "marcar_novedades_vistas_api_v1_seguimiento_estudiantes__estudiante_id__novedades_visto_post",
         "parameters": [
           {
@@ -2455,7 +2502,7 @@
           "seguimiento"
         ],
         "summary": "Listar Cursos Estudiante",
-        "description": "Devuelve la lista de cursos del estudiante contextualizada por menor (RF04, DA05).",
+        "description": "Lista los cursos del estudiante con pendientes y niveles recientes (RF01, DA05).",
         "operationId": "listar_cursos_estudiante_api_v1_seguimiento_estudiantes__estudiante_id__cursos_get",
         "parameters": [
           {
@@ -2544,7 +2591,7 @@
           "seguimiento"
         ],
         "summary": "Obtener Detalle Curso",
-        "description": "Devuelve el detalle del curso con novedades, competencias y plana docente (RF04, DA05).",
+        "description": "Devuelve el detalle del curso con stream, competencias y equipo docente (RF01, DA05).",
         "operationId": "obtener_detalle_curso_api_v1_seguimiento_estudiantes__estudiante_id__cursos__asignatura_id__get",
         "parameters": [
           {
@@ -2642,7 +2689,6 @@
           "seguimiento"
         ],
         "summary": "Obtener Inicio Docente",
-        "description": "Devuelve bandeja, clases del día, pendientes, alertas y etapas del docente.",
         "operationId": "obtener_inicio_docente_api_v1_seguimiento_docentes__docente_id__inicio_get",
         "parameters": [
           {
@@ -2715,7 +2761,6 @@
           "seguimiento"
         ],
         "summary": "Marcar Bandeja Docente Leida",
-        "description": "Marca todos los mensajes de la bandeja docente como leídos.",
         "operationId": "marcar_bandeja_docente_leida_api_v1_seguimiento_docentes__docente_id__bandeja_leer_todo_post",
         "parameters": [
           {
@@ -2788,7 +2833,6 @@
           "seguimiento"
         ],
         "summary": "Marcar Mensaje Bandeja Leido",
-        "description": "Marca un mensaje específico de la bandeja docente como leído.",
         "operationId": "marcar_mensaje_bandeja_leido_api_v1_seguimiento_docentes__docente_id__bandeja__mensaje_id__leer_post",
         "parameters": [
           {
@@ -2870,7 +2914,6 @@
           "seguimiento"
         ],
         "summary": "Responder Mensaje Bandeja",
-        "description": "Registra una respuesta acotada en hilo solo sobre consultas de estudiantes.",
         "operationId": "responder_mensaje_bandeja_api_v1_seguimiento_docentes__docente_id__bandeja__mensaje_id__responder_post",
         "parameters": [
           {
@@ -2962,7 +3005,6 @@
           "seguimiento"
         ],
         "summary": "Listar Secciones Docente",
-        "description": "Devuelve las secciones asignadas al docente para la grilla Mis cursos.",
         "operationId": "listar_secciones_docente_api_v1_seguimiento_docentes__docente_id__cursos_get",
         "parameters": [
           {
@@ -3035,7 +3077,6 @@
           "seguimiento"
         ],
         "summary": "Obtener Detalle Seccion Docente",
-        "description": "Devuelve cabecera, distribución de niveles y flujo Novedades de la sección.",
         "operationId": "obtener_detalle_seccion_docente_api_v1_seguimiento_docentes__docente_id__secciones__seccion_id__get",
         "parameters": [
           {
@@ -3117,7 +3158,6 @@
           "seguimiento"
         ],
         "summary": "Publicar Anuncio Seccion",
-        "description": "Publica un anuncio unidireccional en Novedades de la sección (RF25, RC08).",
         "operationId": "publicar_anuncio_seccion_api_v1_seguimiento_docentes__docente_id__secciones__seccion_id__anuncios_post",
         "parameters": [
           {
@@ -3209,7 +3249,7 @@
           "seguimiento"
         ],
         "summary": "Obtener Inicio Apoderado",
-        "description": "Devuelve bandeja, entregas y resumen de asistencia del hijo vinculado activo (RF01, DA05).",
+        "description": "Devuelve el tablero real multi-hijo del apoderado por UUID de estudiante (RF01, DA05).",
         "operationId": "obtener_inicio_apoderado_api_v1_seguimiento_apoderados__apoderado_id__hijos__estudiante_id__inicio_get",
         "parameters": [
           {
@@ -3291,7 +3331,6 @@
           "seguimiento"
         ],
         "summary": "Confirmar Lectura Comunicado Apoderado",
-        "description": "Registra la confirmación de lectura de un comunicado institucional (RF25, DA05).",
         "operationId": "confirmar_lectura_comunicado_apoderado_api_v1_seguimiento_apoderados__apoderado_id__comunicados__comunicado_id__confirmar_lectura_post",
         "parameters": [
           {
@@ -3320,6 +3359,141 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OperacionBandejaOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acceso denegado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error de validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/seguimiento/secciones/avance": {
+      "get": {
+        "tags": [
+          "seguimiento"
+        ],
+        "summary": "Listar Avance Secciones",
+        "description": "Lista métricas de avance por sección según alcance (Dirección, Secretaría o Docente tutor, RF31).",
+        "operationId": "listar_avance_secciones_api_v1_seguimiento_secciones_avance_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaAvanceSeccionesOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acceso denegado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error de validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/seguimiento/secciones/{seccion_id}/avance": {
+      "get": {
+        "tags": [
+          "seguimiento"
+        ],
+        "summary": "Obtener Detalle Avance Seccion",
+        "description": "Devuelve el detalle de avance de una sección dentro del alcance autorizado (RF31, AC04).",
+        "operationId": "obtener_detalle_avance_seccion_api_v1_seguimiento_secciones__seccion_id__avance_get",
+        "parameters": [
+          {
+            "name": "seccion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Seccion Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalleAvanceSeccionOut"
                 }
               }
             }
@@ -3640,7 +3814,7 @@
           "evaluacion"
         ],
         "summary": "Confirmar Lectura Mensaje",
-        "description": "Registra la confirmación de lectura de un mensaje.",
+        "description": "Registra confirmación de lectura idempotente de un mensaje (RF25).",
         "operationId": "confirmar_lectura_mensaje_api_v1_evaluacion_mensajes__mensaje_id__leer_post",
         "parameters": [
           {
@@ -3713,7 +3887,7 @@
           "evaluacion"
         ],
         "summary": "Responder Mensaje",
-        "description": "Publica una respuesta acotada dentro del hilo de un mensaje (RF25).",
+        "description": "Registra una respuesta dentro del hilo de un mensaje sin archivos adjuntos (RF25, RC08).",
         "operationId": "responder_mensaje_api_v1_evaluacion_mensajes__mensaje_id__respuestas_post",
         "parameters": [
           {
@@ -3796,7 +3970,7 @@
           "evaluacion"
         ],
         "summary": "Obtener Panel Evaluacion Seccion",
-        "description": "Devuelve catálogo de competencias, nómina, sesiones, actividades y cierres de sección.",
+        "description": "Devuelve el panel de evaluación continua, actividades, cierres y observaciones (RF04, RF06).",
         "operationId": "obtener_panel_evaluacion_seccion_api_v1_evaluacion_docentes__docente_id__secciones__seccion_id__clases_get",
         "parameters": [
           {
@@ -3878,7 +4052,7 @@
           "evaluacion"
         ],
         "summary": "Crear Sesion Clase",
-        "description": "Crea una nueva sesión de clase con cuatro criterios evaluables K1..K4.",
+        "description": "Crea una sesión de clase con cuatro criterios K1..K4 en borrador (RF06, RF07).",
         "operationId": "crear_sesion_clase_api_v1_evaluacion_docentes__docente_id__secciones__seccion_id__sesiones_post",
         "parameters": [
           {
@@ -3970,7 +4144,7 @@
           "evaluacion"
         ],
         "summary": "Guardar Notas Sesion",
-        "description": "Guarda avances o publica la sesión exigiendo 4 criterios válidos por estudiante.",
+        "description": "Guarda o publica los criterios K1..K4 calculando la nota del día por mediana (RF07, RF18).",
         "operationId": "guardar_notas_sesion_api_v1_evaluacion_docentes__docente_id__secciones__seccion_id__sesiones__sesion_id__notas_put",
         "parameters": [
           {
@@ -3983,21 +4157,21 @@
             }
           },
           {
-            "name": "seccion_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Seccion Id"
-            }
-          },
-          {
             "name": "sesion_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "title": "Sesion Id"
+            }
+          },
+          {
+            "name": "seccion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Seccion Id"
             }
           }
         ],
@@ -4071,7 +4245,7 @@
           "evaluacion"
         ],
         "summary": "Crear Actividad Docente",
-        "description": "Registra una actividad académica como borrador o publicada sin adjuntos (RC08).",
+        "description": "Crea una actividad académica sin archivos adjuntos (RF23, RC08).",
         "operationId": "crear_actividad_docente_api_v1_evaluacion_docentes__docente_id__secciones__seccion_id__actividades_post",
         "parameters": [
           {
@@ -4163,7 +4337,7 @@
           "evaluacion"
         ],
         "summary": "Publicar Actividad Docente",
-        "description": "Publica una actividad que se encontraba en borrador.",
+        "description": "Publica una actividad en borrador para que sea visible al estudiante y apoderado (RF23).",
         "operationId": "publicar_actividad_docente_api_v1_evaluacion_docentes__docente_id__actividades__actividad_id__publicar_post",
         "parameters": [
           {
@@ -4245,7 +4419,7 @@
           "evaluacion"
         ],
         "summary": "Confirmar Cierre Competencia",
-        "description": "Valida completitud de niveles y conclusiones obligatorias (RF22) al confirmar cierre.",
+        "description": "Confirma niveles trimestrales y conclusiones descriptivas aplicando Strategy CNEB (RF08, RF22, RF18).",
         "operationId": "confirmar_cierre_competencia_api_v1_evaluacion_docentes__docente_id__secciones__seccion_id__cierre_confirmar_post",
         "parameters": [
           {
@@ -4337,7 +4511,7 @@
           "evaluacion"
         ],
         "summary": "Registrar Observacion Docente",
-        "description": "Publica una observación cualitativa dirigida al estudiante y su apoderado (RF24).",
+        "description": "Publica una observación pedagógica sobre un estudiante de la sección (RF24).",
         "operationId": "registrar_observacion_docente_api_v1_evaluacion_docentes__docente_id__secciones__seccion_id__observaciones_post",
         "parameters": [
           {
@@ -4429,7 +4603,7 @@
           "evaluacion"
         ],
         "summary": "Listar Mensajes Docente",
-        "description": "Devuelve catálogo de secciones/estudiantes e historial de mensajes enviados.",
+        "description": "Devuelve secciones destinatarias y mensajes enviados por el docente (RF25).",
         "operationId": "listar_mensajes_docente_api_v1_evaluacion_docentes__docente_id__mensajes_get",
         "parameters": [
           {
@@ -4500,7 +4674,7 @@
           "evaluacion"
         ],
         "summary": "Enviar Mensaje Docente",
-        "description": "Registra y envía un mensaje docente (Tarea o Recordatorio) sin archivos adjuntos.",
+        "description": "Envía un mensaje o recordatorio sin archivos adjuntos a una sección o estudiante (RF25, RC08).",
         "operationId": "enviar_mensaje_docente_api_v1_evaluacion_docentes__docente_id__mensajes_post",
         "parameters": [
           {
@@ -4530,6 +4704,345 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MensajeEnviadoDocenteOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acceso denegado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error de validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluacion/resultados/{resultado_id}": {
+      "patch": {
+        "tags": [
+          "evaluacion"
+        ],
+        "summary": "Actualizar Resultado Actividad",
+        "description": "Actualiza un resultado de actividad con bloqueo optimista (`version`) y auditoría si está publicado.",
+        "operationId": "actualizar_resultado_actividad_api_v1_evaluacion_resultados__resultado_id__patch",
+        "parameters": [
+          {
+            "name": "resultado_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Resultado Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActualizarResultadoIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoActividadOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acceso denegado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error de validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluacion/niveles/{nivel_id}": {
+      "patch": {
+        "tags": [
+          "evaluacion"
+        ],
+        "summary": "Actualizar Nivel Trimestre",
+        "description": "Actualiza un nivel trimestral con bloqueo optimista (`version`), Strategy RF22 y auditoría.",
+        "operationId": "actualizar_nivel_trimestre_api_v1_evaluacion_niveles__nivel_id__patch",
+        "parameters": [
+          {
+            "name": "nivel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Nivel Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActualizarNivelTrimestreIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NivelTrimestreOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acceso denegado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error de validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluacion/trimestres/{trimestre_id}/cerrar": {
+      "post": {
+        "tags": [
+          "evaluacion"
+        ],
+        "summary": "Cerrar Trimestre Orquestado",
+        "description": "Orquesta el cierre trimestral/anual, auditoría y encolado post-commit de libretas (ADR-009).",
+        "operationId": "cerrar_trimestre_orquestado_api_v1_evaluacion_trimestres__trimestre_id__cerrar_post",
+        "parameters": [
+          {
+            "name": "trimestre_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Trimestre Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CerrarTrimestreIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Datos"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CierreTrimestreOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acceso denegado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error de validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluacion/estudiantes/{estudiante_id}/situacion-final": {
+      "put": {
+        "tags": [
+          "evaluacion"
+        ],
+        "summary": "Registrar Situacion Final Manual",
+        "description": "Registra una decisión manual excepcional de situación final con sustento auditado (RF28, RF18).",
+        "operationId": "registrar_situacion_final_manual_api_v1_evaluacion_estudiantes__estudiante_id__situacion_final_put",
+        "parameters": [
+          {
+            "name": "estudiante_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Estudiante Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SituacionFinalManualIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__modules__evaluacion__schemas__SituacionFinalOut"
                 }
               }
             }
@@ -4782,13 +5295,344 @@
         }
       }
     },
+    "/api/v1/asistencia/secciones/{seccion_id}/diaria": {
+      "get": {
+        "tags": [
+          "asistencia"
+        ],
+        "summary": "Consultar Asistencia Diaria",
+        "description": "Consulta la nómina diaria de una sección asignada al Auxiliar (RF19, AC04).",
+        "operationId": "consultar_asistencia_diaria_api_v1_asistencia_secciones__seccion_id__diaria_get",
+        "parameters": [
+          {
+            "name": "seccion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Seccion Id"
+            }
+          },
+          {
+            "name": "fecha",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Fecha de consulta en formato YYYY-MM-DD",
+              "title": "Fecha"
+            },
+            "description": "Fecha de consulta en formato YYYY-MM-DD"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AsistenciaDiariaSeccionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acceso denegado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error de validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "asistencia"
+        ],
+        "summary": "Registrar Asistencia Diaria",
+        "description": "Registra o actualiza idempotentemente la asistencia masiva del día (RF19, AC07).",
+        "operationId": "registrar_asistencia_diaria_api_v1_asistencia_secciones__seccion_id__diaria_put",
+        "parameters": [
+          {
+            "name": "seccion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Seccion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistroDiarioMasivoIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AsistenciaDiariaSeccionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acceso denegado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error de validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/asistencia/secciones/{seccion_id}/justificaciones": {
+      "get": {
+        "tags": [
+          "asistencia"
+        ],
+        "summary": "Listar Justificaciones Seccion",
+        "description": "Lista las solicitudes de justificación de una sección asignada al Auxiliar (RF19, RF20).",
+        "operationId": "listar_justificaciones_seccion_api_v1_asistencia_secciones__seccion_id__justificaciones_get",
+        "parameters": [
+          {
+            "name": "seccion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Seccion Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaJustificacionesSeccionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acceso denegado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error de validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/asistencia/secciones/{seccion_id}/justificaciones/{justificacion_id}/resolver": {
+      "post": {
+        "tags": [
+          "asistencia"
+        ],
+        "summary": "Resolver Justificacion Seccion",
+        "description": "Aprueba o rechaza una justificación escrita registrando auditoría atómica (RF19, RF18).",
+        "operationId": "resolver_justificacion_seccion_api_v1_asistencia_secciones__seccion_id__justificaciones__justificacion_id__resolver_post",
+        "parameters": [
+          {
+            "name": "justificacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Justificacion Id"
+            }
+          },
+          {
+            "name": "seccion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Seccion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolverJustificacionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JustificacionAuxiliarOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acceso denegado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error de validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reportes/estudiantes/{estudiante_id}/libretas": {
       "get": {
         "tags": [
           "reportes"
         ],
         "summary": "Obtener Libretas Estudiante",
-        "description": "Devuelve las libretas trimestrales y situación final (contrato stub, DA05).",
+        "description": "Devuelve las libretas trimestrales y la situación final del estudiante (RF15, RF28, DA05).",
         "operationId": "obtener_libretas_estudiante_api_v1_reportes_estudiantes__estudiante_id__libretas_get",
         "parameters": [
           {
@@ -4877,7 +5721,7 @@
           "reportes"
         ],
         "summary": "Obtener Url Descarga Libreta",
-        "description": "Devuelve una URL firmada temporal de 15 min para descargar el PDF (RC05, DA05).",
+        "description": "Devuelve URL firmada temporal de 15 min si la libreta está publicada (RF15, RF27, RF29, RC05).",
         "operationId": "obtener_url_descarga_libreta_api_v1_reportes_estudiantes__estudiante_id__libretas__trimestre_id__descarga_get",
         "parameters": [
           {
@@ -4975,7 +5819,7 @@
           "reportes"
         ],
         "summary": "Obtener Resumen Siagie Docente",
-        "description": "Devuelve estado de preparación SIAGIE y Actas por trimestre y sección.",
+        "description": "Devuelve el estado de preparación SIAGIE de las secciones asignadas al docente (RF16).",
         "operationId": "obtener_resumen_siagie_docente_api_v1_reportes_docentes__docente_id__siagie_get",
         "parameters": [
           {
@@ -5048,7 +5892,7 @@
           "reportes"
         ],
         "summary": "Generar Descarga Siagie Docente",
-        "description": "Emite URL firmada temporal (TTL 15 min) para Excel SIAGIE o Acta preliminar (RF16, RC05).",
+        "description": "Genera URL firmada de Excel SIAGIE o Acta preliminar para una sección del docente (RF16, RC06).",
         "operationId": "generar_descarga_siagie_docente_api_v1_reportes_docentes__docente_id__siagie__seccion_id__descarga_post",
         "parameters": [
           {
@@ -5087,6 +5931,241 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UrlDescargaOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acceso denegado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error de validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reportes/institucional/siagie": {
+      "get": {
+        "tags": [
+          "reportes"
+        ],
+        "summary": "Obtener Resumen Siagie Institucional",
+        "description": "Lista el estado de cierre de todas las secciones del año lectivo para Dirección y Secretaría (RF16).",
+        "operationId": "obtener_resumen_siagie_institucional_api_v1_reportes_institucional_siagie_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumenSiagieInstitucionalOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acceso denegado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error de validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reportes/institucional/secciones/{seccion_id}/descarga": {
+      "post": {
+        "tags": [
+          "reportes"
+        ],
+        "summary": "Generar Descarga Siagie Institucional",
+        "description": "Exporta Excel SIAGIE o Acta preliminar completa de una sección para Dirección o Secretaría (RF16).",
+        "operationId": "generar_descarga_siagie_institucional_api_v1_reportes_institucional_secciones__seccion_id__descarga_post",
+        "parameters": [
+          {
+            "name": "seccion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Seccion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudDescargaSiagieIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrlDescargaOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acceso denegado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error de validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/internal/tareas/reportes/libretas-lote": {
+      "post": {
+        "tags": [
+          "tareas-internas"
+        ],
+        "summary": "Procesar Lote Libretas Worker",
+        "description": "Worker interno protegido por OIDC/token que genera el lote de libretas PDF de una sección (ADR-003).",
+        "operationId": "procesar_lote_libretas_worker_api_v1_internal_tareas_reportes_libretas_lote_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoteLibretasTareaIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoLoteLibretasOut"
                 }
               }
             }
@@ -5390,6 +6469,75 @@
         "title": "ActividadOut",
         "description": "Trabajo o sesión de clase visible en Trabajos y pendientes."
       },
+      "ActualizarNivelTrimestreIn": {
+        "properties": {
+          "nivel": {
+            "type": "string",
+            "enum": [
+              "AD",
+              "A",
+              "B",
+              "C"
+            ],
+            "title": "Nivel"
+          },
+          "conclusion": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Conclusion",
+            "default": ""
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "publicar": {
+            "type": "boolean",
+            "title": "Publicar",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "nivel",
+          "version"
+        ],
+        "title": "ActualizarNivelTrimestreIn",
+        "description": "Actualización directa de un nivel trimestral con control de versión optimista y RF22."
+      },
+      "ActualizarResultadoIn": {
+        "properties": {
+          "nivel": {
+            "type": "string",
+            "enum": [
+              "AD",
+              "A",
+              "B",
+              "C"
+            ],
+            "title": "Nivel"
+          },
+          "comentario": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Comentario",
+            "default": ""
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nivel",
+          "version"
+        ],
+        "title": "ActualizarResultadoIn",
+        "description": "Actualización directa de un resultado de actividad con control de versión optimista."
+      },
       "AlertaDocenteOut": {
         "properties": {
           "id": {
@@ -5612,6 +6760,49 @@
         ],
         "title": "AsignaturaCatalogoOut",
         "description": "Área curricular con sus competencias oficiales CNEB."
+      },
+      "AsistenciaDiariaSeccionOut": {
+        "properties": {
+          "seccion_id": {
+            "type": "string",
+            "title": "Seccion Id"
+          },
+          "seccion_nombre": {
+            "type": "string",
+            "title": "Seccion Nombre"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha"
+          },
+          "total_estudiantes": {
+            "type": "integer",
+            "title": "Total Estudiantes"
+          },
+          "registrados": {
+            "type": "integer",
+            "title": "Registrados"
+          },
+          "filas": {
+            "items": {
+              "$ref": "#/components/schemas/FilaAsistenciaDiariaOut"
+            },
+            "type": "array",
+            "title": "Filas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seccion_id",
+          "seccion_nombre",
+          "fecha",
+          "total_estudiantes",
+          "registrados",
+          "filas"
+        ],
+        "title": "AsistenciaDiariaSeccionOut",
+        "description": "Respuesta de consulta y registro diario por sección para el Auxiliar (RF19)."
       },
       "AsistenciaMesOut": {
         "properties": {
@@ -5924,6 +7115,65 @@
         ],
         "title": "CatalogoAsignaturasOut",
         "description": "Listado de asignaturas y competencias filtrado por nivel."
+      },
+      "CerrarTrimestreIn": {
+        "properties": {
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "title": "CerrarTrimestreIn",
+        "description": "Solicitud opcional de versión para orquestar el cierre del trimestre desde evaluación."
+      },
+      "CierreTrimestreOut": {
+        "properties": {
+          "trimestre_id": {
+            "type": "string",
+            "title": "Trimestre Id"
+          },
+          "trimestre_numero": {
+            "type": "integer",
+            "title": "Trimestre Numero"
+          },
+          "estado": {
+            "type": "string",
+            "const": "Cerrado",
+            "title": "Estado"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "secciones_encoladas": {
+            "type": "integer",
+            "title": "Secciones Encoladas"
+          },
+          "situaciones_calculadas": {
+            "type": "integer",
+            "title": "Situaciones Calculadas",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "trimestre_id",
+          "trimestre_numero",
+          "estado",
+          "version",
+          "secciones_encoladas"
+        ],
+        "title": "CierreTrimestreOut",
+        "description": "Resultado de la orquestación de cierre trimestral y anual (ADR-009)."
       },
       "ClaseHoyDocenteOut": {
         "properties": {
@@ -6573,6 +7823,34 @@
         "title": "DestinatarioEstudianteOut",
         "description": "Estudiante seleccionable como destinatario directo en mensajería docente."
       },
+      "DetalleAvanceSeccionOut": {
+        "properties": {
+          "trimestre_actual": {
+            "type": "string",
+            "title": "Trimestre Actual"
+          },
+          "resumen": {
+            "$ref": "#/components/schemas/ResumenAvanceSeccionOut"
+          },
+          "actividades_publicadas": {
+            "type": "integer",
+            "title": "Actividades Publicadas"
+          },
+          "observaciones_total": {
+            "type": "integer",
+            "title": "Observaciones Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trimestre_actual",
+          "resumen",
+          "actividades_publicadas",
+          "observaciones_total"
+        ],
+        "title": "DetalleAvanceSeccionOut",
+        "description": "Detalle de avance de evaluación, asistencia y pendientes de una sección (RF31)."
+      },
       "DetalleSeccionDocenteOut": {
         "properties": {
           "seccion_id": {
@@ -7114,6 +8392,65 @@
         "title": "EventoAuditoriaOut",
         "description": "Registro inmutable de un evento crítico del portal."
       },
+      "FilaAsistenciaDiariaOut": {
+        "properties": {
+          "estudiante_id": {
+            "type": "string",
+            "title": "Estudiante Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "codigo_siagie": {
+            "type": "string",
+            "title": "Codigo Siagie"
+          },
+          "codigo": {
+            "type": "string",
+            "enum": [
+              "P",
+              "T",
+              "F",
+              "FJ",
+              "TJ",
+              "FE",
+              ""
+            ],
+            "title": "Codigo"
+          },
+          "nombre_estado": {
+            "type": "string",
+            "title": "Nombre Estado"
+          },
+          "observacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observacion"
+          },
+          "justificacion_pendiente": {
+            "type": "boolean",
+            "title": "Justificacion Pendiente",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "estudiante_id",
+          "nombre",
+          "codigo_siagie",
+          "codigo",
+          "nombre_estado"
+        ],
+        "title": "FilaAsistenciaDiariaOut",
+        "description": "Estado diario de asistencia de un estudiante dentro de la nómina de sección."
+      },
       "FilaCierreIn": {
         "properties": {
           "estudiante_idx": {
@@ -7437,6 +8774,17 @@
             "type": "array",
             "title": "Novedades"
           },
+          "siguiente_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Siguiente Cursor"
+          },
           "kpis": {
             "items": {
               "$ref": "#/components/schemas/KpiInicioOut"
@@ -7507,6 +8855,79 @@
         ],
         "title": "IntegranteEquipoOut",
         "description": "Docente, tutor o auxiliar vinculado al curso o sección."
+      },
+      "JustificacionAuxiliarOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "incidencia_id": {
+            "type": "string",
+            "title": "Incidencia Id"
+          },
+          "estudiante_id": {
+            "type": "string",
+            "title": "Estudiante Id"
+          },
+          "estudiante_nombre": {
+            "type": "string",
+            "title": "Estudiante Nombre"
+          },
+          "fecha": {
+            "type": "string",
+            "title": "Fecha"
+          },
+          "codigo_asistencia": {
+            "type": "string",
+            "enum": [
+              "P",
+              "T",
+              "F",
+              "FJ",
+              "TJ",
+              "FE"
+            ],
+            "title": "Codigo Asistencia"
+          },
+          "motivo": {
+            "type": "string",
+            "title": "Motivo"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "en_revision",
+              "aprobada",
+              "rechazada"
+            ],
+            "title": "Estado"
+          },
+          "respuesta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Respuesta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "incidencia_id",
+          "estudiante_id",
+          "estudiante_nombre",
+          "fecha",
+          "codigo_asistencia",
+          "motivo",
+          "estado"
+        ],
+        "title": "JustificacionAuxiliarOut",
+        "description": "Detalle de una justificación vista y resuelta por el Auxiliar."
       },
       "JustificacionCreateIn": {
         "properties": {
@@ -7720,7 +9141,7 @@
             "title": "Trimestres"
           },
           "situacion_final": {
-            "$ref": "#/components/schemas/SituacionFinalOut"
+            "$ref": "#/components/schemas/app__modules__reportes__schemas__SituacionFinalOut"
           }
         },
         "type": "object",
@@ -7825,6 +9246,33 @@
         "title": "ListaAsignacionesOut",
         "description": "Plana docente de una sección seleccionada."
       },
+      "ListaAvanceSeccionesOut": {
+        "properties": {
+          "trimestre_actual": {
+            "type": "string",
+            "title": "Trimestre Actual"
+          },
+          "total_secciones": {
+            "type": "integer",
+            "title": "Total Secciones"
+          },
+          "secciones": {
+            "items": {
+              "$ref": "#/components/schemas/ResumenAvanceSeccionOut"
+            },
+            "type": "array",
+            "title": "Secciones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trimestre_actual",
+          "total_secciones",
+          "secciones"
+        ],
+        "title": "ListaAvanceSeccionesOut",
+        "description": "Listado de avance por secciones dentro del alcance del usuario (RF31)."
+      },
       "ListaCuentasPersonasOut": {
         "properties": {
           "total": {
@@ -7915,6 +9363,33 @@
         ],
         "title": "ListaEventosAuditoriaOut",
         "description": "Respuesta del listado cronológico inverso de la bitácora."
+      },
+      "ListaJustificacionesSeccionOut": {
+        "properties": {
+          "seccion_id": {
+            "type": "string",
+            "title": "Seccion Id"
+          },
+          "pendientes": {
+            "type": "integer",
+            "title": "Pendientes"
+          },
+          "justificaciones": {
+            "items": {
+              "$ref": "#/components/schemas/JustificacionAuxiliarOut"
+            },
+            "type": "array",
+            "title": "Justificaciones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seccion_id",
+          "pendientes",
+          "justificaciones"
+        ],
+        "title": "ListaJustificacionesSeccionOut",
+        "description": "Listado de justificaciones asociadas a una sección."
       },
       "ListaMensajesOut": {
         "properties": {
@@ -8090,6 +9565,30 @@
         ],
         "title": "LoginIn",
         "description": "Credenciales para iniciar sesión por documento de identidad."
+      },
+      "LoteLibretasTareaIn": {
+        "properties": {
+          "trimestre_id": {
+            "type": "string",
+            "title": "Trimestre Id"
+          },
+          "seccion_id": {
+            "type": "string",
+            "title": "Seccion Id"
+          },
+          "clave_idempotencia": {
+            "type": "string",
+            "title": "Clave Idempotencia"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trimestre_id",
+          "seccion_id",
+          "clave_idempotencia"
+        ],
+        "title": "LoteLibretasTareaIn",
+        "description": "Payload del worker interno para generar libretas PDF de una sección (ADR-003, ADR-009)."
       },
       "MensajeBandejaApoderadoOut": {
         "properties": {
@@ -8282,7 +9781,7 @@
           },
           "seccion_id": {
             "type": "string",
-            "maxLength": 16,
+            "maxLength": 60,
             "minLength": 1,
             "title": "Seccion Id"
           },
@@ -8590,6 +10089,88 @@
         ],
         "title": "NivelGuardadoDocenteOut",
         "description": "Estado guardado o confirmado de cierre por competencia."
+      },
+      "NivelTrimestreOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "estudiante_id": {
+            "type": "string",
+            "title": "Estudiante Id"
+          },
+          "competencia_id": {
+            "type": "string",
+            "title": "Competencia Id"
+          },
+          "trimestre_id": {
+            "type": "string",
+            "title": "Trimestre Id"
+          },
+          "nivel_sugerido": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "AD",
+                  "A",
+                  "B",
+                  "C"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Sugerido"
+          },
+          "nivel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "AD",
+                  "A",
+                  "B",
+                  "C"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel"
+          },
+          "conclusion": {
+            "type": "string",
+            "title": "Conclusion",
+            "default": ""
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "borrador",
+              "publicada"
+            ],
+            "title": "Estado"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "estudiante_id",
+          "competencia_id",
+          "trimestre_id",
+          "estado",
+          "version"
+        ],
+        "title": "NivelTrimestreOut",
+        "description": "Estado persistido de un nivel trimestral de competencia."
       },
       "NominaSeccionOut": {
         "properties": {
@@ -9111,6 +10692,113 @@
         "title": "ProblemDetail",
         "description": "Representación estándar de error HTTP según RFC 9457."
       },
+      "PublicarLibretaIn": {
+        "properties": {
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "title": "PublicarLibretaIn",
+        "description": "Solicitud opcional para publicar la libreta de un trimestre cerrado (RF27)."
+      },
+      "RegistroDiarioItemIn": {
+        "properties": {
+          "estudiante_id": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Estudiante Id"
+          },
+          "codigo": {
+            "type": "string",
+            "maxLength": 5,
+            "minLength": 1,
+            "title": "Codigo"
+          },
+          "observacion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observacion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "estudiante_id",
+          "codigo"
+        ],
+        "title": "RegistroDiarioItemIn",
+        "description": "Marcación individual de asistencia diaria para un estudiante (RF19)."
+      },
+      "RegistroDiarioMasivoIn": {
+        "properties": {
+          "fecha": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha"
+          },
+          "registros": {
+            "items": {
+              "$ref": "#/components/schemas/RegistroDiarioItemIn"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Registros"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fecha",
+          "registros"
+        ],
+        "title": "RegistroDiarioMasivoIn",
+        "description": "Carga masiva idempotente de asistencia de una sección en una fecha (RF19)."
+      },
+      "ResolverJustificacionIn": {
+        "properties": {
+          "accion": {
+            "type": "string",
+            "enum": [
+              "aprobar",
+              "rechazar"
+            ],
+            "title": "Accion"
+          },
+          "respuesta": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Respuesta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accion"
+        ],
+        "title": "ResolverJustificacionIn",
+        "description": "Decisión del Auxiliar sobre una solicitud de justificación (RF19, RF20)."
+      },
       "RespuestaBandejaIn": {
         "properties": {
           "texto": {
@@ -9224,6 +10912,96 @@
         "title": "RespuestaMensajeIn",
         "description": "Payload para responder dentro de un hilo de mensaje."
       },
+      "ResultadoActividadOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "actividad_id": {
+            "type": "string",
+            "title": "Actividad Id"
+          },
+          "estudiante_id": {
+            "type": "string",
+            "title": "Estudiante Id"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "pendiente",
+              "entregado",
+              "calificado"
+            ],
+            "title": "Estado"
+          },
+          "nivel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "AD",
+                  "A",
+                  "B",
+                  "C"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel"
+          },
+          "comentario": {
+            "type": "string",
+            "title": "Comentario",
+            "default": ""
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "actividad_id",
+          "estudiante_id",
+          "estado",
+          "version"
+        ],
+        "title": "ResultadoActividadOut",
+        "description": "Estado persistido de un resultado de actividad con su versión vigente."
+      },
+      "ResultadoLoteLibretasOut": {
+        "properties": {
+          "trimestre_id": {
+            "type": "string",
+            "title": "Trimestre Id"
+          },
+          "seccion_id": {
+            "type": "string",
+            "title": "Seccion Id"
+          },
+          "generadas": {
+            "type": "integer",
+            "title": "Generadas"
+          },
+          "reutilizadas": {
+            "type": "integer",
+            "title": "Reutilizadas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trimestre_id",
+          "seccion_id",
+          "generadas",
+          "reutilizadas"
+        ],
+        "title": "ResultadoLoteLibretasOut",
+        "description": "Resultado idempotente del procesamiento de un lote de libretas."
+      },
       "ResumenAsistenciaApoderadoOut": {
         "properties": {
           "porcentaje": {
@@ -9252,6 +11030,70 @@
         ],
         "title": "ResumenAsistenciaApoderadoOut",
         "description": "Indicadores rápidos de asistencia del mes para el hijo seleccionado."
+      },
+      "ResumenAvanceSeccionOut": {
+        "properties": {
+          "seccion_id": {
+            "type": "string",
+            "title": "Seccion Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "nivel": {
+            "type": "string",
+            "title": "Nivel"
+          },
+          "grado": {
+            "type": "integer",
+            "title": "Grado"
+          },
+          "tutor": {
+            "type": "string",
+            "title": "Tutor"
+          },
+          "estudiantes_total": {
+            "type": "integer",
+            "title": "Estudiantes Total"
+          },
+          "competencias_confirmadas": {
+            "type": "integer",
+            "title": "Competencias Confirmadas"
+          },
+          "competencias_total": {
+            "type": "integer",
+            "title": "Competencias Total"
+          },
+          "porcentaje_avance_cierre": {
+            "type": "integer",
+            "title": "Porcentaje Avance Cierre"
+          },
+          "porcentaje_asistencia": {
+            "type": "integer",
+            "title": "Porcentaje Asistencia"
+          },
+          "pendientes_total": {
+            "type": "integer",
+            "title": "Pendientes Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seccion_id",
+          "nombre",
+          "nivel",
+          "grado",
+          "tutor",
+          "estudiantes_total",
+          "competencias_confirmadas",
+          "competencias_total",
+          "porcentaje_avance_cierre",
+          "porcentaje_asistencia",
+          "pendientes_total"
+        ],
+        "title": "ResumenAvanceSeccionOut",
+        "description": "Métricas agregadas de avance, asistencia y pendientes de una sección (RF31, HU17)."
       },
       "ResumenCuentasAdminOut": {
         "properties": {
@@ -9350,6 +11192,28 @@
         ],
         "title": "ResumenSiagieDocenteOut",
         "description": "Resumen completo de trimestres y secciones para Exportar SIAGIE."
+      },
+      "ResumenSiagieInstitucionalOut": {
+        "properties": {
+          "alcance": {
+            "type": "string",
+            "title": "Alcance",
+            "default": "Institucional"
+          },
+          "trimestres": {
+            "items": {
+              "$ref": "#/components/schemas/TrimestreSiagieOut"
+            },
+            "type": "array",
+            "title": "Trimestres"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trimestres"
+        ],
+        "title": "ResumenSiagieInstitucionalOut",
+        "description": "Resumen institucional de estado de exportación SIAGIE para Dirección y Secretaría (RF16)."
       },
       "SaludOut": {
         "properties": {
@@ -9781,46 +11645,31 @@
         "title": "SesionOut",
         "description": "Respuesta de inicio o consulta de sesión."
       },
-      "SituacionFinalOut": {
+      "SituacionFinalManualIn": {
         "properties": {
-          "calculada": {
-            "type": "boolean",
-            "title": "Calculada"
-          },
           "codigo": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "PRO",
-                  "PER",
-                  "RR"
-                ]
-              },
-              {
-                "type": "null"
-              }
+            "type": "string",
+            "enum": [
+              "PRO",
+              "PER",
+              "RR"
             ],
             "title": "Codigo"
           },
-          "etiqueta": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Etiqueta"
+          "sustento": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Sustento"
           }
         },
         "type": "object",
         "required": [
-          "calculada"
+          "codigo",
+          "sustento"
         ],
-        "title": "SituacionFinalOut",
-        "description": "Resultado anual de promoción, permanencia o recuperación (RF28)."
+        "title": "SituacionFinalManualIn",
+        "description": "Decisión manual excepcional de situación final anual con sustento obligatorio (RF28)."
       },
       "SolicitudAdminOut": {
         "properties": {
@@ -10064,6 +11913,17 @@
               }
             ],
             "title": "Documento Ugel"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "type": "object",
@@ -10118,6 +11978,11 @@
             "type": "integer",
             "title": "Secciones Pendientes Cierre",
             "default": 0
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "default": 1
           }
         },
         "type": "object",
@@ -10416,6 +12281,91 @@
         ],
         "title": "UsuarioSesionOut",
         "description": "Resumen público del usuario autenticado."
+      },
+      "app__modules__evaluacion__schemas__SituacionFinalOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "estudiante_id": {
+            "type": "string",
+            "title": "Estudiante Id"
+          },
+          "anio_lectivo_id": {
+            "type": "string",
+            "title": "Anio Lectivo Id"
+          },
+          "codigo": {
+            "type": "string",
+            "enum": [
+              "PRO",
+              "PER",
+              "RR"
+            ],
+            "title": "Codigo"
+          },
+          "observacion": {
+            "type": "string",
+            "title": "Observacion"
+          },
+          "es_manual": {
+            "type": "boolean",
+            "title": "Es Manual"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "estudiante_id",
+          "anio_lectivo_id",
+          "codigo",
+          "observacion",
+          "es_manual"
+        ],
+        "title": "SituacionFinalOut",
+        "description": "Situación final anual persistida para un estudiante."
+      },
+      "app__modules__reportes__schemas__SituacionFinalOut": {
+        "properties": {
+          "calculada": {
+            "type": "boolean",
+            "title": "Calculada"
+          },
+          "codigo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "PRO",
+                  "PER",
+                  "RR"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codigo"
+          },
+          "etiqueta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etiqueta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "calculada"
+        ],
+        "title": "SituacionFinalOut",
+        "description": "Resultado anual de promoción, permanencia o recuperación (RF28)."
       }
     }
   }

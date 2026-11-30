@@ -1,17 +1,66 @@
 # Spec: identidad · Requirement: Autenticación en servidor con contraseña verificada y sesión en cookie segura (RF14, AC04)
-"""Integración de la semilla de desarrollo: cuentas de demostración idempotentes sobre PostgreSQL."""
+# Spec: auditoria · Requirement: Bitácora append-only en PostgreSQL y lectura filtrada por Dirección (RF18, RF29, ADR-005)
+# Spec: institucion · Requirement: Persistencia de año lectivo, trimestres, catálogo CNEB, secciones y solicitudes (RF03, RF04, RF05, RF27, RF30, RF31)
+# Spec: matriculas · Requirement: Persistencia de nómina vigente y permisos de Secretaría Académica (RF21, RF18, AC04)
+"""Pruebas unitarias e integración de la semilla de desarrollo idempotente (2026)."""
+
+import re
 
 import pytest
 from sqlalchemy import func, select
 
 from app.core.seguridad import verificar_contrasena
+from app.modules.asistencia.models import JustificacionAsistencia, RegistroAsistencia
+from app.modules.auditoria.models import EventoAuditoria
+from app.modules.auditoria.reglas import TIPOS_EVENTO_AUDITORIA
+from app.modules.evaluacion.models import Actividad, Mensaje, NivelTrimestre
 from app.modules.identidad.models import AvisoPrivacidad, Usuario
+from app.modules.institucion.models import (
+    AnioLectivo,
+    AsignacionDocente,
+    Asignatura,
+    Capacidad,
+    Competencia,
+    Seccion,
+    SolicitudOperativa,
+    Trimestre,
+)
+from app.modules.matriculas.models import Matricula
 from app.modules.personas.models import VinculoApoderado
-from scripts.semilla_desarrollo import CUENTAS_DEMO, es_url_local, sembrar
+from scripts.semilla_desarrollo import (
+    AREAS_CNEB_DEMO,
+    COMPETENCIAS_TRANSVERSALES_DEMO,
+    CUENTAS_DEMO,
+    EVENTOS_AUDITORIA_DEMO,
+    MATRICULAS_DEMO,
+    SECCIONES_DEMO,
+    SOLICITUDES_DEMO,
+    es_url_local,
+    sembrar,
+)
 
-pytestmark = pytest.mark.integracion
+
+def test_definiciones_semilla_son_consistentes_con_reglas():
+    cuentas_por_doc = {c.documento: c for c in CUENTAS_DEMO}
+    estudiantes_pool = [m for m in MATRICULAS_DEMO if m.seccion is None]
+
+    assert len(estudiantes_pool) >= 2
+    for cuenta in CUENTAS_DEMO:
+        assert re.fullmatch(r"\d{8}", cuenta.documento)
+        if cuenta.rol == "estudiante":
+            assert cuenta.codigo_siagie and re.fullmatch(r"\d{14}", cuenta.codigo_siagie)
+    for m in MATRICULAS_DEMO:
+        assert cuentas_por_doc[m.documento_estudiante].rol == "estudiante"
+    for sec in SECCIONES_DEMO:
+        assert "A" <= sec.letra <= "P"
+    assert len(AREAS_CNEB_DEMO) >= 2
+    assert len(COMPETENCIAS_TRANSVERSALES_DEMO) >= 1
+    assert len(SOLICITUDES_DEMO) >= 2
+    assert len(EVENTOS_AUDITORIA_DEMO) >= 1
+    assert all(ev.tipo in TIPOS_EVENTO_AUDITORIA and ev.tipo != "Todos" for ev in EVENTOS_AUDITORIA_DEMO)
 
 
+@pytest.mark.integracion
 def test_sembrar_crea_cuentas_vinculos_y_aviso(sesion_bd):
     resumen = sembrar(sesion_bd, contrasena="Portal2026!")
 
@@ -25,13 +74,55 @@ def test_sembrar_crea_cuentas_vinculos_y_aviso(sesion_bd):
     assert sesion_bd.scalar(select(func.count()).select_from(VinculoApoderado)) == 2
     assert sesion_bd.scalar(select(AvisoPrivacidad.numeroVersion)) == "2026.1"
 
+    anio = sesion_bd.scalar(select(AnioLectivo).where(AnioLectivo.anio == 2026))
+    assert anio is not None and anio.vigente is True
 
+    trimestres = list(sesion_bd.scalars(select(Trimestre).order_by(Trimestre.numero)))
+    assert [(t.numero, t.estado, t.libretaPublicada) for t in trimestres] == [
+        (1, "cerrado", True),
+        (2, "cerrado", True),
+        (3, "enEvaluacion", False),
+    ]
+    assert sesion_bd.scalar(select(func.count()).select_from(Asignatura)) == len(AREAS_CNEB_DEMO)
+    assert (
+        sesion_bd.scalar(
+            select(func.count()).select_from(Competencia).where(Competencia.esTransversal.is_(True), Competencia.asignaturaId.is_(None))
+        )
+        == len(COMPETENCIAS_TRANSVERSALES_DEMO)
+    )
+    assert sesion_bd.scalar(select(func.count()).select_from(Capacidad)) >= len(AREAS_CNEB_DEMO)
+    assert sesion_bd.scalar(select(func.count()).select_from(Seccion)) == len(SECCIONES_DEMO)
+    assert sesion_bd.scalar(select(func.count()).select_from(AsignacionDocente)) >= 1
+    assert sesion_bd.scalar(select(func.count()).select_from(Matricula)) == len(MATRICULAS_DEMO)
+    assert sesion_bd.scalar(select(func.count()).select_from(Matricula).where(Matricula.seccionId.is_(None))) >= 2
+    assert sesion_bd.scalar(select(func.count()).select_from(SolicitudOperativa)) == len(SOLICITUDES_DEMO)
+    assert sesion_bd.scalar(select(func.count()).select_from(EventoAuditoria)) == len(EVENTOS_AUDITORIA_DEMO)
+    assert sesion_bd.scalar(select(func.count()).select_from(RegistroAsistencia)) == 2
+    assert sesion_bd.scalar(select(func.count()).select_from(JustificacionAsistencia)) == 1
+    assert sesion_bd.scalar(select(func.count()).select_from(Actividad)) == 2
+    assert sesion_bd.scalar(select(func.count()).select_from(NivelTrimestre)) == 2
+    assert sesion_bd.scalar(select(func.count()).select_from(Mensaje)) == 1
+
+
+@pytest.mark.integracion
 def test_sembrar_dos_veces_no_duplica(sesion_bd):
     sembrar(sesion_bd, contrasena="Portal2026!")
     segundo = sembrar(sesion_bd, contrasena="Portal2026!")
 
     assert sesion_bd.scalar(select(func.count()).select_from(Usuario)) == len(CUENTAS_DEMO)
     assert sesion_bd.scalar(select(func.count()).select_from(VinculoApoderado)) == 2
+    assert sesion_bd.scalar(select(func.count()).select_from(AnioLectivo)) == 1
+    assert sesion_bd.scalar(select(func.count()).select_from(Trimestre)) == 3
+    assert sesion_bd.scalar(select(func.count()).select_from(Asignatura)) == len(AREAS_CNEB_DEMO)
+    assert sesion_bd.scalar(select(func.count()).select_from(Seccion)) == len(SECCIONES_DEMO)
+    assert sesion_bd.scalar(select(func.count()).select_from(Matricula)) == len(MATRICULAS_DEMO)
+    assert sesion_bd.scalar(select(func.count()).select_from(SolicitudOperativa)) == len(SOLICITUDES_DEMO)
+    assert sesion_bd.scalar(select(func.count()).select_from(EventoAuditoria)) == len(EVENTOS_AUDITORIA_DEMO)
+    assert sesion_bd.scalar(select(func.count()).select_from(RegistroAsistencia)) == 2
+    assert sesion_bd.scalar(select(func.count()).select_from(JustificacionAsistencia)) == 1
+    assert sesion_bd.scalar(select(func.count()).select_from(Actividad)) == 2
+    assert sesion_bd.scalar(select(func.count()).select_from(NivelTrimestre)) == 2
+    assert sesion_bd.scalar(select(func.count()).select_from(Mensaje)) == 1
     assert segundo.creadas == 0
     assert segundo.codigos_pendientes == {}
 
