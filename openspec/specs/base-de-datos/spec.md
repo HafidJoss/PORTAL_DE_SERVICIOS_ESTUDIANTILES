@@ -1,7 +1,7 @@
 # base-de-datos Specification
 
 ## Purpose
-TBD - created by archiving change base-de-datos-code-first-y-migraciones. Update Purpose after archive.
+Establecer el estándar de nomenclatura física camelCase en PostgreSQL 16+ (ADR-010), la propiedad modular y privacidad UUID de las 32 entidades del MVP (ADR-008, DA02), el bloqueo optimista e índices de lectura sin caché (ADR-006), la inmutabilidad append-only de la bitácora (ADR-005) y el ciclo de vida Code-First de migraciones reproducibles con Alembic.
 
 ## Requirements
 
