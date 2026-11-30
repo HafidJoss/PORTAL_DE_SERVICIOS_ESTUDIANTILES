@@ -235,7 +235,7 @@ describe("RutasApp · docente-base-y-seguimiento", () => {
 
     renderRutas("/ingresar");
 
-    await user.type(screen.getByLabelText(/DNI/i), "41257836");
+    await user.type(await screen.findByLabelText(/DNI/i), "41257836");
     await user.type(screen.getByLabelText("Contraseña"), "docente2026");
     await user.click(screen.getByRole("button", { name: /^Ingresar$/ }));
 

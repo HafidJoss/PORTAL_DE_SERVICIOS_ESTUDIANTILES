@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpenCheck,
@@ -29,33 +29,132 @@ import {
 } from "../api/generated/identidad/identidad";
 import type { UsuarioSesionOut } from "../api/generated/model";
 import { setUnauthorizedHandler } from "../api/clienteHttp";
-import { AsistenciaVista } from "../features/asistencia/vistas/asistenciaVista";
-import { BitacoraAdminVista } from "../features/auditoria/vistas/bitacoraAdminVista";
-import { CalificacionesVista } from "../features/evaluacion/vistas/calificacionesVista";
-import { MensajesDocenteVista } from "../features/evaluacion/vistas/mensajesDocenteVista";
-import { MensajesVista } from "../features/evaluacion/vistas/mensajesVista";
-import { NotaDelDiaVista } from "../features/evaluacion/vistas/notaDelDiaVista";
-import { TrabajosVista } from "../features/evaluacion/vistas/trabajosVista";
-import { ConfiguracionVista } from "../features/identidad/vistas/configuracionVista";
-import { IngresoVista } from "../features/identidad/vistas/ingresoVista";
-import { CatalogoAdminVista } from "../features/institucion/vistas/catalogoAdminVista";
-import { InicioAdminVista } from "../features/institucion/vistas/inicioAdminVista";
-import { TrimestresAdminVista } from "../features/institucion/vistas/trimestresAdminVista";
-import { PanelNominaSeccionAdmin } from "../features/matriculas/componentes/panelNominaSeccionAdmin";
-import { CuentasAdminVista } from "../features/personas/vistas/cuentasAdminVista";
-import { ExportarSiagieVista } from "../features/reportes/vistas/exportarSiagieVista";
-import { LibretaVista } from "../features/reportes/vistas/libretaVista";
-import { CursoDetalleVista } from "../features/seguimiento/vistas/cursoDetalleVista";
-import { CursoDocenteDetalleVista } from "../features/seguimiento/vistas/cursoDocenteDetalleVista";
-import { CursosDocenteVista } from "../features/seguimiento/vistas/cursosDocenteVista";
-import { CursosVista } from "../features/seguimiento/vistas/cursosVista";
-import { InicioApoderadoVista } from "../features/seguimiento/vistas/inicioApoderadoVista";
-import { InicioDocenteVista } from "../features/seguimiento/vistas/inicioDocenteVista";
-import { InicioVista } from "../features/seguimiento/vistas/inicioVista";
 import { MarcoPortal, type ElementoNavPortal } from "../shared/componentes/marcoPortal";
 import { resolverHijoActivo } from "../shared/utilidades/sesion";
 import { crearClienteConsultas } from "./clienteConsultas";
 import { ProveedorTema } from "./proveedorTema";
+
+const AsistenciaVista = lazy(() =>
+  import("../features/asistencia/vistas/asistenciaVista").then((m) => ({
+    default: m.AsistenciaVista,
+  })),
+);
+const BitacoraAdminVista = lazy(() =>
+  import("../features/auditoria/vistas/bitacoraAdminVista").then((m) => ({
+    default: m.BitacoraAdminVista,
+  })),
+);
+const CalificacionesVista = lazy(() =>
+  import("../features/evaluacion/vistas/calificacionesVista").then((m) => ({
+    default: m.CalificacionesVista,
+  })),
+);
+const MensajesDocenteVista = lazy(() =>
+  import("../features/evaluacion/vistas/mensajesDocenteVista").then((m) => ({
+    default: m.MensajesDocenteVista,
+  })),
+);
+const MensajesVista = lazy(() =>
+  import("../features/evaluacion/vistas/mensajesVista").then((m) => ({
+    default: m.MensajesVista,
+  })),
+);
+const NotaDelDiaVista = lazy(() =>
+  import("../features/evaluacion/vistas/notaDelDiaVista").then((m) => ({
+    default: m.NotaDelDiaVista,
+  })),
+);
+const TrabajosVista = lazy(() =>
+  import("../features/evaluacion/vistas/trabajosVista").then((m) => ({
+    default: m.TrabajosVista,
+  })),
+);
+const ConfiguracionVista = lazy(() =>
+  import("../features/identidad/vistas/configuracionVista").then((m) => ({
+    default: m.ConfiguracionVista,
+  })),
+);
+const IngresoVista = lazy(() =>
+  import("../features/identidad/vistas/ingresoVista").then((m) => ({
+    default: m.IngresoVista,
+  })),
+);
+const CatalogoAdminVista = lazy(() =>
+  import("../features/institucion/vistas/catalogoAdminVista").then((m) => ({
+    default: m.CatalogoAdminVista,
+  })),
+);
+const InicioAdminVista = lazy(() =>
+  import("../features/institucion/vistas/inicioAdminVista").then((m) => ({
+    default: m.InicioAdminVista,
+  })),
+);
+const TrimestresAdminVista = lazy(() =>
+  import("../features/institucion/vistas/trimestresAdminVista").then((m) => ({
+    default: m.TrimestresAdminVista,
+  })),
+);
+const PanelNominaSeccionAdmin = lazy(() =>
+  import("../features/matriculas/componentes/panelNominaSeccionAdmin").then((m) => ({
+    default: m.PanelNominaSeccionAdmin,
+  })),
+);
+const CuentasAdminVista = lazy(() =>
+  import("../features/personas/vistas/cuentasAdminVista").then((m) => ({
+    default: m.CuentasAdminVista,
+  })),
+);
+const ExportarSiagieVista = lazy(() =>
+  import("../features/reportes/vistas/exportarSiagieVista").then((m) => ({
+    default: m.ExportarSiagieVista,
+  })),
+);
+const LibretaVista = lazy(() =>
+  import("../features/reportes/vistas/libretaVista").then((m) => ({
+    default: m.LibretaVista,
+  })),
+);
+const CursoDetalleVista = lazy(() =>
+  import("../features/seguimiento/vistas/cursoDetalleVista").then((m) => ({
+    default: m.CursoDetalleVista,
+  })),
+);
+const CursoDocenteDetalleVista = lazy(() =>
+  import("../features/seguimiento/vistas/cursoDocenteDetalleVista").then((m) => ({
+    default: m.CursoDocenteDetalleVista,
+  })),
+);
+const CursosDocenteVista = lazy(() =>
+  import("../features/seguimiento/vistas/cursosDocenteVista").then((m) => ({
+    default: m.CursosDocenteVista,
+  })),
+);
+const CursosVista = lazy(() =>
+  import("../features/seguimiento/vistas/cursosVista").then((m) => ({
+    default: m.CursosVista,
+  })),
+);
+const InicioApoderadoVista = lazy(() =>
+  import("../features/seguimiento/vistas/inicioApoderadoVista").then((m) => ({
+    default: m.InicioApoderadoVista,
+  })),
+);
+const InicioDocenteVista = lazy(() =>
+  import("../features/seguimiento/vistas/inicioDocenteVista").then((m) => ({
+    default: m.InicioDocenteVista,
+  })),
+);
+const InicioVista = lazy(() =>
+  import("../features/seguimiento/vistas/inicioVista").then((m) => ({
+    default: m.InicioVista,
+  })),
+);
+
+const FALLBACK_CARGA_VISTA = (
+  <main style={{ padding: 32, textAlign: "center", color: "var(--text-muted)" }}>
+    Cargando vista...
+  </main>
+);
 
 function RequiereSesion({
   children,
@@ -163,25 +262,27 @@ function PortalAutenticado() {
               onLogout={manejarLogout}
               cerrandoSesion={logoutMutation.isPending}
             >
-              <Routes>
-                <Route path="/inicio" element={<InicioAdminVista />} />
-                <Route path="/trimestres" element={<TrimestresAdminVista />} />
-                <Route
-                  path="/catalogo"
-                  element={
-                    <CatalogoAdminVista
-                      renderPanelNomina={(props) => <PanelNominaSeccionAdmin {...props} />}
-                    />
-                  }
-                />
-                <Route path="/cuentas" element={<CuentasAdminVista />} />
-                <Route path="/bitacora" element={<BitacoraAdminVista />} />
-                <Route
-                  path="/configuracion"
-                  element={<ConfiguracionVista usuario={usuario} />}
-                />
-                <Route path="*" element={<Navigate to="/inicio" replace />} />
-              </Routes>
+              <Suspense fallback={FALLBACK_CARGA_VISTA}>
+                <Routes>
+                  <Route path="/inicio" element={<InicioAdminVista />} />
+                  <Route path="/trimestres" element={<TrimestresAdminVista />} />
+                  <Route
+                    path="/catalogo"
+                    element={
+                      <CatalogoAdminVista
+                        renderPanelNomina={(props) => <PanelNominaSeccionAdmin {...props} />}
+                      />
+                    }
+                  />
+                  <Route path="/cuentas" element={<CuentasAdminVista />} />
+                  <Route path="/bitacora" element={<BitacoraAdminVista />} />
+                  <Route
+                    path="/configuracion"
+                    element={<ConfiguracionVista usuario={usuario} />}
+                  />
+                  <Route path="*" element={<Navigate to="/inicio" replace />} />
+                </Routes>
+              </Suspense>
             </MarcoPortal>
           );
         }
@@ -200,31 +301,33 @@ function PortalAutenticado() {
               onLogout={manejarLogout}
               cerrandoSesion={logoutMutation.isPending}
             >
-              <Routes>
-                <Route path="/inicio" element={<InicioDocenteVista usuario={usuario} />} />
-                <Route path="/cursos" element={<CursosDocenteVista usuario={usuario} />} />
-                <Route
-                  path="/cursos/:asignaturaId"
-                  element={<CursoDocenteDetalleVista usuario={usuario} />}
-                />
-                <Route
-                  path="/nota-del-dia"
-                  element={<NotaDelDiaVista usuario={usuario} />}
-                />
-                <Route
-                  path="/mensajes"
-                  element={<MensajesDocenteVista usuario={usuario} />}
-                />
-                <Route
-                  path="/siagie"
-                  element={<ExportarSiagieVista usuario={usuario} />}
-                />
-                <Route
-                  path="/configuracion"
-                  element={<ConfiguracionVista usuario={usuario} />}
-                />
-                <Route path="*" element={<Navigate to="/inicio" replace />} />
-              </Routes>
+              <Suspense fallback={FALLBACK_CARGA_VISTA}>
+                <Routes>
+                  <Route path="/inicio" element={<InicioDocenteVista usuario={usuario} />} />
+                  <Route path="/cursos" element={<CursosDocenteVista usuario={usuario} />} />
+                  <Route
+                    path="/cursos/:asignaturaId"
+                    element={<CursoDocenteDetalleVista usuario={usuario} />}
+                  />
+                  <Route
+                    path="/nota-del-dia"
+                    element={<NotaDelDiaVista usuario={usuario} />}
+                  />
+                  <Route
+                    path="/mensajes"
+                    element={<MensajesDocenteVista usuario={usuario} />}
+                  />
+                  <Route
+                    path="/siagie"
+                    element={<ExportarSiagieVista usuario={usuario} />}
+                  />
+                  <Route
+                    path="/configuracion"
+                    element={<ConfiguracionVista usuario={usuario} />}
+                  />
+                  <Route path="*" element={<Navigate to="/inicio" replace />} />
+                </Routes>
+              </Suspense>
             </MarcoPortal>
           );
         }
@@ -260,85 +363,87 @@ function PortalAutenticado() {
               onLogout={manejarLogout}
               cerrandoSesion={logoutMutation.isPending}
             >
-              <Routes>
-                <Route
-                  path="/inicio"
-                  element={
-                    <InicioApoderadoVista
-                      usuario={usuario}
-                      hijoActivoId={hijoActivo?.estudiante_id}
-                    />
-                  }
-                />
-                <Route
-                  path="/cursos"
-                  element={
-                    <CursosVista
-                      usuario={usuario}
-                      hijoActivoId={hijoActivo?.estudiante_id}
-                    />
-                  }
-                />
-                <Route
-                  path="/cursos/:asignaturaId"
-                  element={
-                    <CursoDetalleVista
-                      usuario={usuario}
-                      hijoActivoId={hijoActivo?.estudiante_id}
-                    />
-                  }
-                />
-                <Route
-                  path="/calificaciones"
-                  element={
-                    <CalificacionesVista
-                      usuario={usuario}
-                      hijoActivoId={hijoActivo?.estudiante_id}
-                    />
-                  }
-                />
-                <Route
-                  path="/trabajos"
-                  element={
-                    <TrabajosVista
-                      usuario={usuario}
-                      hijoActivoId={hijoActivo?.estudiante_id}
-                    />
-                  }
-                />
-                <Route
-                  path="/mensajes"
-                  element={
-                    <MensajesVista
-                      usuario={usuario}
-                      hijoActivoId={hijoActivo?.estudiante_id}
-                    />
-                  }
-                />
-                <Route
-                  path="/libreta"
-                  element={
-                    <LibretaVista
-                      usuario={usuario}
-                      hijoActivoId={hijoActivo?.estudiante_id}
-                    />
-                  }
-                />
-                <Route
-                  path="/asistencia"
-                  element={
-                    <AsistenciaVista
-                      usuario={usuario}
-                      hijoActivoId={hijoActivo?.estudiante_id}
-                    />
-                  }
-                />
-                <Route
-                  path="/configuracion"
-                  element={<ConfiguracionVista usuario={usuario} />}
-                />
-                <Route path="*" element={<Navigate to="/inicio" replace />} />
-              </Routes>
+              <Suspense fallback={FALLBACK_CARGA_VISTA}>
+                <Routes>
+                  <Route
+                    path="/inicio"
+                    element={
+                      <InicioApoderadoVista
+                        usuario={usuario}
+                        hijoActivoId={hijoActivo?.estudiante_id}
+                      />
+                    }
+                  />
+                  <Route
+                    path="/cursos"
+                    element={
+                      <CursosVista
+                        usuario={usuario}
+                        hijoActivoId={hijoActivo?.estudiante_id}
+                      />
+                    }
+                  />
+                  <Route
+                    path="/cursos/:asignaturaId"
+                    element={
+                      <CursoDetalleVista
+                        usuario={usuario}
+                        hijoActivoId={hijoActivo?.estudiante_id}
+                      />
+                    }
+                  />
+                  <Route
+                    path="/calificaciones"
+                    element={
+                      <CalificacionesVista
+                        usuario={usuario}
+                        hijoActivoId={hijoActivo?.estudiante_id}
+                      />
+                    }
+                  />
+                  <Route
+                    path="/trabajos"
+                    element={
+                      <TrabajosVista
+                        usuario={usuario}
+                        hijoActivoId={hijoActivo?.estudiante_id}
+                      />
+                    }
+                  />
+                  <Route
+                    path="/mensajes"
+                    element={
+                      <MensajesVista
+                        usuario={usuario}
+                        hijoActivoId={hijoActivo?.estudiante_id}
+                      />
+                    }
+                  />
+                  <Route
+                    path="/libreta"
+                    element={
+                      <LibretaVista
+                        usuario={usuario}
+                        hijoActivoId={hijoActivo?.estudiante_id}
+                      />
+                    }
+                  />
+                  <Route
+                    path="/asistencia"
+                    element={
+                      <AsistenciaVista
+                        usuario={usuario}
+                        hijoActivoId={hijoActivo?.estudiante_id}
+                      />
+                    }
+                  />
+                  <Route
+                    path="/configuracion"
+                    element={<ConfiguracionVista usuario={usuario} />}
+                  />
+                  <Route path="*" element={<Navigate to="/inicio" replace />} />
+                </Routes>
+              </Suspense>
             </MarcoPortal>
           );
         }
@@ -354,27 +459,29 @@ function PortalAutenticado() {
             onLogout={manejarLogout}
             cerrandoSesion={logoutMutation.isPending}
           >
-            <Routes>
-              <Route path="/inicio" element={<InicioVista usuario={usuario} />} />
-              <Route path="/cursos" element={<CursosVista usuario={usuario} />} />
-              <Route
-                path="/cursos/:asignaturaId"
-                element={<CursoDetalleVista usuario={usuario} />}
-              />
-              <Route
-                path="/calificaciones"
-                element={<CalificacionesVista usuario={usuario} />}
-              />
-              <Route path="/trabajos" element={<TrabajosVista usuario={usuario} />} />
-              <Route path="/asistencia" element={<AsistenciaVista usuario={usuario} />} />
-              <Route path="/mensajes" element={<MensajesVista usuario={usuario} />} />
-              <Route path="/libreta" element={<LibretaVista usuario={usuario} />} />
-              <Route
-                path="/configuracion"
-                element={<ConfiguracionVista usuario={usuario} />}
-              />
-              <Route path="*" element={<Navigate to="/inicio" replace />} />
-            </Routes>
+            <Suspense fallback={FALLBACK_CARGA_VISTA}>
+              <Routes>
+                <Route path="/inicio" element={<InicioVista usuario={usuario} />} />
+                <Route path="/cursos" element={<CursosVista usuario={usuario} />} />
+                <Route
+                  path="/cursos/:asignaturaId"
+                  element={<CursoDetalleVista usuario={usuario} />}
+                />
+                <Route
+                  path="/calificaciones"
+                  element={<CalificacionesVista usuario={usuario} />}
+                />
+                <Route path="/trabajos" element={<TrabajosVista usuario={usuario} />} />
+                <Route path="/asistencia" element={<AsistenciaVista usuario={usuario} />} />
+                <Route path="/mensajes" element={<MensajesVista usuario={usuario} />} />
+                <Route path="/libreta" element={<LibretaVista usuario={usuario} />} />
+                <Route
+                  path="/configuracion"
+                  element={<ConfiguracionVista usuario={usuario} />}
+                />
+                <Route path="*" element={<Navigate to="/inicio" replace />} />
+              </Routes>
+            </Suspense>
           </MarcoPortal>
         );
       }}
@@ -398,10 +505,12 @@ export function RutasApp() {
   }, [location.pathname, navigate, queryClient]);
 
   return (
-    <Routes>
-      <Route path="/ingresar" element={<IngresoVista />} />
-      <Route path="/*" element={<PortalAutenticado />} />
-    </Routes>
+    <Suspense fallback={FALLBACK_CARGA_VISTA}>
+      <Routes>
+        <Route path="/ingresar" element={<IngresoVista />} />
+        <Route path="/*" element={<PortalAutenticado />} />
+      </Routes>
+    </Suspense>
   );
 }
 

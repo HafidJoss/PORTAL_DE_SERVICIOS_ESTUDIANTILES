@@ -191,14 +191,14 @@ describe("Recorrido E2E base del Administrador", () => {
 
     await user.click(screen.getByRole("link", { name: "Catálogo escolar" }));
     expect(await screen.findByRole("button", { name: "Nueva sección" })).toBeInTheDocument();
-    expect(screen.getByText("1.° A")).toBeInTheDocument();
+    expect(await screen.findByText("1.° A")).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: "Cuentas y roles" }));
     expect(await screen.findByRole("button", { name: "Nueva cuenta" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: "Bitácora" }));
     expect(await screen.findByText("Bitácora de auditoría")).toBeInTheDocument();
-    expect(screen.getByText("Inicio de sesión")).toBeInTheDocument();
+    expect(await screen.findByText("Inicio de sesión")).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: "Configuración" }));
     expect(await screen.findByText("Primaria y Secundaria")).toBeInTheDocument();
