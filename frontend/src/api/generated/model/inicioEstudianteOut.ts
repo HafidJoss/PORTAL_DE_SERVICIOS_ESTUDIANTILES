@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { NovedadItemOut } from './novedadItemOut';
+import type { InicioEstudianteOutSiguienteCursor } from './inicioEstudianteOutSiguienteCursor';
 import type { KpiInicioOut } from './kpiInicioOut';
 import type { DistribucionNivelItemOut } from './distribucionNivelItemOut';
 import type { DiaAgendaOut } from './diaAgendaOut';
@@ -19,6 +20,7 @@ export interface InicioEstudianteOut {
   ultima_visita: string;
   novedades_sin_ver: number;
   novedades: NovedadItemOut[];
+  siguiente_cursor?: InicioEstudianteOutSiguienteCursor;
   kpis: KpiInicioOut[];
   distribucion_niveles: DistribucionNivelItemOut[];
   agenda_semanal: DiaAgendaOut[];

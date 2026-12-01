@@ -35,7 +35,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * Devuelve los eventos críticos registrados en la bitácora en orden cronológico inverso.
+ * Devuelve los eventos críticos persistidos en orden cronológico inverso.
  * @summary Listar Eventos Bitacora
  */
 export type listarEventosBitacoraApiV1AuditoriaEventosGetResponse200 = {
@@ -177,7 +177,7 @@ export function useListarEventosBitacoraApiV1AuditoriaEventosGet<TData = Awaited
 
 
 /**
- * Exporta los eventos filtrados de la bitácora en formato CSV UTF-8 con BOM.
+ * Exporta los eventos filtrados de la bitácora en CSV UTF-8 con BOM y registra el acceso.
  * @summary Exportar Eventos Bitacora Csv
  */
 export type exportarEventosBitacoraCsvApiV1AuditoriaEventosExportarGetResponse200 = {

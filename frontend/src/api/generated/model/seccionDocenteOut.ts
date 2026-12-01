@@ -5,6 +5,7 @@
  * API REST del Portal de Servicios Estudiantiles (I.E. Mariscal Cáceres)
  * OpenAPI spec version: 0.1.0
  */
+import type { SeccionDocenteOutAsignatura } from './seccionDocenteOutAsignatura';
 import type { PendienteSeccionOut } from './pendienteSeccionOut';
 
 /**
@@ -13,6 +14,7 @@ import type { PendienteSeccionOut } from './pendienteSeccionOut';
 export interface SeccionDocenteOut {
   seccion_id: string;
   nombre: string;
+  asignatura?: SeccionDocenteOutAsignatura;
   horario: string;
   aula: string;
   tutor: string;

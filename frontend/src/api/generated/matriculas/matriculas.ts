@@ -27,7 +27,6 @@ import type {
 import type {
   AsignarDesdePoolIn,
   CambiarEstadoEstudianteIn,
-  EstudianteNominaSeccionOut,
   MoverEstudianteIn,
   MoverEstudianteOut,
   NominaSeccionOut,
@@ -43,7 +42,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * Devuelve los estudiantes de la nómina SIAGIE pendientes de asignación.
+ * Devuelve los estudiantes de la nómina vigente pendientes de asignación a una sección.
  * @summary Listar Estudiantes Sin Seccion
  */
 export type listarEstudiantesSinSeccionApiV1MatriculasSinSeccionGetResponse200 = {
@@ -178,7 +177,7 @@ export function useListarEstudiantesSinSeccionApiV1MatriculasSinSeccionGet<TData
 
 
 /**
- * Devuelve la nómina ordenada de estudiantes de una sección con su resumen.
+ * Devuelve la nómina ordenada alfabéticamente de una sección y sus destinos de traslado.
  * @summary Listar Estudiantes Seccion
  */
 export type listarEstudiantesSeccionApiV1MatriculasSeccionesSeccionIdEstudiantesGetResponse200 = {
@@ -317,7 +316,7 @@ export function useListarEstudiantesSeccionApiV1MatriculasSeccionesSeccionIdEstu
  * @summary Asignar Estudiante Desde Pool
  */
 export type asignarEstudianteDesdePoolApiV1MatriculasAsignarPostResponse200 = {
-  data: EstudianteNominaSeccionOut
+  data: NominaSeccionOut
   status: 200
 }
 
@@ -530,7 +529,7 @@ export const useMoverEstudianteSeccionApiV1MatriculasEstudiantesEstudianteIdMove
  * @summary Cambiar Estado Estudiante
  */
 export type cambiarEstadoEstudianteApiV1MatriculasEstudiantesEstudianteIdEstadoPatchResponse200 = {
-  data: EstudianteNominaSeccionOut
+  data: NominaSeccionOut
   status: 200
 }
 

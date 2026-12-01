@@ -15,7 +15,7 @@ export interface MensajeDocenteCreateIn {
   tipo: MensajeDocenteCreateInTipo;
   /**
    * @minLength 1
-   * @maxLength 16
+   * @maxLength 60
    */
   seccion_id: string;
   estudiante_idx?: MensajeDocenteCreateInEstudianteIdx;

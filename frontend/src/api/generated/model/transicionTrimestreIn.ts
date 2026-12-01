@@ -8,6 +8,7 @@
 import type { TransicionTrimestreInAccion } from './transicionTrimestreInAccion';
 import type { TransicionTrimestreInMotivo } from './transicionTrimestreInMotivo';
 import type { TransicionTrimestreInDocumentoUgel } from './transicionTrimestreInDocumentoUgel';
+import type { TransicionTrimestreInVersion } from './transicionTrimestreInVersion';
 
 /**
  * Solicitud para avanzar o reabrir un trimestre (RF05, RF30).
@@ -17,4 +18,5 @@ export interface TransicionTrimestreIn {
   motivo?: TransicionTrimestreInMotivo;
   acta_emitida_siagie?: boolean;
   documento_ugel?: TransicionTrimestreInDocumentoUgel;
+  version?: TransicionTrimestreInVersion;
 }

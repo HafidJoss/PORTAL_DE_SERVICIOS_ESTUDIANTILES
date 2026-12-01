@@ -6,4 +6,4 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type SituacionFinalOutCodigo = 'PRO' | 'PER' | 'RR' | null;
+export type AppModulesReportesSchemasSituacionFinalOutEtiqueta = string | null;

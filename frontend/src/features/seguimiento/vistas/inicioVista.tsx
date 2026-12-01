@@ -36,6 +36,7 @@ export function InicioVista({ usuario }: InicioVistaProps) {
 
   const consulta = useObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet(
     estudianteId,
+    undefined,
     {
       query: {
         enabled: Boolean(estudianteId),

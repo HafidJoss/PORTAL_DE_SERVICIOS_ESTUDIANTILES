@@ -6,4 +6,4 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type SituacionFinalOutEtiqueta = string | null;
+export type RegistroDiarioItemInObservacion = string | null;

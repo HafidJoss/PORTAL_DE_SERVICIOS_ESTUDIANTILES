@@ -20,4 +20,5 @@ export interface TrimestreAdminOut {
   reabierto?: boolean;
   siguiente_hito: string;
   secciones_pendientes_cierre?: number;
+  version?: number;
 }

@@ -153,7 +153,7 @@ export function TrimestresAdminVista() {
 
     try {
       if (panelActivo.accion === "publicar_libreta") {
-        await publicarMutation.mutateAsync({ trimestreId: panelActivo.trimestreId });
+        await publicarMutation.mutateAsync({ trimestreId: panelActivo.trimestreId, data: null });
       } else {
         await transicionMutation.mutateAsync({
           trimestreId: panelActivo.trimestreId,

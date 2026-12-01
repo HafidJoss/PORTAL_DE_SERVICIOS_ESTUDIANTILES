@@ -6,7 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { TrimestreLibretaOut } from './trimestreLibretaOut';
-import type { SituacionFinalOut } from './situacionFinalOut';
+import type { AppModulesReportesSchemasSituacionFinalOut } from './appModulesReportesSchemasSituacionFinalOut';
 
 /**
  * Listado de libretas por trimestre del estudiante.
@@ -16,5 +16,5 @@ export interface LibretasOut {
   anio_escolar: number;
   grado_seccion: string;
   trimestres: TrimestreLibretaOut[];
-  situacion_final: SituacionFinalOut;
+  situacion_final: AppModulesReportesSchemasSituacionFinalOut;
 }

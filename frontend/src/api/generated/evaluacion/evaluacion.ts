@@ -27,8 +27,13 @@ import type {
 import type {
   ActividadDocenteCreateIn,
   ActividadDocenteOut,
+  ActualizarNivelTrimestreIn,
+  ActualizarResultadoIn,
+  AppModulesEvaluacionSchemasSituacionFinalOut,
   BandejaEnviadosDocenteOut,
   CalificacionesEstudianteOut,
+  CerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostBody,
+  CierreTrimestreOut,
   ConfirmacionCierreOut,
   ConfirmarCierreIn,
   LecturaConfirmadaOut,
@@ -38,6 +43,7 @@ import type {
   ListarMensajesEstudianteApiV1EvaluacionEstudiantesEstudianteIdMensajesGetParams,
   MensajeDocenteCreateIn,
   MensajeEnviadoDocenteOut,
+  NivelTrimestreOut,
   NotasSesionPutIn,
   ObservacionDocenteCreateIn,
   ObservacionDocenteOut,
@@ -46,8 +52,10 @@ import type {
   ProblemDetail,
   RespuestaHiloOut,
   RespuestaMensajeIn,
+  ResultadoActividadOut,
   SesionClaseCreateIn,
-  SesionClaseOut
+  SesionClaseOut,
+  SituacionFinalManualIn
 } from '.././model';
 
 import { customFetch } from '../../clienteHttp';
@@ -508,7 +516,7 @@ export function useListarMensajesEstudianteApiV1EvaluacionEstudiantesEstudianteI
 
 
 /**
- * Registra la confirmación de lectura de un mensaje.
+ * Registra confirmación de lectura idempotente de un mensaje (RF25).
  * @summary Confirmar Lectura Mensaje
  */
 export type confirmarLecturaMensajeApiV1EvaluacionMensajesMensajeIdLeerPostResponse200 = {
@@ -613,7 +621,7 @@ export const useConfirmarLecturaMensajeApiV1EvaluacionMensajesMensajeIdLeerPost 
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Publica una respuesta acotada dentro del hilo de un mensaje (RF25).
+ * Registra una respuesta dentro del hilo de un mensaje sin archivos adjuntos (RF25, RC08).
  * @summary Responder Mensaje
  */
 export type responderMensajeApiV1EvaluacionMensajesMensajeIdRespuestasPostResponse200 = {
@@ -720,7 +728,7 @@ export const useResponderMensajeApiV1EvaluacionMensajesMensajeIdRespuestasPost =
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Devuelve catálogo de competencias, nómina, sesiones, actividades y cierres de sección.
+ * Devuelve el panel de evaluación continua, actividades, cierres y observaciones (RF04, RF06).
  * @summary Obtener Panel Evaluacion Seccion
  */
 export type obtenerPanelEvaluacionSeccionApiV1EvaluacionDocentesDocenteIdSeccionesSeccionIdClasesGetResponse200 = {
@@ -863,7 +871,7 @@ export function useObtenerPanelEvaluacionSeccionApiV1EvaluacionDocentesDocenteId
 
 
 /**
- * Crea una nueva sesión de clase con cuatro criterios evaluables K1..K4.
+ * Crea una sesión de clase con cuatro criterios K1..K4 en borrador (RF06, RF07).
  * @summary Crear Sesion Clase
  */
 export type crearSesionClaseApiV1EvaluacionDocentesDocenteIdSeccionesSeccionIdSesionesPostResponse201 = {
@@ -972,7 +980,7 @@ export const useCrearSesionClaseApiV1EvaluacionDocentesDocenteIdSeccionesSeccion
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Guarda avances o publica la sesión exigiendo 4 criterios válidos por estudiante.
+ * Guarda o publica los criterios K1..K4 calculando la nota del día por mediana (RF07, RF18).
  * @summary Guardar Notas Sesion
  */
 export type guardarNotasSesionApiV1EvaluacionDocentesDocenteIdSeccionesSeccionIdSesionesSesionIdNotasPutResponse200 = {
@@ -1083,7 +1091,7 @@ export const useGuardarNotasSesionApiV1EvaluacionDocentesDocenteIdSeccionesSecci
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Registra una actividad académica como borrador o publicada sin adjuntos (RC08).
+ * Crea una actividad académica sin archivos adjuntos (RF23, RC08).
  * @summary Crear Actividad Docente
  */
 export type crearActividadDocenteApiV1EvaluacionDocentesDocenteIdSeccionesSeccionIdActividadesPostResponse201 = {
@@ -1192,7 +1200,7 @@ export const useCrearActividadDocenteApiV1EvaluacionDocentesDocenteIdSeccionesSe
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Publica una actividad que se encontraba en borrador.
+ * Publica una actividad en borrador para que sea visible al estudiante y apoderado (RF23).
  * @summary Publicar Actividad Docente
  */
 export type publicarActividadDocenteApiV1EvaluacionDocentesDocenteIdActividadesActividadIdPublicarPostResponse200 = {
@@ -1299,7 +1307,7 @@ export const usePublicarActividadDocenteApiV1EvaluacionDocentesDocenteIdActivida
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Valida completitud de niveles y conclusiones obligatorias (RF22) al confirmar cierre.
+ * Confirma niveles trimestrales y conclusiones descriptivas aplicando Strategy CNEB (RF08, RF22, RF18).
  * @summary Confirmar Cierre Competencia
  */
 export type confirmarCierreCompetenciaApiV1EvaluacionDocentesDocenteIdSeccionesSeccionIdCierreConfirmarPostResponse200 = {
@@ -1408,7 +1416,7 @@ export const useConfirmarCierreCompetenciaApiV1EvaluacionDocentesDocenteIdSeccio
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Publica una observación cualitativa dirigida al estudiante y su apoderado (RF24).
+ * Publica una observación pedagógica sobre un estudiante de la sección (RF24).
  * @summary Registrar Observacion Docente
  */
 export type registrarObservacionDocenteApiV1EvaluacionDocentesDocenteIdSeccionesSeccionIdObservacionesPostResponse201 = {
@@ -1517,7 +1525,7 @@ export const useRegistrarObservacionDocenteApiV1EvaluacionDocentesDocenteIdSecci
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Devuelve catálogo de secciones/estudiantes e historial de mensajes enviados.
+ * Devuelve secciones destinatarias y mensajes enviados por el docente (RF25).
  * @summary Listar Mensajes Docente
  */
 export type listarMensajesDocenteApiV1EvaluacionDocentesDocenteIdMensajesGetResponse200 = {
@@ -1652,7 +1660,7 @@ export function useListarMensajesDocenteApiV1EvaluacionDocentesDocenteIdMensajes
 
 
 /**
- * Registra y envía un mensaje docente (Tarea o Recordatorio) sin archivos adjuntos.
+ * Envía un mensaje o recordatorio sin archivos adjuntos a una sección o estudiante (RF25, RC08).
  * @summary Enviar Mensaje Docente
  */
 export type enviarMensajeDocenteApiV1EvaluacionDocentesDocenteIdMensajesPostResponse201 = {
@@ -1755,6 +1763,434 @@ export const useEnviarMensajeDocenteApiV1EvaluacionDocentesDocenteIdMensajesPost
       > => {
 
       const mutationOptions = getEnviarMensajeDocenteApiV1EvaluacionDocentesDocenteIdMensajesPostMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Actualiza un resultado de actividad con bloqueo optimista (`version`) y auditoría si está publicado.
+ * @summary Actualizar Resultado Actividad
+ */
+export type actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchResponse200 = {
+  data: ResultadoActividadOut
+  status: 200
+}
+
+export type actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+    
+export type actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchResponseSuccess = (actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchResponse200) & {
+  headers: Headers;
+};
+export type actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchResponseError = (actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchResponse401 | actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchResponse403 | actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchResponse404 | actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchResponse422) & {
+  headers: Headers;
+};
+
+export type actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchResponse = (actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchResponseSuccess | actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchResponseError)
+
+export const getActualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchUrl = (resultadoId: string,) => {
+
+
+  
+
+  return `/api/v1/evaluacion/resultados/${resultadoId}`
+}
+
+export const actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatch = async (resultadoId: string,
+    actualizarResultadoIn: ActualizarResultadoIn, options?: RequestInit): Promise<actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchResponse> => {
+  
+  return customFetch<actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchResponse>(getActualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchUrl(resultadoId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      actualizarResultadoIn,)
+  }
+);}
+
+
+
+
+export const getActualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchMutationOptions = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatch>>, TError,{resultadoId: string;data: ActualizarResultadoIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatch>>, TError,{resultadoId: string;data: ActualizarResultadoIn}, TContext> => {
+
+const mutationKey = ['actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatch'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatch>>, {resultadoId: string;data: ActualizarResultadoIn}> = (props) => {
+          const {resultadoId,data} = props ?? {};
+
+          return  actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatch(resultadoId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ActualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchMutationResult = NonNullable<Awaited<ReturnType<typeof actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatch>>>
+    export type ActualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchMutationBody = ActualizarResultadoIn
+    export type ActualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchMutationError = ProblemDetail
+
+    /**
+ * @summary Actualizar Resultado Actividad
+ */
+export const useActualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatch = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatch>>, TError,{resultadoId: string;data: ActualizarResultadoIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof actualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatch>>,
+        TError,
+        {resultadoId: string;data: ActualizarResultadoIn},
+        TContext
+      > => {
+
+      const mutationOptions = getActualizarResultadoActividadApiV1EvaluacionResultadosResultadoIdPatchMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Actualiza un nivel trimestral con bloqueo optimista (`version`), Strategy RF22 y auditoría.
+ * @summary Actualizar Nivel Trimestre
+ */
+export type actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchResponse200 = {
+  data: NivelTrimestreOut
+  status: 200
+}
+
+export type actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+    
+export type actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchResponseSuccess = (actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchResponse200) & {
+  headers: Headers;
+};
+export type actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchResponseError = (actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchResponse401 | actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchResponse403 | actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchResponse404 | actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchResponse422) & {
+  headers: Headers;
+};
+
+export type actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchResponse = (actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchResponseSuccess | actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchResponseError)
+
+export const getActualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchUrl = (nivelId: string,) => {
+
+
+  
+
+  return `/api/v1/evaluacion/niveles/${nivelId}`
+}
+
+export const actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatch = async (nivelId: string,
+    actualizarNivelTrimestreIn: ActualizarNivelTrimestreIn, options?: RequestInit): Promise<actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchResponse> => {
+  
+  return customFetch<actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchResponse>(getActualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchUrl(nivelId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      actualizarNivelTrimestreIn,)
+  }
+);}
+
+
+
+
+export const getActualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchMutationOptions = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatch>>, TError,{nivelId: string;data: ActualizarNivelTrimestreIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatch>>, TError,{nivelId: string;data: ActualizarNivelTrimestreIn}, TContext> => {
+
+const mutationKey = ['actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatch'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatch>>, {nivelId: string;data: ActualizarNivelTrimestreIn}> = (props) => {
+          const {nivelId,data} = props ?? {};
+
+          return  actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatch(nivelId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ActualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchMutationResult = NonNullable<Awaited<ReturnType<typeof actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatch>>>
+    export type ActualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchMutationBody = ActualizarNivelTrimestreIn
+    export type ActualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchMutationError = ProblemDetail
+
+    /**
+ * @summary Actualizar Nivel Trimestre
+ */
+export const useActualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatch = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatch>>, TError,{nivelId: string;data: ActualizarNivelTrimestreIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof actualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatch>>,
+        TError,
+        {nivelId: string;data: ActualizarNivelTrimestreIn},
+        TContext
+      > => {
+
+      const mutationOptions = getActualizarNivelTrimestreApiV1EvaluacionNivelesNivelIdPatchMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Orquesta el cierre trimestral/anual, auditoría y encolado post-commit de libretas (ADR-009).
+ * @summary Cerrar Trimestre Orquestado
+ */
+export type cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostResponse200 = {
+  data: CierreTrimestreOut
+  status: 200
+}
+
+export type cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+    
+export type cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostResponseSuccess = (cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostResponse200) & {
+  headers: Headers;
+};
+export type cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostResponseError = (cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostResponse401 | cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostResponse403 | cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostResponse404 | cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostResponse422) & {
+  headers: Headers;
+};
+
+export type cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostResponse = (cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostResponseSuccess | cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostResponseError)
+
+export const getCerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostUrl = (trimestreId: string,) => {
+
+
+  
+
+  return `/api/v1/evaluacion/trimestres/${trimestreId}/cerrar`
+}
+
+export const cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPost = async (trimestreId: string,
+    cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostBody: CerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostBody, options?: RequestInit): Promise<cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostResponse> => {
+  
+  return customFetch<cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostResponse>(getCerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostUrl(trimestreId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostBody,)
+  }
+);}
+
+
+
+
+export const getCerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostMutationOptions = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPost>>, TError,{trimestreId: string;data: CerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostBody}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPost>>, TError,{trimestreId: string;data: CerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostBody}, TContext> => {
+
+const mutationKey = ['cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPost'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPost>>, {trimestreId: string;data: CerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostBody}> = (props) => {
+          const {trimestreId,data} = props ?? {};
+
+          return  cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPost(trimestreId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostMutationResult = NonNullable<Awaited<ReturnType<typeof cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPost>>>
+    export type CerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostMutationBody = CerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostBody
+    export type CerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostMutationError = ProblemDetail
+
+    /**
+ * @summary Cerrar Trimestre Orquestado
+ */
+export const useCerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPost = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPost>>, TError,{trimestreId: string;data: CerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostBody}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPost>>,
+        TError,
+        {trimestreId: string;data: CerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostBody},
+        TContext
+      > => {
+
+      const mutationOptions = getCerrarTrimestreOrquestadoApiV1EvaluacionTrimestresTrimestreIdCerrarPostMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Registra una decisión manual excepcional de situación final con sustento auditado (RF28, RF18).
+ * @summary Registrar Situacion Final Manual
+ */
+export type registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutResponse200 = {
+  data: AppModulesEvaluacionSchemasSituacionFinalOut
+  status: 200
+}
+
+export type registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+    
+export type registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutResponseSuccess = (registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutResponse200) & {
+  headers: Headers;
+};
+export type registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutResponseError = (registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutResponse401 | registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutResponse403 | registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutResponse404 | registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutResponse422) & {
+  headers: Headers;
+};
+
+export type registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutResponse = (registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutResponseSuccess | registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutResponseError)
+
+export const getRegistrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutUrl = (estudianteId: string,) => {
+
+
+  
+
+  return `/api/v1/evaluacion/estudiantes/${estudianteId}/situacion-final`
+}
+
+export const registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPut = async (estudianteId: string,
+    situacionFinalManualIn: SituacionFinalManualIn, options?: RequestInit): Promise<registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutResponse> => {
+  
+  return customFetch<registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutResponse>(getRegistrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutUrl(estudianteId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      situacionFinalManualIn,)
+  }
+);}
+
+
+
+
+export const getRegistrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutMutationOptions = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPut>>, TError,{estudianteId: string;data: SituacionFinalManualIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPut>>, TError,{estudianteId: string;data: SituacionFinalManualIn}, TContext> => {
+
+const mutationKey = ['registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPut'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPut>>, {estudianteId: string;data: SituacionFinalManualIn}> = (props) => {
+          const {estudianteId,data} = props ?? {};
+
+          return  registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPut(estudianteId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegistrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutMutationResult = NonNullable<Awaited<ReturnType<typeof registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPut>>>
+    export type RegistrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutMutationBody = SituacionFinalManualIn
+    export type RegistrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutMutationError = ProblemDetail
+
+    /**
+ * @summary Registrar Situacion Final Manual
+ */
+export const useRegistrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPut = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPut>>, TError,{estudianteId: string;data: SituacionFinalManualIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof registrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPut>>,
+        TError,
+        {estudianteId: string;data: SituacionFinalManualIn},
+        TContext
+      > => {
+
+      const mutationOptions = getRegistrarSituacionFinalManualApiV1EvaluacionEstudiantesEstudianteIdSituacionFinalPutMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

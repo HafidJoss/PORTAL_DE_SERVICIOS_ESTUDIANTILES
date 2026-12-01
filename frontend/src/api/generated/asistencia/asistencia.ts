@@ -25,11 +25,17 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AsistenciaDiariaSeccionOut,
   AsistenciaMesOut,
+  ConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetParams,
+  JustificacionAuxiliarOut,
   JustificacionCreateIn,
   JustificacionOut,
+  ListaJustificacionesSeccionOut,
   ObtenerAsistenciaMensualApiV1AsistenciaEstudiantesEstudianteIdGetParams,
-  ProblemDetail
+  ProblemDetail,
+  RegistroDiarioMasivoIn,
+  ResolverJustificacionIn
 } from '.././model';
 
 import { customFetch } from '../../clienteHttp';
@@ -295,6 +301,507 @@ export const useEnviarJustificacionAsistenciaApiV1AsistenciaApoderadosApoderadoI
       > => {
 
       const mutationOptions = getEnviarJustificacionAsistenciaApiV1AsistenciaApoderadosApoderadoIdHijosEstudianteIdJustificacionesPostMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Consulta la nómina diaria de una sección asignada al Auxiliar (RF19, AC04).
+ * @summary Consultar Asistencia Diaria
+ */
+export type consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetResponse200 = {
+  data: AsistenciaDiariaSeccionOut
+  status: 200
+}
+
+export type consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+    
+export type consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetResponseSuccess = (consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetResponse200) & {
+  headers: Headers;
+};
+export type consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetResponseError = (consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetResponse401 | consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetResponse403 | consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetResponse404 | consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetResponse422) & {
+  headers: Headers;
+};
+
+export type consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetResponse = (consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetResponseSuccess | consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetResponseError)
+
+export const getConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetUrl = (seccionId: string,
+    params: ConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/asistencia/secciones/${seccionId}/diaria?${stringifiedParams}` : `/api/v1/asistencia/secciones/${seccionId}/diaria`
+}
+
+export const consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet = async (seccionId: string,
+    params: ConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetParams, options?: RequestInit): Promise<consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetResponse> => {
+  
+  return customFetch<consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetResponse>(getConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetUrl(seccionId,params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetQueryKey = (seccionId?: string,
+    params?: ConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetParams,) => {
+    return [
+    `/api/v1/asistencia/secciones/${seccionId}/diaria`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetQueryOptions = <TData = Awaited<ReturnType<typeof consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet>>, TError = ProblemDetail>(seccionId: string,
+    params: ConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetQueryKey(seccionId,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet>>> = ({ signal }) => consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet(seccionId,params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(seccionId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetQueryResult = NonNullable<Awaited<ReturnType<typeof consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet>>>
+export type ConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetQueryError = ProblemDetail
+
+
+export function useConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet<TData = Awaited<ReturnType<typeof consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet>>, TError = ProblemDetail>(
+ seccionId: string,
+    params: ConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet>>,
+          TError,
+          Awaited<ReturnType<typeof consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet<TData = Awaited<ReturnType<typeof consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet>>, TError = ProblemDetail>(
+ seccionId: string,
+    params: ConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet>>,
+          TError,
+          Awaited<ReturnType<typeof consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet<TData = Awaited<ReturnType<typeof consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet>>, TError = ProblemDetail>(
+ seccionId: string,
+    params: ConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Consultar Asistencia Diaria
+ */
+
+export function useConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet<TData = Awaited<ReturnType<typeof consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet>>, TError = ProblemDetail>(
+ seccionId: string,
+    params: ConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof consultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getConsultarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaGetQueryOptions(seccionId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Registra o actualiza idempotentemente la asistencia masiva del día (RF19, AC07).
+ * @summary Registrar Asistencia Diaria
+ */
+export type registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutResponse200 = {
+  data: AsistenciaDiariaSeccionOut
+  status: 200
+}
+
+export type registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+    
+export type registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutResponseSuccess = (registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutResponse200) & {
+  headers: Headers;
+};
+export type registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutResponseError = (registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutResponse401 | registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutResponse403 | registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutResponse404 | registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutResponse422) & {
+  headers: Headers;
+};
+
+export type registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutResponse = (registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutResponseSuccess | registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutResponseError)
+
+export const getRegistrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutUrl = (seccionId: string,) => {
+
+
+  
+
+  return `/api/v1/asistencia/secciones/${seccionId}/diaria`
+}
+
+export const registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPut = async (seccionId: string,
+    registroDiarioMasivoIn: RegistroDiarioMasivoIn, options?: RequestInit): Promise<registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutResponse> => {
+  
+  return customFetch<registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutResponse>(getRegistrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutUrl(seccionId),
+  {      
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      registroDiarioMasivoIn,)
+  }
+);}
+
+
+
+
+export const getRegistrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutMutationOptions = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPut>>, TError,{seccionId: string;data: RegistroDiarioMasivoIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPut>>, TError,{seccionId: string;data: RegistroDiarioMasivoIn}, TContext> => {
+
+const mutationKey = ['registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPut'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPut>>, {seccionId: string;data: RegistroDiarioMasivoIn}> = (props) => {
+          const {seccionId,data} = props ?? {};
+
+          return  registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPut(seccionId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegistrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutMutationResult = NonNullable<Awaited<ReturnType<typeof registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPut>>>
+    export type RegistrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutMutationBody = RegistroDiarioMasivoIn
+    export type RegistrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutMutationError = ProblemDetail
+
+    /**
+ * @summary Registrar Asistencia Diaria
+ */
+export const useRegistrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPut = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPut>>, TError,{seccionId: string;data: RegistroDiarioMasivoIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof registrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPut>>,
+        TError,
+        {seccionId: string;data: RegistroDiarioMasivoIn},
+        TContext
+      > => {
+
+      const mutationOptions = getRegistrarAsistenciaDiariaApiV1AsistenciaSeccionesSeccionIdDiariaPutMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Lista las solicitudes de justificación de una sección asignada al Auxiliar (RF19, RF20).
+ * @summary Listar Justificaciones Seccion
+ */
+export type listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetResponse200 = {
+  data: ListaJustificacionesSeccionOut
+  status: 200
+}
+
+export type listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+    
+export type listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetResponseSuccess = (listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetResponse200) & {
+  headers: Headers;
+};
+export type listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetResponseError = (listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetResponse401 | listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetResponse403 | listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetResponse404 | listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetResponse422) & {
+  headers: Headers;
+};
+
+export type listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetResponse = (listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetResponseSuccess | listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetResponseError)
+
+export const getListarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetUrl = (seccionId: string,) => {
+
+
+  
+
+  return `/api/v1/asistencia/secciones/${seccionId}/justificaciones`
+}
+
+export const listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet = async (seccionId: string, options?: RequestInit): Promise<listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetResponse> => {
+  
+  return customFetch<listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetResponse>(getListarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetUrl(seccionId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetQueryKey = (seccionId?: string,) => {
+    return [
+    `/api/v1/asistencia/secciones/${seccionId}/justificaciones`
+    ] as const;
+    }
+
+    
+export const getListarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetQueryOptions = <TData = Awaited<ReturnType<typeof listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet>>, TError = ProblemDetail>(seccionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetQueryKey(seccionId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet>>> = ({ signal }) => listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet(seccionId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(seccionId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetQueryResult = NonNullable<Awaited<ReturnType<typeof listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet>>>
+export type ListarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetQueryError = ProblemDetail
+
+
+export function useListarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet<TData = Awaited<ReturnType<typeof listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet>>, TError = ProblemDetail>(
+ seccionId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet>>,
+          TError,
+          Awaited<ReturnType<typeof listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet<TData = Awaited<ReturnType<typeof listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet>>, TError = ProblemDetail>(
+ seccionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet>>,
+          TError,
+          Awaited<ReturnType<typeof listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet<TData = Awaited<ReturnType<typeof listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet>>, TError = ProblemDetail>(
+ seccionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Listar Justificaciones Seccion
+ */
+
+export function useListarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet<TData = Awaited<ReturnType<typeof listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet>>, TError = ProblemDetail>(
+ seccionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListarJustificacionesSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesGetQueryOptions(seccionId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Aprueba o rechaza una justificación escrita registrando auditoría atómica (RF19, RF18).
+ * @summary Resolver Justificacion Seccion
+ */
+export type resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostResponse200 = {
+  data: JustificacionAuxiliarOut
+  status: 200
+}
+
+export type resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+    
+export type resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostResponseSuccess = (resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostResponse200) & {
+  headers: Headers;
+};
+export type resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostResponseError = (resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostResponse401 | resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostResponse403 | resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostResponse404 | resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostResponse422) & {
+  headers: Headers;
+};
+
+export type resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostResponse = (resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostResponseSuccess | resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostResponseError)
+
+export const getResolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostUrl = (seccionId: string,
+    justificacionId: string,) => {
+
+
+  
+
+  return `/api/v1/asistencia/secciones/${seccionId}/justificaciones/${justificacionId}/resolver`
+}
+
+export const resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPost = async (seccionId: string,
+    justificacionId: string,
+    resolverJustificacionIn: ResolverJustificacionIn, options?: RequestInit): Promise<resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostResponse> => {
+  
+  return customFetch<resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostResponse>(getResolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostUrl(seccionId,justificacionId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      resolverJustificacionIn,)
+  }
+);}
+
+
+
+
+export const getResolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostMutationOptions = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPost>>, TError,{seccionId: string;justificacionId: string;data: ResolverJustificacionIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPost>>, TError,{seccionId: string;justificacionId: string;data: ResolverJustificacionIn}, TContext> => {
+
+const mutationKey = ['resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPost'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPost>>, {seccionId: string;justificacionId: string;data: ResolverJustificacionIn}> = (props) => {
+          const {seccionId,justificacionId,data} = props ?? {};
+
+          return  resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPost(seccionId,justificacionId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostMutationResult = NonNullable<Awaited<ReturnType<typeof resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPost>>>
+    export type ResolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostMutationBody = ResolverJustificacionIn
+    export type ResolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostMutationError = ProblemDetail
+
+    /**
+ * @summary Resolver Justificacion Seccion
+ */
+export const useResolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPost = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPost>>, TError,{seccionId: string;justificacionId: string;data: ResolverJustificacionIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPost>>,
+        TError,
+        {seccionId: string;justificacionId: string;data: ResolverJustificacionIn},
+        TContext
+      > => {
+
+      const mutationOptions = getResolverJustificacionSeccionApiV1AsistenciaSeccionesSeccionIdJustificacionesJustificacionIdResolverPostMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

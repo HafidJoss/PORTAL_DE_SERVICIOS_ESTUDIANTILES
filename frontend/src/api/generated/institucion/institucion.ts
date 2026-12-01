@@ -36,6 +36,7 @@ import type {
   ListarAsignaturasCnebApiV1InstitucionAsignaturasGetParams,
   ListarSeccionesAdminApiV1InstitucionSeccionesGetParams,
   ProblemDetail,
+  PublicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPostBody,
   SeccionAdminOut,
   SeccionCreateIn,
   SeccionUpdateIn,
@@ -293,7 +294,7 @@ export const useAtenderSolicitudAdminApiV1InstitucionSolicitudesSolicitudIdAtend
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Lista los trimestres del año escolar 2026 y su estado vigente.
+ * Lista los trimestres del año escolar vigente y su estado.
  * @summary Listar Trimestres Admin
  */
 export type listarTrimestresAdminApiV1InstitucionTrimestresGetResponse200 = {
@@ -428,7 +429,7 @@ export function useListarTrimestresAdminApiV1InstitucionTrimestresGet<TData = Aw
 
 
 /**
- * Avanza o reabre un trimestre aplicando reglas puras y registrando auditoría (RF05, RF18, RF30).
+ * Avanza o reabre un trimestre aplicando reglas por rol, versión optimista y auditoría.
  * @summary Ejecutar Transicion Trimestre
  */
 export type ejecutarTransicionTrimestreApiV1InstitucionTrimestresTrimestreIdTransicionPostResponse200 = {
@@ -580,14 +581,16 @@ export const getPublicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPub
   return `/api/v1/institucion/trimestres/${trimestreId}/publicar-libreta`
 }
 
-export const publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPost = async (trimestreId: number, options?: RequestInit): Promise<publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPostResponse> => {
+export const publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPost = async (trimestreId: number,
+    publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPostBody: PublicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPostBody, options?: RequestInit): Promise<publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPostResponse> => {
   
   return customFetch<publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPostResponse>(getPublicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPostUrl(trimestreId),
   {      
     ...options,
-    method: 'POST'
-    
-    
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPostBody,)
   }
 );}
 
@@ -595,8 +598,8 @@ export const publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublic
 
 
 export const getPublicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPostMutationOptions = <TError = ProblemDetail,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPost>>, TError,{trimestreId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPost>>, TError,{trimestreId: number}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPost>>, TError,{trimestreId: number;data: PublicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPostBody}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPost>>, TError,{trimestreId: number;data: PublicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPostBody}, TContext> => {
 
 const mutationKey = ['publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPost'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -608,10 +611,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPost>>, {trimestreId: number}> = (props) => {
-          const {trimestreId} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPost>>, {trimestreId: number;data: PublicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPostBody}> = (props) => {
+          const {trimestreId,data} = props ?? {};
 
-          return  publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPost(trimestreId,requestOptions)
+          return  publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPost(trimestreId,data,requestOptions)
         }
 
         
@@ -620,18 +623,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type PublicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPostMutationResult = NonNullable<Awaited<ReturnType<typeof publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPost>>>
-    
+    export type PublicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPostMutationBody = PublicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPostBody
     export type PublicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPostMutationError = ProblemDetail
 
     /**
  * @summary Publicar Libreta Trimestre
  */
 export const usePublicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPost = <TError = ProblemDetail,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPost>>, TError,{trimestreId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPost>>, TError,{trimestreId: number;data: PublicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPostBody}, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof publicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPost>>,
         TError,
-        {trimestreId: number},
+        {trimestreId: number;data: PublicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPostBody},
         TContext
       > => {
 

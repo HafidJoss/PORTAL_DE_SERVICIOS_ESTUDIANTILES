@@ -30,6 +30,7 @@ import type {
   ObtenerUrlDescargaLibretaApiV1ReportesEstudiantesEstudianteIdLibretasTrimestreIdDescargaGetParams,
   ProblemDetail,
   ResumenSiagieDocenteOut,
+  ResumenSiagieInstitucionalOut,
   SolicitudDescargaSiagieIn,
   UrlDescargaOut
 } from '.././model';
@@ -42,7 +43,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * Devuelve las libretas trimestrales y situación final (contrato stub, DA05).
+ * Devuelve las libretas trimestrales y la situación final del estudiante (RF15, RF28, DA05).
  * @summary Obtener Libretas Estudiante
  */
 export type obtenerLibretasEstudianteApiV1ReportesEstudiantesEstudianteIdLibretasGetResponse200 = {
@@ -192,7 +193,7 @@ export function useObtenerLibretasEstudianteApiV1ReportesEstudiantesEstudianteId
 
 
 /**
- * Devuelve una URL firmada temporal de 15 min para descargar el PDF (RC05, DA05).
+ * Devuelve URL firmada temporal de 15 min si la libreta está publicada (RF15, RF27, RF29, RC05).
  * @summary Obtener Url Descarga Libreta
  */
 export type obtenerUrlDescargaLibretaApiV1ReportesEstudiantesEstudianteIdLibretasTrimestreIdDescargaGetResponse200 = {
@@ -350,7 +351,7 @@ export function useObtenerUrlDescargaLibretaApiV1ReportesEstudiantesEstudianteId
 
 
 /**
- * Devuelve estado de preparación SIAGIE y Actas por trimestre y sección.
+ * Devuelve el estado de preparación SIAGIE de las secciones asignadas al docente (RF16).
  * @summary Obtener Resumen Siagie Docente
  */
 export type obtenerResumenSiagieDocenteApiV1ReportesDocentesDocenteIdSiagieGetResponse200 = {
@@ -485,7 +486,7 @@ export function useObtenerResumenSiagieDocenteApiV1ReportesDocentesDocenteIdSiag
 
 
 /**
- * Emite URL firmada temporal (TTL 15 min) para Excel SIAGIE o Acta preliminar (RF16, RC05).
+ * Genera URL firmada de Excel SIAGIE o Acta preliminar para una sección del docente (RF16, RC06).
  * @summary Generar Descarga Siagie Docente
  */
 export type generarDescargaSiagieDocenteApiV1ReportesDocentesDocenteIdSiagieSeccionIdDescargaPostResponse200 = {
@@ -590,6 +591,248 @@ export const useGenerarDescargaSiagieDocenteApiV1ReportesDocentesDocenteIdSiagie
       > => {
 
       const mutationOptions = getGenerarDescargaSiagieDocenteApiV1ReportesDocentesDocenteIdSiagieSeccionIdDescargaPostMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Lista el estado de cierre de todas las secciones del año lectivo para Dirección y Secretaría (RF16).
+ * @summary Obtener Resumen Siagie Institucional
+ */
+export type obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetResponse200 = {
+  data: ResumenSiagieInstitucionalOut
+  status: 200
+}
+
+export type obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+    
+export type obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetResponseSuccess = (obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetResponse200) & {
+  headers: Headers;
+};
+export type obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetResponseError = (obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetResponse401 | obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetResponse403 | obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetResponse404 | obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetResponse422) & {
+  headers: Headers;
+};
+
+export type obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetResponse = (obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetResponseSuccess | obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetResponseError)
+
+export const getObtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetUrl = () => {
+
+
+  
+
+  return `/api/v1/reportes/institucional/siagie`
+}
+
+export const obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet = async ( options?: RequestInit): Promise<obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetResponse> => {
+  
+  return customFetch<obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetResponse>(getObtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getObtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetQueryKey = () => {
+    return [
+    `/api/v1/reportes/institucional/siagie`
+    ] as const;
+    }
+
+    
+export const getObtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetQueryOptions = <TData = Awaited<ReturnType<typeof obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet>>, TError = ProblemDetail>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getObtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet>>> = ({ signal }) => obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ObtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetQueryResult = NonNullable<Awaited<ReturnType<typeof obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet>>>
+export type ObtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetQueryError = ProblemDetail
+
+
+export function useObtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet<TData = Awaited<ReturnType<typeof obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet>>, TError = ProblemDetail>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet>>,
+          TError,
+          Awaited<ReturnType<typeof obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useObtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet<TData = Awaited<ReturnType<typeof obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet>>, TError = ProblemDetail>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet>>,
+          TError,
+          Awaited<ReturnType<typeof obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useObtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet<TData = Awaited<ReturnType<typeof obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet>>, TError = ProblemDetail>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Obtener Resumen Siagie Institucional
+ */
+
+export function useObtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet<TData = Awaited<ReturnType<typeof obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet>>, TError = ProblemDetail>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getObtenerResumenSiagieInstitucionalApiV1ReportesInstitucionalSiagieGetQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Exporta Excel SIAGIE o Acta preliminar completa de una sección para Dirección o Secretaría (RF16).
+ * @summary Generar Descarga Siagie Institucional
+ */
+export type generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostResponse200 = {
+  data: UrlDescargaOut
+  status: 200
+}
+
+export type generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+    
+export type generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostResponseSuccess = (generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostResponse200) & {
+  headers: Headers;
+};
+export type generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostResponseError = (generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostResponse401 | generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostResponse403 | generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostResponse404 | generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostResponse422) & {
+  headers: Headers;
+};
+
+export type generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostResponse = (generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostResponseSuccess | generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostResponseError)
+
+export const getGenerarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostUrl = (seccionId: string,) => {
+
+
+  
+
+  return `/api/v1/reportes/institucional/secciones/${seccionId}/descarga`
+}
+
+export const generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPost = async (seccionId: string,
+    solicitudDescargaSiagieIn: SolicitudDescargaSiagieIn, options?: RequestInit): Promise<generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostResponse> => {
+  
+  return customFetch<generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostResponse>(getGenerarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostUrl(seccionId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      solicitudDescargaSiagieIn,)
+  }
+);}
+
+
+
+
+export const getGenerarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostMutationOptions = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPost>>, TError,{seccionId: string;data: SolicitudDescargaSiagieIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPost>>, TError,{seccionId: string;data: SolicitudDescargaSiagieIn}, TContext> => {
+
+const mutationKey = ['generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPost'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPost>>, {seccionId: string;data: SolicitudDescargaSiagieIn}> = (props) => {
+          const {seccionId,data} = props ?? {};
+
+          return  generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPost(seccionId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostMutationResult = NonNullable<Awaited<ReturnType<typeof generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPost>>>
+    export type GenerarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostMutationBody = SolicitudDescargaSiagieIn
+    export type GenerarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostMutationError = ProblemDetail
+
+    /**
+ * @summary Generar Descarga Siagie Institucional
+ */
+export const useGenerarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPost = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPost>>, TError,{seccionId: string;data: SolicitudDescargaSiagieIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof generarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPost>>,
+        TError,
+        {seccionId: string;data: SolicitudDescargaSiagieIn},
+        TContext
+      > => {
+
+      const mutationOptions = getGenerarDescargaSiagieInstitucionalApiV1ReportesInstitucionalSeccionesSeccionIdDescargaPostMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

@@ -5,6 +5,7 @@
  * API REST del Portal de Servicios Estudiantiles (I.E. Mariscal Cáceres)
  * OpenAPI spec version: 0.1.0
  */
+import type { SeccionSiagieEstadoOutAsignatura } from './seccionSiagieEstadoOutAsignatura';
 
 /**
  * Estado de preparación de una sección para exportación SIAGIE.
@@ -12,6 +13,7 @@
 export interface SeccionSiagieEstadoOut {
   seccion_id: string;
   nombre: string;
+  asignatura?: SeccionSiagieEstadoOutAsignatura;
   estudiantes_total: number;
   competencias_confirmadas: number;
   competencias_total: number;

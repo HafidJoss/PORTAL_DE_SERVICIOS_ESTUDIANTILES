@@ -1,9 +1,8 @@
-import type {
-  SituacionFinalOutCodigo,
-  TrimestreLibretaOut,
-} from "../../../api/generated/model";
+import type { LibretasOut, TrimestreLibretaOut } from "../../../api/generated/model";
 
-const ETIQUETAS_SITUACION: Record<Exclude<SituacionFinalOutCodigo, null>, string> = {
+type CodigoSituacionFinal = NonNullable<LibretasOut["situacion_final"]["codigo"]>;
+
+const ETIQUETAS_SITUACION: Record<CodigoSituacionFinal, string> = {
   PRO: "Promovido de grado",
   PER: "Permanece en el grado",
   RR: "Requiere recuperación",
@@ -33,9 +32,7 @@ export function seleccionarTrimestreInicial(
 }
 
 /** Devuelve la etiqueta legible del código de situación final anual. */
-export function etiquetaSituacionFinal(
-  codigo: Exclude<SituacionFinalOutCodigo, null>,
-): string {
+export function etiquetaSituacionFinal(codigo: CodigoSituacionFinal): string {
   return ETIQUETAS_SITUACION[codigo] ?? codigo;
 }
 

@@ -27,16 +27,19 @@ import type {
 import type {
   AnuncioSeccionCreateIn,
   CursoDetalleOut,
+  DetalleAvanceSeccionOut,
   DetalleSeccionDocenteOut,
   ElementoStreamSeccionOut,
   InicioApoderadoOut,
   InicioDocenteOut,
   InicioEstudianteOut,
+  ListaAvanceSeccionesOut,
   ListaCursosOut,
   ListaSeccionesDocenteOut,
   ListarCursosEstudianteApiV1SeguimientoEstudiantesEstudianteIdCursosGetParams,
   NovedadesVistoOut,
   ObtenerDetalleCursoApiV1SeguimientoEstudiantesEstudianteIdCursosAsignaturaIdGetParams,
+  ObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetParams,
   OperacionBandejaOut,
   ProblemDetail,
   RespuestaBandejaIn,
@@ -51,7 +54,7 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * Compone novedades, KPIs y agenda semanal del estudiante (contrato stub).
+ * Compone novedades paginadas por cursor, KPIs, agenda y próximas entregas sin caché (RF26).
  * @summary Obtener Inicio Estudiante
  */
 export type obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetResponse200 = {
@@ -88,17 +91,26 @@ export type obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicio
 
 export type obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetResponse = (obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetResponseSuccess | obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetResponseError)
 
-export const getObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetUrl = (estudianteId: string,) => {
+export const getObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetUrl = (estudianteId: string,
+    params?: ObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
 
-  
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/v1/seguimiento/estudiantes/${estudianteId}/inicio`
+  return stringifiedParams.length > 0 ? `/api/v1/seguimiento/estudiantes/${estudianteId}/inicio?${stringifiedParams}` : `/api/v1/seguimiento/estudiantes/${estudianteId}/inicio`
 }
 
-export const obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet = async (estudianteId: string, options?: RequestInit): Promise<obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetResponse> => {
+export const obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet = async (estudianteId: string,
+    params?: ObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetParams, options?: RequestInit): Promise<obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetResponse> => {
   
-  return customFetch<obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetResponse>(getObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetUrl(estudianteId),
+  return customFetch<obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetResponse>(getObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetUrl(estudianteId,params),
   {      
     ...options,
     method: 'GET'
@@ -111,23 +123,25 @@ export const obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInici
 
 
 
-export const getObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetQueryKey = (estudianteId?: string,) => {
+export const getObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetQueryKey = (estudianteId?: string,
+    params?: ObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetParams,) => {
     return [
-    `/api/v1/seguimiento/estudiantes/${estudianteId}/inicio`
+    `/api/v1/seguimiento/estudiantes/${estudianteId}/inicio`, ...(params ? [params]: [])
     ] as const;
     }
 
     
-export const getObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetQueryOptions = <TData = Awaited<ReturnType<typeof obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet>>, TError = ProblemDetail>(estudianteId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetQueryOptions = <TData = Awaited<ReturnType<typeof obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet>>, TError = ProblemDetail>(estudianteId: string,
+    params?: ObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetQueryKey(estudianteId);
+  const queryKey =  queryOptions?.queryKey ?? getObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetQueryKey(estudianteId,params);
 
   
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet>>> = ({ signal }) => obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet(estudianteId, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet>>> = ({ signal }) => obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet(estudianteId,params, { signal, ...requestOptions });
 
       
 
@@ -141,7 +155,8 @@ export type ObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicio
 
 
 export function useObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet<TData = Awaited<ReturnType<typeof obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet>>, TError = ProblemDetail>(
- estudianteId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet>>, TError, TData>> & Pick<
+ estudianteId: string,
+    params: undefined |  ObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet>>,
           TError,
@@ -151,7 +166,8 @@ export function useObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteI
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet<TData = Awaited<ReturnType<typeof obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet>>, TError = ProblemDetail>(
- estudianteId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet>>, TError, TData>> & Pick<
+ estudianteId: string,
+    params?: ObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet>>,
           TError,
@@ -161,7 +177,8 @@ export function useObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteI
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet<TData = Awaited<ReturnType<typeof obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet>>, TError = ProblemDetail>(
- estudianteId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ estudianteId: string,
+    params?: ObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -169,11 +186,12 @@ export function useObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteI
  */
 
 export function useObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet<TData = Awaited<ReturnType<typeof obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet>>, TError = ProblemDetail>(
- estudianteId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ estudianteId: string,
+    params?: ObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetQueryOptions(estudianteId,options)
+  const queryOptions = getObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteIdInicioGetQueryOptions(estudianteId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -186,7 +204,7 @@ export function useObtenerInicioEstudianteApiV1SeguimientoEstudiantesEstudianteI
 
 
 /**
- * Actualiza la marca de última visita del estudiante (contrato stub).
+ * Actualiza la marca persistida `ultimaVisita` para el estudiante autenticado (RF26).
  * @summary Marcar Novedades Vistas
  */
 export type marcarNovedadesVistasApiV1SeguimientoEstudiantesEstudianteIdNovedadesVistoPostResponse200 = {
@@ -291,7 +309,7 @@ export const useMarcarNovedadesVistasApiV1SeguimientoEstudiantesEstudianteIdNove
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Devuelve la lista de cursos del estudiante contextualizada por menor (RF04, DA05).
+ * Lista los cursos del estudiante con pendientes y niveles recientes (RF01, DA05).
  * @summary Listar Cursos Estudiante
  */
 export type listarCursosEstudianteApiV1SeguimientoEstudiantesEstudianteIdCursosGetResponse200 = {
@@ -441,7 +459,7 @@ export function useListarCursosEstudianteApiV1SeguimientoEstudiantesEstudianteId
 
 
 /**
- * Devuelve el detalle del curso con novedades, competencias y plana docente (RF04, DA05).
+ * Devuelve el detalle del curso con stream, competencias y equipo docente (RF01, DA05).
  * @summary Obtener Detalle Curso
  */
 export type obtenerDetalleCursoApiV1SeguimientoEstudiantesEstudianteIdCursosAsignaturaIdGetResponse200 = {
@@ -599,7 +617,6 @@ export function useObtenerDetalleCursoApiV1SeguimientoEstudiantesEstudianteIdCur
 
 
 /**
- * Devuelve bandeja, clases del día, pendientes, alertas y etapas del docente.
  * @summary Obtener Inicio Docente
  */
 export type obtenerInicioDocenteApiV1SeguimientoDocentesDocenteIdInicioGetResponse200 = {
@@ -734,7 +751,6 @@ export function useObtenerInicioDocenteApiV1SeguimientoDocentesDocenteIdInicioGe
 
 
 /**
- * Marca todos los mensajes de la bandeja docente como leídos.
  * @summary Marcar Bandeja Docente Leida
  */
 export type marcarBandejaDocenteLeidaApiV1SeguimientoDocentesDocenteIdBandejaLeerTodoPostResponse200 = {
@@ -839,7 +855,6 @@ export const useMarcarBandejaDocenteLeidaApiV1SeguimientoDocentesDocenteIdBandej
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Marca un mensaje específico de la bandeja docente como leído.
  * @summary Marcar Mensaje Bandeja Leido
  */
 export type marcarMensajeBandejaLeidoApiV1SeguimientoDocentesDocenteIdBandejaMensajeIdLeerPostResponse200 = {
@@ -946,7 +961,6 @@ export const useMarcarMensajeBandejaLeidoApiV1SeguimientoDocentesDocenteIdBandej
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Registra una respuesta acotada en hilo solo sobre consultas de estudiantes.
  * @summary Responder Mensaje Bandeja
  */
 export type responderMensajeBandejaApiV1SeguimientoDocentesDocenteIdBandejaMensajeIdResponderPostResponse200 = {
@@ -1055,7 +1069,6 @@ export const useResponderMensajeBandejaApiV1SeguimientoDocentesDocenteIdBandejaM
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Devuelve las secciones asignadas al docente para la grilla Mis cursos.
  * @summary Listar Secciones Docente
  */
 export type listarSeccionesDocenteApiV1SeguimientoDocentesDocenteIdCursosGetResponse200 = {
@@ -1190,7 +1203,6 @@ export function useListarSeccionesDocenteApiV1SeguimientoDocentesDocenteIdCursos
 
 
 /**
- * Devuelve cabecera, distribución de niveles y flujo Novedades de la sección.
  * @summary Obtener Detalle Seccion Docente
  */
 export type obtenerDetalleSeccionDocenteApiV1SeguimientoDocentesDocenteIdSeccionesSeccionIdGetResponse200 = {
@@ -1333,7 +1345,6 @@ export function useObtenerDetalleSeccionDocenteApiV1SeguimientoDocentesDocenteId
 
 
 /**
- * Publica un anuncio unidireccional en Novedades de la sección (RF25, RC08).
  * @summary Publicar Anuncio Seccion
  */
 export type publicarAnuncioSeccionApiV1SeguimientoDocentesDocenteIdSeccionesSeccionIdAnunciosPostResponse201 = {
@@ -1442,7 +1453,7 @@ export const usePublicarAnuncioSeccionApiV1SeguimientoDocentesDocenteIdSecciones
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Devuelve bandeja, entregas y resumen de asistencia del hijo vinculado activo (RF01, DA05).
+ * Devuelve el tablero real multi-hijo del apoderado por UUID de estudiante (RF01, DA05).
  * @summary Obtener Inicio Apoderado
  */
 export type obtenerInicioApoderadoApiV1SeguimientoApoderadosApoderadoIdHijosEstudianteIdInicioGetResponse200 = {
@@ -1585,7 +1596,6 @@ export function useObtenerInicioApoderadoApiV1SeguimientoApoderadosApoderadoIdHi
 
 
 /**
- * Registra la confirmación de lectura de un comunicado institucional (RF25, DA05).
  * @summary Confirmar Lectura Comunicado Apoderado
  */
 export type confirmarLecturaComunicadoApoderadoApiV1SeguimientoApoderadosApoderadoIdComunicadosComunicadoIdConfirmarLecturaPostResponse200 = {
@@ -1691,4 +1701,273 @@ export const useConfirmarLecturaComunicadoApoderadoApiV1SeguimientoApoderadosApo
 
       return useMutation(mutationOptions, queryClient);
     }
+    /**
+ * Lista métricas de avance por sección según alcance (Dirección, Secretaría o Docente tutor, RF31).
+ * @summary Listar Avance Secciones
+ */
+export type listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetResponse200 = {
+  data: ListaAvanceSeccionesOut
+  status: 200
+}
+
+export type listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
     
+export type listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetResponseSuccess = (listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetResponse200) & {
+  headers: Headers;
+};
+export type listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetResponseError = (listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetResponse401 | listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetResponse403 | listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetResponse404 | listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetResponse422) & {
+  headers: Headers;
+};
+
+export type listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetResponse = (listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetResponseSuccess | listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetResponseError)
+
+export const getListarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetUrl = () => {
+
+
+  
+
+  return `/api/v1/seguimiento/secciones/avance`
+}
+
+export const listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet = async ( options?: RequestInit): Promise<listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetResponse> => {
+  
+  return customFetch<listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetResponse>(getListarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetQueryKey = () => {
+    return [
+    `/api/v1/seguimiento/secciones/avance`
+    ] as const;
+    }
+
+    
+export const getListarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetQueryOptions = <TData = Awaited<ReturnType<typeof listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet>>, TError = ProblemDetail>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet>>> = ({ signal }) => listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetQueryResult = NonNullable<Awaited<ReturnType<typeof listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet>>>
+export type ListarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetQueryError = ProblemDetail
+
+
+export function useListarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet<TData = Awaited<ReturnType<typeof listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet>>, TError = ProblemDetail>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet>>,
+          TError,
+          Awaited<ReturnType<typeof listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet<TData = Awaited<ReturnType<typeof listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet>>, TError = ProblemDetail>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet>>,
+          TError,
+          Awaited<ReturnType<typeof listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet<TData = Awaited<ReturnType<typeof listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet>>, TError = ProblemDetail>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Listar Avance Secciones
+ */
+
+export function useListarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet<TData = Awaited<ReturnType<typeof listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet>>, TError = ProblemDetail>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListarAvanceSeccionesApiV1SeguimientoSeccionesAvanceGetQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Devuelve el detalle de avance de una sección dentro del alcance autorizado (RF31, AC04).
+ * @summary Obtener Detalle Avance Seccion
+ */
+export type obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetResponse200 = {
+  data: DetalleAvanceSeccionOut
+  status: 200
+}
+
+export type obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+    
+export type obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetResponseSuccess = (obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetResponse200) & {
+  headers: Headers;
+};
+export type obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetResponseError = (obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetResponse401 | obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetResponse403 | obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetResponse404 | obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetResponse422) & {
+  headers: Headers;
+};
+
+export type obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetResponse = (obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetResponseSuccess | obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetResponseError)
+
+export const getObtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetUrl = (seccionId: string,) => {
+
+
+  
+
+  return `/api/v1/seguimiento/secciones/${seccionId}/avance`
+}
+
+export const obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet = async (seccionId: string, options?: RequestInit): Promise<obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetResponse> => {
+  
+  return customFetch<obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetResponse>(getObtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetUrl(seccionId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getObtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetQueryKey = (seccionId?: string,) => {
+    return [
+    `/api/v1/seguimiento/secciones/${seccionId}/avance`
+    ] as const;
+    }
+
+    
+export const getObtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetQueryOptions = <TData = Awaited<ReturnType<typeof obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet>>, TError = ProblemDetail>(seccionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getObtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetQueryKey(seccionId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet>>> = ({ signal }) => obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet(seccionId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(seccionId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ObtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetQueryResult = NonNullable<Awaited<ReturnType<typeof obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet>>>
+export type ObtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetQueryError = ProblemDetail
+
+
+export function useObtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet<TData = Awaited<ReturnType<typeof obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet>>, TError = ProblemDetail>(
+ seccionId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet>>,
+          TError,
+          Awaited<ReturnType<typeof obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useObtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet<TData = Awaited<ReturnType<typeof obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet>>, TError = ProblemDetail>(
+ seccionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet>>,
+          TError,
+          Awaited<ReturnType<typeof obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useObtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet<TData = Awaited<ReturnType<typeof obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet>>, TError = ProblemDetail>(
+ seccionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Obtener Detalle Avance Seccion
+ */
+
+export function useObtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet<TData = Awaited<ReturnType<typeof obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet>>, TError = ProblemDetail>(
+ seccionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getObtenerDetalleAvanceSeccionApiV1SeguimientoSeccionesSeccionIdAvanceGetQueryOptions(seccionId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
