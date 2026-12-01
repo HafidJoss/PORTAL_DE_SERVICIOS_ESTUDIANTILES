@@ -1,0 +1,16 @@
+.env
+.env.*
+**/__pycache__
+*.py[cod]
+*.egg-info
+build/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.storage_local/
+tests/
+openapi.json
+export_openapi.py
+Dockerfile
+.dockerignore
