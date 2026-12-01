@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from app.core.directorio import registrar_directorio
 from app.core.errores import ProblemDetail, registrar_manejadores_error
 from app.core.ocupacion import registrar_contexto_escolar, registrar_ocupacion
+from app.core.registro import configurar_registro
 from app.modules.asistencia.router import router as asistencia_router
 from app.modules.auditoria.dependencies import obtener_servicio_auditoria
 from app.modules.auditoria.router import router as auditoria_router
@@ -33,6 +34,7 @@ class SaludOut(BaseModel):
 
 def crear_app() -> FastAPI:
     """Construye y configura la instancia principal de FastAPI."""
+    configurar_registro()
     app = FastAPI(
         title="Portal de Servicios Estudiantiles API",
         version="0.1.0",
