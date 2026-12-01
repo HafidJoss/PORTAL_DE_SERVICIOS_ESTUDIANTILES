@@ -271,6 +271,7 @@ class SeccionDocenteOut(BaseModel):
 
     seccion_id: str
     nombre: str
+    asignatura: str | None = None
     horario: str
     aula: str
     tutor: str

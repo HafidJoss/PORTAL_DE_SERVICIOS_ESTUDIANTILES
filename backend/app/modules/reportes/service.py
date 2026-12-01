@@ -362,6 +362,7 @@ class ServicioReportes:
         return SeccionSiagieEstadoOut(
             seccion_id=str(sec.id),
             nombre=sec.nombre,
+            asignatura=asigs[0].nombre if solo_asignatura_docente is not None and asigs else None,
             estudiantes_total=len(estudiantes),
             competencias_confirmadas=confirmadas,
             competencias_total=total,

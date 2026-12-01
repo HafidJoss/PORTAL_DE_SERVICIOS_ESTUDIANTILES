@@ -11370,6 +11370,17 @@
             "type": "string",
             "title": "Nombre"
           },
+          "asignatura": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asignatura"
+          },
           "horario": {
             "type": "string",
             "title": "Horario"
@@ -11426,6 +11437,17 @@
           "nombre": {
             "type": "string",
             "title": "Nombre"
+          },
+          "asignatura": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asignatura"
           },
           "estudiantes_total": {
             "type": "integer",

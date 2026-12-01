@@ -258,6 +258,29 @@ def test_avance_por_seccion_rf31_alcance_direccion_secretaria_tutor_y_403():
     tutor_lista = servicio.listar_avance_secciones(_actor("docente"), personal_id=tutor_id)
     assert [s.seccion_id for s in tutor_lista.secciones] == [str(inst.sec1_id)]
 
+
+def test_listar_secciones_docente_devuelve_asignatura_especifica_por_seccion():
+    servicio, _, inst, tutor_id, _, _ = _armar()
+    asig_primaria_id = uuid.uuid4()
+    asig_primaria = InfoAsignaturaCneb(
+        id=asig_primaria_id,
+        nombre="Personal Social",
+        nivel="Primaria",
+        competencias=(
+            InfoCompetenciaCneb(uuid.uuid4(), asig_primaria_id, "PS1", "Construye su identidad", False, ()),
+        ),
+    )
+    inst.listar_secciones_de_docente_info = lambda _pid: [inst.sec2, inst.sec1]
+    inst.obtener_asignatura_docente_en_seccion = (
+        lambda _pid, sid: asig_primaria if sid == inst.sec2_id else inst.asig
+    )
+
+    lista = servicio.listar_secciones_docente(personal_id=tutor_id)
+    por_id = {s.seccion_id: s for s in lista.secciones}
+
+    assert por_id[str(inst.sec2_id)].asignatura == "Personal Social"
+    assert por_id[str(inst.sec1_id)].asignatura == "Matemática"
+
     det_ok = servicio.obtener_detalle_avance_seccion(_actor("docente"), personal_id=tutor_id, seccion_id=inst.sec1_id)
     assert det_ok.resumen.porcentaje_avance_cierre == 50
 

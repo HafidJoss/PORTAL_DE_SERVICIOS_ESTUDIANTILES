@@ -354,3 +354,34 @@ def test_exportacion_docente_vs_institucional_alcance_y_cierre_incompleto(tmp_pa
     assert ok_inst.nombre_archivo.endswith(".pdf")
     assert any('"evento": "exportacionSiagie"' in r.getMessage() for r in caplog.records)
     assert any('"evento": "exportacionActa"' in r.getMessage() for r in caplog.records)
+
+
+def test_resumen_siagie_docente_devuelve_asignatura_especifica_por_seccion(tmp_path):
+    servicio, _, inst, _, _ = _armar(tmp_path)
+    asig_primaria_id = uuid.uuid4()
+    asig_primaria = InfoAsignaturaCneb(
+        id=asig_primaria_id,
+        nombre="Personal Social",
+        nivel="Primaria",
+        competencias=(
+            InfoCompetenciaCneb(
+                id=uuid.uuid4(),
+                asignatura_id=asig_primaria_id,
+                codigo="PS1",
+                nombre="Construye su identidad",
+                es_transversal=False,
+                capacidades=(),
+            ),
+        ),
+    )
+    inst.listar_secciones_de_docente_info = lambda _pid: [inst.otra_sec, inst.sec]
+    inst.obtener_asignatura_docente_en_seccion = (
+        lambda _pid, sid: asig_primaria if sid == inst.otra_sec_id else inst.asig
+    )
+
+    resumen = servicio.obtener_resumen_siagie_docente(personal_id=uuid.uuid4())
+    t3 = resumen.trimestres[-1]
+    por_id = {s.seccion_id: s for s in t3.secciones}
+
+    assert por_id[str(inst.otra_sec_id)].asignatura == "Personal Social"
+    assert por_id[str(inst.sec_id)].asignatura == "Matemática"

@@ -420,6 +420,7 @@ class ServicioSeguimiento:
                 SeccionDocenteOut(
                     seccion_id=str(sec.id),
                     nombre=sec.nombre,
+                    asignatura=asig.nombre,
                     horario="Horario vigente",
                     aula=f"Aula {sec.nombre}",
                     tutor=sec.tutor_nombre,

@@ -66,6 +66,7 @@ class SeccionSiagieEstadoOut(BaseModel):
 
     seccion_id: str
     nombre: str
+    asignatura: str | None = None
     estudiantes_total: int
     competencias_confirmadas: int
     competencias_total: int
