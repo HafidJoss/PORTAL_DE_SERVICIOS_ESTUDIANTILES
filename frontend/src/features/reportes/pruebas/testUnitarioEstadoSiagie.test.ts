@@ -34,6 +34,6 @@ describe("estadoSiagie", () => {
 
   it("muestra la nota explicativa según el trimestre esté cerrado o en evaluación", () => {
     expect(obtenerNotaTrimestreSiagie(true)).toMatch(/Trimestre cerrado/i);
-    expect(obtenerNotaTrimestreSiagie(false)).toMatch(/cuatro competencias/i);
+    expect(obtenerNotaTrimestreSiagie(false)).toMatch(/todas las competencias/i);
   });
 });

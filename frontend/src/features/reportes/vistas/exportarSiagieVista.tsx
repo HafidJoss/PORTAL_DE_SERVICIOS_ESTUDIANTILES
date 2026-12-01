@@ -11,6 +11,10 @@ import { BannerPortada } from "../../../shared/componentes/bannerPortada";
 import { Boton } from "../../../shared/componentes/boton";
 import { EstadoVacio } from "../../../shared/componentes/estadoVacio";
 import { Tarjeta } from "../../../shared/componentes/tarjeta";
+import {
+  formatearCantidadEstudiantes,
+  obtenerSiglaSeccion,
+} from "../../../shared/utilidades/seccion";
 import { resolverDocenteId } from "../../../shared/utilidades/sesion";
 import {
   esSeccionListaSiagie,
@@ -233,15 +237,15 @@ export function ExportarSiagieVista({ usuario }: { usuario: UsuarioSesionOut }) 
                   flexShrink: 0,
                 }}
               >
-                {sec.seccion_id}
+                {obtenerSiglaSeccion(sec.nombre)}
               </span>
 
               <div style={{ flex: "1 1 210px", minWidth: 0 }}>
                 <div style={{ fontWeight: 600, fontSize: 14 }}>
-                  {datos.asignatura} · {sec.nombre}
+                  {sec.asignatura ?? datos.asignatura} · {sec.nombre}
                 </div>
                 <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
-                  {sec.estudiantes_total} estudiantes · {sec.competencias_confirmadas}/
+                  {formatearCantidadEstudiantes(sec.estudiantes_total)} · {sec.competencias_confirmadas}/
                   {sec.competencias_total} competencias confirmadas
                 </div>
               </div>

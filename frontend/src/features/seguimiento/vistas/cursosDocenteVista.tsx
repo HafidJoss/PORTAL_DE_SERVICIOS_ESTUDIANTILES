@@ -7,6 +7,10 @@ import { BannerPortada } from "../../../shared/componentes/bannerPortada";
 import { Boton } from "../../../shared/componentes/boton";
 import { EstadoVacio } from "../../../shared/componentes/estadoVacio";
 import { Tarjeta } from "../../../shared/componentes/tarjeta";
+import {
+  formatearCantidadEstudiantes,
+  obtenerSiglaSeccion,
+} from "../../../shared/utilidades/seccion";
 import { resolverDocenteId } from "../../../shared/utilidades/sesion";
 
 export function CursosDocenteVista({ usuario }: { usuario: UsuarioSesionOut }) {
@@ -118,11 +122,11 @@ export function CursosDocenteVista({ usuario }: { usuario: UsuarioSesionOut }) {
                 }}
               >
                 <span style={{ fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: 18 }}>
-                  {datos.asignatura_nombre} · {sec.nombre}
+                  {sec.asignatura ?? datos.asignatura_nombre} · {sec.nombre}
                 </span>
                 <span style={{ fontSize: 13, color: "#CBD5E1" }}>{sec.horario}</span>
                 <span style={{ fontSize: 13, color: "#E2E8F0", marginTop: "auto" }}>
-                  {sec.aula} · {sec.estudiantes_total} estudiantes
+                  {sec.aula} · {formatearCantidadEstudiantes(sec.estudiantes_total)}
                 </span>
               </button>
 
@@ -145,7 +149,7 @@ export function CursosDocenteVista({ usuario }: { usuario: UsuarioSesionOut }) {
                   justifyContent: "center",
                 }}
               >
-                {sec.seccion_id}
+                {obtenerSiglaSeccion(sec.nombre)}
               </span>
 
               <div

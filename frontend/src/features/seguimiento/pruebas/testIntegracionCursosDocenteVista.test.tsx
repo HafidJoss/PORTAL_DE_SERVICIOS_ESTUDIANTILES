@@ -29,26 +29,31 @@ const DOCENTE_DEMO: UsuarioSesionOut = {
   secciones_a_cargo: ["3.° A", "3.° B"],
 };
 
+const UUID_3A = "27364030-3410-4953-a280-0c466af351a0";
+const UUID_3B = "c355bd60-b400-4d3a-9cdb-7e74581e2f50";
+
 const SECCIONES_DEMO: ListaSeccionesDocenteOut = {
-  asignatura_nombre: "Matemática",
+  asignatura_nombre: "Personal Social",
   nivel_educativo: "Secundaria",
   anio_escolar: 2026,
-  total_estudiantes: 62,
+  total_estudiantes: 31,
   secciones: [
     {
-      seccion_id: "3A",
+      seccion_id: UUID_3A,
       nombre: "3.° A",
+      asignatura: "Matemática",
       horario: "Lun · Mar · Jue",
       aula: "Aula 12",
       tutor: "Prof. Edwin Pariona",
-      estudiantes_total: 32,
+      estudiantes_total: 1,
       competencias_confirmadas: 4,
       competencias_total: 4,
       notas_pendientes: [],
     },
     {
-      seccion_id: "3B",
+      seccion_id: UUID_3B,
       nombre: "3.° B",
+      asignatura: "Personal Social",
       horario: "Lun · Mié · Vie",
       aula: "Aula 14",
       tutor: "Prof. Rosa Cárdenas",
@@ -97,7 +102,10 @@ describe("CursosDocenteVista", () => {
       expect(screen.getByText("Matemática · 3.° A")).toBeInTheDocument();
     });
 
-    expect(screen.getByText("Matemática · 3.° B")).toBeInTheDocument();
+    expect(screen.getByText("Personal Social · 3.° B")).toBeInTheDocument();
+    expect(screen.getByText("3A")).toBeInTheDocument();
+    expect(screen.queryByText(UUID_3A)).not.toBeInTheDocument();
+    expect(screen.getByText("Aula 12 · 1 estudiante")).toBeInTheDocument();
     expect(screen.getByText("Todo calificado.")).toBeInTheDocument();
     expect(screen.getByText("Clase: Pendiente y razón de cambio")).toBeInTheDocument();
     expect(screen.getByText("Cierre: 4/4 competencias confirmadas")).toBeInTheDocument();

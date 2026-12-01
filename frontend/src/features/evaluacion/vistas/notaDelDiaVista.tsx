@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import {
@@ -12,6 +12,7 @@ import type {
   SesionClaseOut,
   UsuarioSesionOut,
 } from "../../../api/generated/model";
+import { useListarSeccionesDocenteApiV1SeguimientoDocentesDocenteIdCursosGet } from "../../../api/generated/seguimiento/seguimiento";
 import { BannerPortada } from "../../../shared/componentes/bannerPortada";
 import { Boton } from "../../../shared/componentes/boton";
 import { EstadoVacio } from "../../../shared/componentes/estadoVacio";
@@ -32,21 +33,11 @@ import {
   serializarRegistroAuxiliarCsv,
 } from "../utilidades/exportadorCsvAuxiliar";
 
-const SECCIONES_DISPONIBLES = [
-  { id: "3A", nombre: "3.° A" },
-  { id: "3B", nombre: "3.° B" },
-  { id: "4A", nombre: "4.° A" },
-  { id: "4C", nombre: "4.° C" },
-] as const;
-
 export function NotaDelDiaVista({ usuario }: { usuario: UsuarioSesionOut }) {
   const [searchParams] = useSearchParams();
   const seccionParam = searchParams.get("seccion");
-  const seccionInicial = SECCIONES_DISPONIBLES.some((s) => s.id === seccionParam)
-    ? (seccionParam as string)
-    : "4A";
 
-  const [seccionId, setSeccionId] = useState(seccionInicial);
+  const [seccionSeleccionada, setSeccionSeleccionada] = useState("");
   const [sesionesLocales, setSesionesLocales] = useState<SesionClaseOut[]>([]);
   const [sesionActivaId, setSesionActivaId] = useState<string>("");
   const [nuevaAbierta, setNuevaAbierta] = useState(false);
@@ -54,11 +45,34 @@ export function NotaDelDiaVista({ usuario }: { usuario: UsuarioSesionOut }) {
   const [avisoOk, setAvisoOk] = useState("");
 
   const docenteId = resolverDocenteId(usuario);
+  const consultaSecciones =
+    useListarSeccionesDocenteApiV1SeguimientoDocentesDocenteIdCursosGet(docenteId, {
+      query: { enabled: Boolean(docenteId) },
+    });
+
+  const seccionesDisponibles = useMemo(
+    () => (consultaSecciones.data?.status === 200 ? consultaSecciones.data.data.secciones : []),
+    [consultaSecciones.data],
+  );
+
+  const seccionId = useMemo(() => {
+    if (
+      seccionSeleccionada &&
+      seccionesDisponibles.some((s) => s.seccion_id === seccionSeleccionada)
+    ) {
+      return seccionSeleccionada;
+    }
+    if (seccionParam && seccionesDisponibles.some((s) => s.seccion_id === seccionParam)) {
+      return seccionParam;
+    }
+    return seccionesDisponibles[0]?.seccion_id ?? "";
+  }, [seccionSeleccionada, seccionParam, seccionesDisponibles]);
+
   const consulta =
     useObtenerPanelEvaluacionSeccionApiV1EvaluacionDocentesDocenteIdSeccionesSeccionIdClasesGet(
       docenteId,
       seccionId,
-      { query: { enabled: Boolean(docenteId) } },
+      { query: { enabled: Boolean(docenteId && seccionId) } },
     );
 
   const mutCrearSesion =
@@ -85,6 +99,39 @@ export function NotaDelDiaVista({ usuario }: { usuario: UsuarioSesionOut }) {
       <EstadoVacio
         titulo="Vista exclusiva del perfil docente"
         descripcion="Tu sesión actual no tiene un perfil docente asignado."
+      />
+    );
+  }
+
+  if (consultaSecciones.isLoading) {
+    return (
+      <Tarjeta>
+        <p style={{ margin: 0, color: "var(--text-muted)" }}>
+          Cargando secciones asignadas...
+        </p>
+      </Tarjeta>
+    );
+  }
+
+  if (consultaSecciones.isError || consultaSecciones.data?.status !== 200) {
+    return (
+      <EstadoVacio
+        titulo="No se pudo cargar la Nota del día"
+        descripcion="Ocurrió un problema al consultar tus secciones asignadas."
+        accion={
+          <Boton type="button" onClick={() => void consultaSecciones.refetch()}>
+            Reintentar
+          </Boton>
+        }
+      />
+    );
+  }
+
+  if (seccionesDisponibles.length === 0) {
+    return (
+      <EstadoVacio
+        titulo="Sin secciones asignadas"
+        descripcion="Aún no tienes secciones vinculadas en el año escolar vigente para registrar notas del día."
       />
     );
   }
@@ -210,13 +257,13 @@ export function NotaDelDiaVista({ usuario }: { usuario: UsuarioSesionOut }) {
       />
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        {SECCIONES_DISPONIBLES.map((sec) => {
-          const activa = sec.id === seccionId;
+        {seccionesDisponibles.map((sec) => {
+          const activa = sec.seccion_id === seccionId;
           return (
             <button
-              key={sec.id}
+              key={sec.seccion_id}
               type="button"
-              onClick={() => setSeccionId(sec.id)}
+              onClick={() => setSeccionSeleccionada(sec.seccion_id)}
               style={{
                 height: 36,
                 padding: "0 16px",
@@ -310,6 +357,16 @@ export function NotaDelDiaVista({ usuario }: { usuario: UsuarioSesionOut }) {
           onGuardarBorrador={(sesId) => persistirNotas(sesId, false)}
           onPublicarSesion={(sesId) => persistirNotas(sesId, true)}
           onDescargarCsv={descargarFichaCsv}
+        />
+      ) : !nuevaAbierta ? (
+        <EstadoVacio
+          titulo="Aún no hay sesiones registradas en esta sección"
+          descripcion="Crea una nueva clase para capturar los criterios K1..K4 y calcular la nota del día."
+          accion={
+            <Boton type="button" onClick={() => setNuevaAbierta(true)}>
+              <Plus size={15} /> Crear primera clase
+            </Boton>
+          }
         />
       ) : null}
     </div>

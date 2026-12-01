@@ -28,8 +28,11 @@ const DOCENTE_DEMO: UsuarioSesionOut = {
   secciones_a_cargo: ["3A", "3B"],
 };
 
+const UUID_3A = "27364030-3410-4953-a280-0c466af351a0";
+const UUID_3B = "c355bd60-b400-4d3a-9cdb-7e74581e2f50";
+
 const RESUMEN_DEMO: ResumenSiagieDocenteOut = {
-  asignatura: "Matemática",
+  asignatura: "Personal Social",
   trimestres: [
     {
       trimestre_id: 2,
@@ -37,16 +40,18 @@ const RESUMEN_DEMO: ResumenSiagieDocenteOut = {
       cerrado: true,
       secciones: [
         {
-          seccion_id: "3A",
+          seccion_id: UUID_3A,
           nombre: "3.° A",
-          estudiantes_total: 32,
-          competencias_confirmadas: 4,
-          competencias_total: 4,
+          asignatura: "Matemática",
+          estudiantes_total: 1,
+          competencias_confirmadas: 2,
+          competencias_total: 2,
           listo_para_exportar: true,
         },
         {
-          seccion_id: "3B",
+          seccion_id: UUID_3B,
           nombre: "3.° B",
+          asignatura: "Personal Social",
           estudiantes_total: 30,
           competencias_confirmadas: 4,
           competencias_total: 4,
@@ -60,16 +65,18 @@ const RESUMEN_DEMO: ResumenSiagieDocenteOut = {
       cerrado: false,
       secciones: [
         {
-          seccion_id: "3A",
+          seccion_id: UUID_3A,
           nombre: "3.° A",
-          estudiantes_total: 32,
-          competencias_confirmadas: 4,
-          competencias_total: 4,
+          asignatura: "Matemática",
+          estudiantes_total: 1,
+          competencias_confirmadas: 2,
+          competencias_total: 2,
           listo_para_exportar: true,
         },
         {
-          seccion_id: "3B",
+          seccion_id: UUID_3B,
           nombre: "3.° B",
+          asignatura: "Personal Social",
           estudiantes_total: 30,
           competencias_confirmadas: 0,
           competencias_total: 4,
@@ -110,7 +117,7 @@ describe("ExportarSiagieVista", () => {
         HttpResponse.json(RESUMEN_DEMO),
       ),
       http.post(
-        "*/api/v1/reportes/docentes/doc-demo-1/siagie/3A/descarga",
+        `*/api/v1/reportes/docentes/doc-demo-1/siagie/${UUID_3A}/descarga`,
         async ({ request }) => {
           const body = (await request.json()) as { formato: string };
           return HttpResponse.json({
@@ -130,6 +137,10 @@ describe("ExportarSiagieVista", () => {
     await waitFor(() => {
       expect(screen.getByText("Matemática · 3.° A")).toBeInTheDocument();
     });
+    expect(screen.getByText("Personal Social · 3.° B")).toBeInTheDocument();
+    expect(screen.getByText("3A")).toBeInTheDocument();
+    expect(screen.queryByText(UUID_3A)).not.toBeInTheDocument();
+    expect(screen.getByText(/1 estudiante · 2\/2 competencias confirmadas/)).toBeInTheDocument();
     expect(screen.getByText("Listo para exportar")).toBeInTheDocument();
     expect(screen.getByText("Faltan 4 competencias")).toBeInTheDocument();
 
@@ -166,7 +177,7 @@ describe("ExportarSiagieVista", () => {
         }
         return HttpResponse.json(RESUMEN_DEMO);
       }),
-      http.post("*/api/v1/reportes/docentes/doc-demo-1/siagie/3A/descarga", () =>
+      http.post(`*/api/v1/reportes/docentes/doc-demo-1/siagie/${UUID_3A}/descarga`, () =>
         HttpResponse.json(
           { type: "about:blank", title: "Incompleto", status: 400, detail: "Faltan competencias" },
           { status: 400 },

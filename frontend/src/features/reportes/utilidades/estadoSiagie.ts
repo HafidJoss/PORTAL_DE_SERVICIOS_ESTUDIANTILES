@@ -17,5 +17,5 @@ export function obtenerNotaTrimestreSiagie(cerrado: boolean): string {
   if (cerrado) {
     return "Trimestre cerrado. Puedes volver a descargar la plantilla Excel SIAGIE o el Acta preliminar.";
   }
-  return "Solo se habilita la descarga cuando las cuatro competencias tienen nivel confirmado en el cierre.";
+  return "Solo se habilita la descarga cuando todas las competencias tienen nivel confirmado en el cierre.";
 }
