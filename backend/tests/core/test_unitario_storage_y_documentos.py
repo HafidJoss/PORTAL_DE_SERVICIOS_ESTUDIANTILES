@@ -12,7 +12,7 @@ import pytest
 from app.core.config import Configuracion
 from app.core.excel import FilaEstudianteExcel, generar_acta_excel, generar_excel_siagie
 from app.core.pdf import DatosLibretaPdf, renderizar_acta_pdf, renderizar_libreta_pdf
-from app.core.storage import AlmacenamientoLocal, TTL_URL_FIRMADA_SEGUNDOS
+from app.core.storage import TTL_URL_FIRMADA_SEGUNDOS, AlmacenamientoGCS, AlmacenamientoLocal
 from app.core.tareas import EncoladorLocal, ErrorAutenticacionTarea, verificar_token_tarea_interna
 
 
@@ -127,3 +127,73 @@ def test_encolador_local_es_idempotente_y_verifica_token_interno_y_oidc():
             configuracion=cfg_cloud,
             verificador_oidc=lambda tok, aud: {"iss": "https://otro.ejemplo", "aud": aud},
         )
+
+
+class _BlobFalso:
+    def __init__(self) -> None:
+        self.argumentos_firma: dict = {}
+
+    def generate_signed_url(self, **kwargs):
+        self.argumentos_firma = kwargs
+        return "https://storage.googleapis.com/bucket/objeto?X-Goog-Signature=abc"
+
+
+class _BucketFalso:
+    def __init__(self) -> None:
+        self.blob_creado = _BlobFalso()
+
+    def blob(self, ruta_objeto: str) -> _BlobFalso:
+        return self.blob_creado
+
+
+class _CredencialesCloudRunFalsas:
+    """Credenciales del metadata server: sin clave privada, solo token de acceso."""
+
+    service_account_email = "portal-api@portal-mariscal-prod.iam.gserviceaccount.com"
+
+    def __init__(self) -> None:
+        self.token = None
+
+    def refresh(self, request) -> None:
+        self.token = "token-acceso-falso"
+
+
+def test_almacenamiento_gcs_firma_via_iam_cuando_las_credenciales_no_tienen_clave_privada():
+    bucket = _BucketFalso()
+    credenciales = _CredencialesCloudRunFalsas()
+    storage = AlmacenamientoGCS(bucket="portal-documentos", proveedor_credenciales=lambda: credenciales)
+    storage._obtener_bucket = lambda: bucket  # type: ignore[method-assign]
+
+    firmada = storage.generar_url_firmada("libretas/abc.pdf", nombre_descarga="libreta_t1.pdf")
+
+    argumentos = bucket.blob_creado.argumentos_firma
+    assert argumentos["service_account_email"] == credenciales.service_account_email
+    assert argumentos["access_token"] == "token-acceso-falso"
+    assert argumentos["version"] == "v4"
+    assert firmada.expira_en_segundos == TTL_URL_FIRMADA_SEGUNDOS
+
+
+def test_almacenamiento_gcs_firma_localmente_cuando_las_credenciales_tienen_clave_privada():
+    from google.auth.credentials import Signing
+
+    class _CredencialesConClave(Signing):
+        def sign_bytes(self, message):
+            return b"firma"
+
+        @property
+        def signer_email(self):
+            return "cuenta@ejemplo.iam.gserviceaccount.com"
+
+        @property
+        def signer(self):
+            return None
+
+    bucket = _BucketFalso()
+    storage = AlmacenamientoGCS(bucket="portal-documentos", proveedor_credenciales=_CredencialesConClave)
+    storage._obtener_bucket = lambda: bucket  # type: ignore[method-assign]
+
+    storage.generar_url_firmada("libretas/abc.pdf", nombre_descarga="libreta_t1.pdf")
+
+    argumentos = bucket.blob_creado.argumentos_firma
+    assert "service_account_email" not in argumentos
+    assert "access_token" not in argumentos

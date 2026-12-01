@@ -3,9 +3,10 @@
 import hashlib
 import hmac
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 from urllib.parse import quote
 
 from .config import Configuracion, obtener_configuracion
@@ -99,11 +100,33 @@ class AlmacenamientoLocal:
         return hmac.compare_digest(esperada, firma)
 
 
+def _credenciales_por_defecto() -> Any:
+    import google.auth  # type: ignore[import-untyped]
+
+    credenciales, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+    return credenciales
+
+
 class AlmacenamientoGCS:
     """Adaptador productivo sobre Google Cloud Storage privado con Signed URLs v4 (ADR-002)."""
 
-    def __init__(self, *, bucket: str) -> None:
+    def __init__(self, *, bucket: str, proveedor_credenciales: Callable[[], Any] | None = None) -> None:
         self._bucket_nombre = bucket
+        self._proveedor_credenciales = proveedor_credenciales or _credenciales_por_defecto
+
+    def _parametros_firma(self) -> dict[str, str]:
+        """En Cloud Run no hay clave privada: la firma v4 se delega a IAM signBlob con un token de acceso."""
+        from google.auth.credentials import Signing  # type: ignore[import-untyped]
+        from google.auth.transport import requests as google_requests  # type: ignore[import-untyped]
+
+        credenciales = self._proveedor_credenciales()
+        if isinstance(credenciales, Signing):
+            return {}
+        credenciales.refresh(google_requests.Request())
+        return {
+            "service_account_email": credenciales.service_account_email,
+            "access_token": credenciales.token,
+        }
 
     def _obtener_bucket(self):
         from google.cloud import storage  # type: ignore[import-untyped]
@@ -132,6 +155,7 @@ class AlmacenamientoGCS:
             expiration=timedelta(seconds=ttl),
             method="GET",
             response_disposition=f'attachment; filename="{nombre_descarga}"',
+            **self._parametros_firma(),
         )
         return UrlFirmada(url=url, expira_en_segundos=ttl, expira_unix=int(time.time()) + ttl)
 
