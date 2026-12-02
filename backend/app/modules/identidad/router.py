@@ -33,6 +33,13 @@ _RESPUESTAS_INGRESO = {
     429: {"model": ProblemDetail, "description": "Demasiados intentos fallidos"},
 }
 
+# Descripciones explícitas: sin ellas FastAPI usa la frase de http.HTTPStatus, que cambia entre
+# versiones de Python (422 es "Unprocessable Entity" en 3.12 y "Unprocessable Content" desde 3.13).
+_RESPUESTAS_ACTIVACION = {
+    422: {"model": ProblemDetail, "description": "Código de activación o datos inválidos"},
+    429: {"model": ProblemDetail, "description": "Demasiados intentos fallidos"},
+}
+
 
 @router.post("/login", response_model=SesionOut, responses=_RESPUESTAS_INGRESO)
 def iniciar_sesion(
@@ -51,7 +58,7 @@ def iniciar_sesion(
     return SesionOut(autenticado=True, usuario=servicio.obtener_perfil(emitida.usuario_id))
 
 
-@router.post("/activar", response_model=ActivacionOut, responses={422: {"model": ProblemDetail}, 429: {"model": ProblemDetail}})
+@router.post("/activar", response_model=ActivacionOut, responses=_RESPUESTAS_ACTIVACION)
 def activar_cuenta(
     datos: ActivacionIn,
     request: Request,
