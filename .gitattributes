@@ -8,6 +8,10 @@ Dockerfile text eol=lf
 *.yaml text eol=lf
 *.py text eol=lf
 
+# La documentación se trabaja en CRLF; así también queda en CRLF en el runner Linux del CI,
+# donde la auditoría de fase (cierre-fase-tdd) lo verifica.
+*.md text eol=crlf
+
 # Binarios
 *.png binary
 *.jpg binary

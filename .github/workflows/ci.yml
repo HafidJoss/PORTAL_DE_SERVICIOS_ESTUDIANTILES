@@ -39,6 +39,17 @@ jobs:
       - name: Instalar dependencias de desarrollo del backend
         run: pip install -e "./backend[dev]"
 
+      # La migración inicial concede permisos a portalApp solo si el rol ya existe (ADR-005);
+      # debe crearse antes de migrar, como hace scripts/initdb/01_roles.sql en local.
+      - name: Crear rol operativo de la aplicación
+        run: |
+          python - <<'EOF'
+          import sqlalchemy as sa
+          motor = sa.create_engine("postgresql+psycopg://portalMigrador:portalMigrador@localhost:5432/portal", isolation_level="AUTOCOMMIT")
+          with motor.connect() as conexion:
+              conexion.execute(sa.text("""CREATE ROLE "portalApp" LOGIN PASSWORD 'portalApp'"""))
+          EOF
+
       - name: Aplicar migraciones Alembic
         working-directory: backend
         run: alembic upgrade head
