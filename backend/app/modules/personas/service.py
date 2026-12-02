@@ -19,7 +19,6 @@ from app.modules.identidad.service import ResumenCuenta, UsuarioAutenticado
 
 from . import reglas
 from .exceptions import (
-    CuentaDuplicadaError,
     CuentaPersonaNoEncontradaError,
     PermisoCuentaDenegadoError,
 )
@@ -202,7 +201,9 @@ class ServicioPersonas:
             entidad_id=persona.id,
         )
         cuenta = self._presentar_por_id(persona.id, codigo=codigo)
-        return CuentaCodigoGeneradoOut(cuenta=cuenta, codigo_activacion=codigo, mensaje=f"Cuenta creada. Código de activación: {codigo}")
+        return CuentaCodigoGeneradoOut(
+            cuenta=cuenta, codigo_activacion=codigo, mensaje=f"Cuenta creada. Código de activación: {codigo}"
+        )
 
     def editar(
         self, actor: UsuarioAutenticado, persona_id: uuid.UUID, *, nombre: str, dni: str, rol: str, ip: str
@@ -275,9 +276,13 @@ class ServicioPersonas:
             entidad_id=persona.id,
         )
         cuenta = self._presentar_por_id(persona.id, codigo=codigo)
-        return CuentaCodigoGeneradoOut(cuenta=cuenta, codigo_activacion=codigo, mensaje=f"Código generado para {_nombre(persona)}: {codigo}")
+        return CuentaCodigoGeneradoOut(
+            cuenta=cuenta, codigo_activacion=codigo, mensaje=f"Código generado para {_nombre(persona)}: {codigo}"
+        )
 
-    def cambiar_estado(self, actor: UsuarioAutenticado, persona_id: uuid.UUID, estado: str, *, ip: str) -> CuentaPersonaOut:
+    def cambiar_estado(
+        self, actor: UsuarioAutenticado, persona_id: uuid.UUID, estado: str, *, ip: str
+    ) -> CuentaPersonaOut:
         persona, resumen = self._cuenta(persona_id)
         rol = etiqueta_rol(resumen.rol)
         reglas.validar_cuenta_modificable(rol)
@@ -307,7 +312,11 @@ class ServicioPersonas:
 
     def _cuenta(self, persona_id: uuid.UUID) -> tuple[Any, ResumenCuenta]:
         persona = self._repo.obtener(persona_id)
-        resumen = self._identidad.resumen_cuentas([persona.usuarioId]).get(persona.usuarioId) if persona and persona.usuarioId else None
+        resumen = (
+            self._identidad.resumen_cuentas([persona.usuarioId]).get(persona.usuarioId)
+            if persona and persona.usuarioId
+            else None
+        )
         if persona is None or resumen is None:
             raise CuentaPersonaNoEncontradaError("No existe la cuenta solicitada.")
         return persona, resumen
@@ -444,7 +453,9 @@ class DirectorioPersonasBD:
             codigo_estudiante=estudiante.codigoSiagie if estudiante else None,
             personal_id=personal.id if personal else None,
             hijos=[
-                HijoPerfil(estudiante_id=hijo.id, codigo=hijo.codigoSiagie, nombres=datos.nombres, apellidos=datos.apellidos)
+                HijoPerfil(
+                    estudiante_id=hijo.id, codigo=hijo.codigoSiagie, nombres=datos.nombres, apellidos=datos.apellidos
+                )
                 for hijo, datos in repositorio.hijos_de_apoderado(persona.id)
             ],
         )

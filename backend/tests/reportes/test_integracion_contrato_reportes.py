@@ -1,7 +1,7 @@
 # Spec: plataforma-web · Requirement: Endpoint de verificación de salud y contratos OpenAPI (RC03, AC06)
-# Spec: reportes · Requirement: Generación asíncrona e idempotente de libretas PDF en Cloud Storage privado (RF15, RF27, RF28, RF30, ADR-002, ADR-003, ADR-009)
-# Spec: reportes · Requirement: Exportación de calificaciones SIAGIE y actas según alcance del rol (RF16, RC06, AC04, RF29)
-# Spec: reportes · Requirement: Consulta y descarga temporal firmada de libreta multi-hijo para el apoderado (RF15, RF27, RF28, RC05, DA05)
+# Spec: reportes · Requirement: Generación asíncrona e idempotente de libretas PDF en Cloud Storage privado (RF15, RF27, RF28, RF30, ADR-002, ADR-003, ADR-009)  # noqa: E501
+# Spec: reportes · Requirement: Exportación de calificaciones SIAGIE y actas según alcance del rol (RF16, RC06, AC04, RF29)  # noqa: E501
+# Spec: reportes · Requirement: Consulta y descarga temporal firmada de libreta multi-hijo para el apoderado (RF15, RF27, RF28, RC05, DA05)  # noqa: E501
 """Pruebas de integración HTTP de reportes y worker interno con almacenamiento local temporal."""
 
 import logging
@@ -34,10 +34,22 @@ def _escenario_http(tmp_path):
     est2 = EstudianteActivoSeccion(uuid.uuid4(), "Sofía Quispe Huamán", "78120046", "05123487210187")
     niveles = {
         (inst.sec_id, inst.t1.id): [
-            {"estudiante_id": est1.estudiante_id, "competencia_id": inst.comp1_id, "nivel": "A", "conclusion": "", "confirmado": True}
+            {
+                "estudiante_id": est1.estudiante_id,
+                "competencia_id": inst.comp1_id,
+                "nivel": "A",
+                "conclusion": "",
+                "confirmado": True,
+            }
         ],
         (inst.sec_id, inst.t2.id): [
-            {"estudiante_id": est1.estudiante_id, "competencia_id": inst.comp1_id, "nivel": "AD", "conclusion": "Destacado.", "confirmado": True}
+            {
+                "estudiante_id": est1.estudiante_id,
+                "competencia_id": inst.comp1_id,
+                "nivel": "AD",
+                "conclusion": "Destacado.",
+                "confirmado": True,
+            }
         ],
         (inst.sec_id, inst.t3.id): [],
     }
@@ -106,8 +118,14 @@ def test_worker_interno_libretas_descarga_firmada_y_logs_portal_accesos(tmp_path
     # Apoderado: acceso válido a hijo propio y 403 DA05 a estudiante ajeno
     apo_id = str(uuid.uuid4())
     cli_apo = crear_cliente(_app_para("apoderado", servicio, apo_id=apo_id, hijos={str(est1.estudiante_id)}))
-    assert cli_apo.get(f"/api/v1/reportes/estudiantes/{est1.estudiante_id}/libretas?apoderado_id={apo_id}").status_code == 200
-    assert cli_apo.get(f"/api/v1/reportes/estudiantes/{est2.estudiante_id}/libretas?apoderado_id={apo_id}").status_code == 403
+    assert (
+        cli_apo.get(f"/api/v1/reportes/estudiantes/{est1.estudiante_id}/libretas?apoderado_id={apo_id}").status_code
+        == 200
+    )
+    assert (
+        cli_apo.get(f"/api/v1/reportes/estudiantes/{est2.estudiante_id}/libretas?apoderado_id={apo_id}").status_code
+        == 403
+    )
 
 
 def test_reportes_exportacion_docente_e_institucional_alcance_y_409(tmp_path):

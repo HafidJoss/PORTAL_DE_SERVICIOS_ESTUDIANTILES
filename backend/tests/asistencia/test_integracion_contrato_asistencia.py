@@ -1,5 +1,5 @@
 # Spec: plataforma-web · Requirement: Endpoint de verificación de salud y contratos OpenAPI (RC03, AC06)
-# Spec: asistencia · Requirement: Consulta multi-hijo de asistencia mensual y envío de justificaciones escritas del apoderado (RF20, HU16, DA05, RC08)
+# Spec: asistencia · Requirement: Consulta multi-hijo de asistencia mensual y envío de justificaciones escritas del apoderado (RF20, HU16, DA05, RC08)  # noqa: E501
 import uuid
 from datetime import date
 
@@ -32,7 +32,12 @@ def _app_contrato_asistencia(rol: str):
     aux_id = uuid.uuid4()
     repo = _RepoAsistenciaFalso()
     repo.guardar_registro_diario(
-        estudiante_id=EST_1, seccion_id=sec_3b, fecha=date(2026, 11, 2), codigo="p", registrado_por_id=aux_id, observacion=None
+        estudiante_id=EST_1,
+        seccion_id=sec_3b,
+        fecha=date(2026, 11, 2),
+        codigo="p",
+        registrado_por_id=aux_id,
+        observacion=None,
     )
     reg_t1 = repo.guardar_registro_diario(
         estudiante_id=EST_1,

@@ -1,5 +1,5 @@
-# Spec: evaluacion · Requirement: Motor CNEB de mediana cualitativa y conclusiones descriptivas en servidor (RF07, RF08, RF22)
-# Spec: evaluacion · Requirement: Cierre de trimestre, cierre anual y cálculo de situación final (RF05, RF08, RF28, ADR-009)
+# Spec: evaluacion · Requirement: Motor CNEB de mediana cualitativa y conclusiones descriptivas en servidor (RF07, RF08, RF22)  # noqa: E501
+# Spec: evaluacion · Requirement: Cierre de trimestre, cierre anual y cálculo de situación final (RF05, RF08, RF28, ADR-009)  # noqa: E501
 """Pruebas unitarias puras del motor CNEB bajo patrón Strategy en evaluacion/reglas.py."""
 
 import uuid

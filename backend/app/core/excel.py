@@ -51,7 +51,8 @@ def _construir_xlsx_ooxml(nombre_hoja: str, encabezados: list[str], filas: list[
     rels_xml = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
+        '<Relationship Id="rId1" '
+        'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
         'Target="xl/workbook.xml"/>'
         "</Relationships>"
     )
@@ -88,7 +89,16 @@ class PlantillaSiagieAdapter:
     """Adapter desacoplado de la plantilla SIAGIE (bloqueo contractual RC06)."""
 
     def generar(self, *, titulo_hoja: str, seccion: str, trimestre: str, filas: Iterable[FilaEstudianteExcel]) -> bytes:
-        encabezados = ["Sección", "Trimestre", "Código SIAGIE", "Estudiante", "Área", "Competencia", "Nivel", "Conclusión"]
+        encabezados = [
+            "Sección",
+            "Trimestre",
+            "Código SIAGIE",
+            "Estudiante",
+            "Área",
+            "Competencia",
+            "Nivel",
+            "Conclusión",
+        ]
         datos_filas = [
             [seccion, trimestre, f.codigo_siagie, f.estudiante, f.area, f.competencia, f.nivel, f.conclusion]
             for f in filas

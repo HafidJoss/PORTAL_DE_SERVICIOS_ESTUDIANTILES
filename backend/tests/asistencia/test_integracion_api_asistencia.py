@@ -1,6 +1,6 @@
 # Spec: asistencia · Requirement: Registro diario de asistencia por sección para el Auxiliar (RF19, HU11, AC04, AC07)
-# Spec: asistencia · Requirement: Revisión y resolución de justificaciones escritas por el Auxiliar (RF19, RF20, RF18, AC04)
-# Spec: asistencia · Requirement: Consulta multi-hijo de asistencia mensual y envío de justificaciones escritas del apoderado (RF20, HU16, DA05, RC08)
+# Spec: asistencia · Requirement: Revisión y resolución de justificaciones escritas por el Auxiliar (RF19, RF20, RF18, AC04)  # noqa: E501
+# Spec: asistencia · Requirement: Consulta multi-hijo de asistencia mensual y envío de justificaciones escritas del apoderado (RF20, HU16, DA05, RC08)  # noqa: E501
 """Pruebas de integración HTTP (contrato en memoria y PostgreSQL 16 real) del módulo de asistencia."""
 
 import uuid
@@ -9,7 +9,6 @@ from datetime import date
 import pytest
 from sqlalchemy import select
 
-from app.core.directorio import PerfilPersona
 from app.core.ocupacion import ContextoEstudiante
 from app.core.pertenencia import obtener_verificador_pertenencia, verificador_desde_mapa
 from app.modules.asistencia.dependencies import (
@@ -34,7 +33,9 @@ from tests.conftest import crear_app_prueba, crear_cliente, iniciar_sesion
 from tests.fabricas import CONTRASENA_PRUEBA, crear_cuenta, vincular_apoderado
 
 
-def _app_asistencia_en_memoria(*, rol: str, seccion_id: uuid.UUID, seccion_autorizada: uuid.UUID, repo, auditoria, est1, est2):
+def _app_asistencia_en_memoria(
+    *, rol: str, seccion_id: uuid.UUID, seccion_autorizada: uuid.UUID, repo, auditoria, est1, est2
+):
     app = crear_app_prueba(rol=rol)
     personal_id = uuid.uuid4()
     servicio = ServicioAsistencia(
@@ -76,7 +77,13 @@ def test_api_flujo_completo_auxiliar_y_apoderado_con_auditoria_y_bloqueos():
     auditoria = _AuditoriaFalsa()
 
     app_aux = _app_asistencia_en_memoria(
-        rol="auxiliar", seccion_id=sec_id, seccion_autorizada=sec_id, repo=repo, auditoria=auditoria, est1=est1, est2=est2
+        rol="auxiliar",
+        seccion_id=sec_id,
+        seccion_autorizada=sec_id,
+        repo=repo,
+        auditoria=auditoria,
+        est1=est1,
+        est2=est2,
     )
     cli_aux = crear_cliente(app_aux)
 
@@ -100,7 +107,10 @@ def test_api_flujo_completo_auxiliar_y_apoderado_con_auditoria_y_bloqueos():
     assert reg_ok.json()["registrados"] == 2
 
     # 2. Rechazos 403 (sección no asignada) y 422 (código inválido o estudiante ajeno)
-    assert cli_aux.get(f"/api/v1/asistencia/secciones/{otra_sec_id}/diaria", params={"fecha": "2026-11-10"}).status_code == 403
+    assert (
+        cli_aux.get(f"/api/v1/asistencia/secciones/{otra_sec_id}/diaria", params={"fecha": "2026-11-10"}).status_code
+        == 403
+    )
     assert (
         cli_aux.put(
             f"/api/v1/asistencia/secciones/{sec_id}/diaria",
@@ -118,17 +128,30 @@ def test_api_flujo_completo_auxiliar_y_apoderado_con_auditoria_y_bloqueos():
 
     # 3. Apoderado consulta mes y envía justificación; bloqueado en hijo ajeno (DA05)
     app_apo = _app_asistencia_en_memoria(
-        rol="apoderado", seccion_id=sec_id, seccion_autorizada=sec_id, repo=repo, auditoria=auditoria, est1=est1, est2=est2
+        rol="apoderado",
+        seccion_id=sec_id,
+        seccion_autorizada=sec_id,
+        repo=repo,
+        auditoria=auditoria,
+        est1=est1,
+        est2=est2,
     )
     app_apo.dependency_overrides[obtener_verificador_pertenencia] = lambda: verificador_desde_mapa(
         {apo_id: {str(est1.estudiante_id)}}
     )
     cli_apo = crear_cliente(app_apo)
 
-    mes_est1 = cli_apo.get(f"/api/v1/asistencia/estudiantes/{est1.estudiante_id}?mes=11&anio=2026&apoderado_id={apo_id}")
+    mes_est1 = cli_apo.get(
+        f"/api/v1/asistencia/estudiantes/{est1.estudiante_id}?mes=11&anio=2026&apoderado_id={apo_id}"
+    )
     assert mes_est1.status_code == 200
     inc_id = mes_est1.json()["incidencias"][0]["id"]
-    assert cli_apo.get(f"/api/v1/asistencia/estudiantes/{est2.estudiante_id}?mes=11&anio=2026&apoderado_id={apo_id}").status_code == 403
+    assert (
+        cli_apo.get(
+            f"/api/v1/asistencia/estudiantes/{est2.estudiante_id}?mes=11&anio=2026&apoderado_id={apo_id}"
+        ).status_code
+        == 403
+    )
 
     enviada = cli_apo.post(
         f"/api/v1/asistencia/apoderados/{apo_id}/hijos/{est1.estudiante_id}/justificaciones",
@@ -177,7 +200,7 @@ def test_api_endpoints_auxiliar_rechazan_403_a_otros_roles(rol_no_auxiliar: str)
 @pytest.mark.integracion
 def test_bd_auxiliar_registra_asistencia_resuelve_justificacion_y_audita(app_bd, sesion_bd):
     aux = crear_cuenta(sesion_bd, rol="auxiliar", documento="20045671", nombres="Héctor", apellidos="Palomino Ayala")
-    otro_aux = crear_cuenta(sesion_bd, rol="auxiliar", documento="20045672", nombres="Raúl", apellidos="Quispe")
+    crear_cuenta(sesion_bd, rol="auxiliar", documento="20045672", nombres="Raúl", apellidos="Quispe")
     apo = crear_cuenta(sesion_bd, rol="apoderado", documento="40871256", nombres="Rosa", apellidos="Huamán Ccori")
     est = crear_cuenta(
         sesion_bd,
@@ -196,7 +219,9 @@ def test_bd_auxiliar_registra_asistencia_resuelve_justificacion_y_audita(app_bd,
     sesion_bd.add(seccion)
     sesion_bd.flush()
     sesion_bd.add(
-        Matricula(estudianteId=est.estudiante.id, anioLectivoId=anio.id, seccionId=seccion.id, nivel="secundaria", grado=3)
+        Matricula(
+            estudianteId=est.estudiante.id, anioLectivoId=anio.id, seccionId=seccion.id, nivel="secundaria", grado=3
+        )
     )
     sesion_bd.flush()
 
@@ -207,7 +232,10 @@ def test_bd_auxiliar_registra_asistencia_resuelve_justificacion_y_audita(app_bd,
     cli_apo = crear_cliente(app_bd)
     assert iniciar_sesion(cli_apo, "40871256", CONTRASENA_PRUEBA).status_code == 200
 
-    assert cli_otro.get(f"/api/v1/asistencia/secciones/{seccion.id}/diaria", params={"fecha": "2026-11-10"}).status_code == 403
+    assert (
+        cli_otro.get(f"/api/v1/asistencia/secciones/{seccion.id}/diaria", params={"fecha": "2026-11-10"}).status_code
+        == 403
+    )
 
     reg = cli_aux.put(
         f"/api/v1/asistencia/secciones/{seccion.id}/diaria",
@@ -215,7 +243,9 @@ def test_bd_auxiliar_registra_asistencia_resuelve_justificacion_y_audita(app_bd,
     )
     assert reg.status_code == 200
 
-    mes = cli_apo.get(f"/api/v1/asistencia/estudiantes/{est.estudiante.id}?mes=11&anio=2026&apoderado_id={apo.persona.id}")
+    mes = cli_apo.get(
+        f"/api/v1/asistencia/estudiantes/{est.estudiante.id}?mes=11&anio=2026&apoderado_id={apo.persona.id}"
+    )
     inc_id = mes.json()["incidencias"][0]["id"]
     just = cli_apo.post(
         f"/api/v1/asistencia/apoderados/{apo.persona.id}/hijos/{est.estudiante.id}/justificaciones",

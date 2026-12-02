@@ -1,5 +1,5 @@
 # Spec: evaluacion · Requirement: Registro de sesiones de clase, criterios y Nota del día
-# Spec: evaluacion · Requirement: Pertenencia docente por sección y persistencia de hilos de mensajes (RF04, RF24, RF25, DA05)
+# Spec: evaluacion · Requirement: Pertenencia docente por sección y persistencia de hilos de mensajes (RF04, RF24, RF25, DA05)  # noqa: E501
 """Pruebas unitarias de seguimiento diario, observaciones e hilos de ServicioEvaluacion (sin BD)."""
 
 import uuid
@@ -284,7 +284,9 @@ class RepoEvaluacionFalso:
             (
                 n
                 for n in self.niveles.values()
-                if n.estudianteId == estudiante_id and n.competenciaId == competencia_id and n.trimestreId == trimestre_id
+                if n.estudianteId == estudiante_id
+                and n.competenciaId == competencia_id
+                and n.trimestreId == trimestre_id
             ),
             None,
         )
@@ -403,7 +405,10 @@ class RepoEvaluacionFalso:
             m
             for m in self.mensajes.values()
             if m.estado == "publicada"
-            and (m.estudianteId == estudiante_id or (m.estudianteId is None and seccion_id is not None and m.seccionId == seccion_id))
+            and (
+                m.estudianteId == estudiante_id
+                or (m.estudianteId is None and seccion_id is not None and m.seccionId == seccion_id)
+            )
         ]
 
     def listar_mensajes_autor(self, autor_id: uuid.UUID):
@@ -449,7 +454,9 @@ class InstitucionEvaluacionFalsa:
         self.t1 = InfoTrimestre(uuid.uuid4(), self.anio_id, 1, "I Trimestre", "cerrado", True, 1)
         self.t2 = InfoTrimestre(uuid.uuid4(), self.anio_id, 2, "II Trimestre", "cerrado", True, 1)
         self.t3 = InfoTrimestre(uuid.uuid4(), self.anio_id, 3, "III Trimestre", estado_t3, False, 1)
-        self.seccion = InfoSeccion(self.sec_id, self.anio_id, "Secundaria", 3, "B", "3.° B", uuid.uuid4(), "Julio Gamboa Rojas")
+        self.seccion = InfoSeccion(
+            self.sec_id, self.anio_id, "Secundaria", 3, "B", "3.° B", uuid.uuid4(), "Julio Gamboa Rojas"
+        )
         self.asig = InfoAsignaturaCneb(
             id=self.asig_id,
             nombre="Matemática",
@@ -514,7 +521,9 @@ class InstitucionEvaluacionFalsa:
     def listar_competencias_transversales_info(self) -> list[InfoCompetenciaCneb]:
         return list(self.transversales)
 
-    def obtener_asignatura_docente_en_seccion(self, personal_id: uuid.UUID, seccion_id: uuid.UUID) -> InfoAsignaturaCneb:
+    def obtener_asignatura_docente_en_seccion(
+        self, personal_id: uuid.UUID, seccion_id: uuid.UUID
+    ) -> InfoAsignaturaCneb:
         return self.asig
 
     def docente_asignado_a_seccion(self, personal_id: uuid.UUID, seccion_id: uuid.UUID) -> bool:
@@ -660,7 +669,9 @@ def test_actividades_observaciones_y_mensajes_con_lectura_idempotente_y_respuest
             cuerpo="Repasar los ejercicios de la ficha para el lunes.",
         ),
     )
-    bandeja_antes = servicio.listar_mensajes_estudiante(estudiante, estudiante_id=est1.estudiante_id, seccion_id=inst.sec_id)
+    bandeja_antes = servicio.listar_mensajes_estudiante(
+        estudiante, estudiante_id=est1.estudiante_id, seccion_id=inst.sec_id
+    )
     assert bandeja_antes.sin_leer == 1
 
     lectura = servicio.confirmar_lectura_mensaje(estudiante, mensaje_id=uuid.UUID(msg.id))
@@ -668,7 +679,9 @@ def test_actividades_observaciones_y_mensajes_con_lectura_idempotente_y_respuest
     # Lectura idempotente
     servicio.confirmar_lectura_mensaje(estudiante, mensaje_id=uuid.UUID(msg.id))
 
-    bandeja_despues = servicio.listar_mensajes_estudiante(estudiante, estudiante_id=est1.estudiante_id, seccion_id=inst.sec_id)
+    bandeja_despues = servicio.listar_mensajes_estudiante(
+        estudiante, estudiante_id=est1.estudiante_id, seccion_id=inst.sec_id
+    )
     assert bandeja_despues.sin_leer == 0
 
     resp = servicio.responder_mensaje(

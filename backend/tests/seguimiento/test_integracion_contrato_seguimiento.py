@@ -1,5 +1,5 @@
 # Spec: plataforma-web · Requirement: Endpoint de verificación de salud y contratos OpenAPI (RC03, AC06)
-# Spec: seguimiento · Requirement: Composición real de seguimiento multi-hijo, cursor en novedades y última visita (RF01, RF26, DA05, ADR-006)
+# Spec: seguimiento · Requirement: Composición real de seguimiento multi-hijo, cursor en novedades y última visita (RF01, RF26, DA05, ADR-006)  # noqa: E501
 # Spec: seguimiento · Requirement: Avance de calificaciones, asistencia y pendientes por sección (RF31, HU17, AC04)
 """Pruebas de integración HTTP de seguimiento compuesto (multi-hijo real, cursor, ultimaVisita y RF31)."""
 
@@ -53,7 +53,9 @@ def test_seguimiento_estudiante_inicio_cursor_visto_y_cursos():
     assert {n["id"] for n in body1["novedades"]}.isdisjoint({n["id"] for n in p2.json()["novedades"]})
 
     # Cursor corrupto -> 422
-    assert cli.get(f"/api/v1/seguimiento/estudiantes/{est1_id}/inicio", params={"cursor": "invalido"}).status_code == 422
+    assert (
+        cli.get(f"/api/v1/seguimiento/estudiantes/{est1_id}/inicio", params={"cursor": "invalido"}).status_code == 422
+    )
 
     visto = cli.post(f"/api/v1/seguimiento/estudiantes/{est1_id}/novedades/visto")
     assert visto.status_code == 200 and visto.json()["visto"] is True

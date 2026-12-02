@@ -1,5 +1,5 @@
 # Spec: base-de-datos · Requirement: Privacidad de identificadores y propiedad modular de entidades (DA02, ADR-008)
-# Spec: base-de-datos · Requirement: Concurrencia optimista, índices de lectura sin caché e inmutabilidad de auditoría (AC01, ADR-005, ADR-006, RF18)
+# Spec: base-de-datos · Requirement: Concurrencia optimista, índices de lectura sin caché e inmutabilidad de auditoría (AC01, ADR-005, ADR-006, RF18)  # noqa: E501
 """Pruebas unitarias del esquema declarado en los models.py de los 9 módulos MVP, sin base de datos."""
 
 import ast

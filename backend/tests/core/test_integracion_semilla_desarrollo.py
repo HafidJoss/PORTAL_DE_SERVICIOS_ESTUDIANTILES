@@ -1,6 +1,6 @@
-# Spec: identidad · Requirement: Autenticación en servidor con contraseña verificada y sesión en cookie segura (RF14, AC04)
-# Spec: auditoria · Requirement: Bitácora append-only en PostgreSQL y lectura filtrada por Dirección (RF18, RF29, ADR-005)
-# Spec: institucion · Requirement: Persistencia de año lectivo, trimestres, catálogo CNEB, secciones y solicitudes (RF03, RF04, RF05, RF27, RF30, RF31)
+# Spec: identidad · Requirement: Autenticación en servidor con contraseña verificada y sesión en cookie segura (RF14, AC04)  # noqa: E501
+# Spec: auditoria · Requirement: Bitácora append-only en PostgreSQL y lectura filtrada por Dirección (RF18, RF29, ADR-005)  # noqa: E501
+# Spec: institucion · Requirement: Persistencia de año lectivo, trimestres, catálogo CNEB, secciones y solicitudes (RF03, RF04, RF05, RF27, RF30, RF31)  # noqa: E501
 # Spec: matriculas · Requirement: Persistencia de nómina vigente y permisos de Secretaría Académica (RF21, RF18, AC04)
 """Pruebas unitarias e integración de la semilla de desarrollo idempotente (2026)."""
 
@@ -84,12 +84,11 @@ def test_sembrar_crea_cuentas_vinculos_y_aviso(sesion_bd):
         (3, "enEvaluacion", False),
     ]
     assert sesion_bd.scalar(select(func.count()).select_from(Asignatura)) == len(AREAS_CNEB_DEMO)
-    assert (
-        sesion_bd.scalar(
-            select(func.count()).select_from(Competencia).where(Competencia.esTransversal.is_(True), Competencia.asignaturaId.is_(None))
-        )
-        == len(COMPETENCIAS_TRANSVERSALES_DEMO)
-    )
+    assert sesion_bd.scalar(
+        select(func.count())
+        .select_from(Competencia)
+        .where(Competencia.esTransversal.is_(True), Competencia.asignaturaId.is_(None))
+    ) == len(COMPETENCIAS_TRANSVERSALES_DEMO)
     assert sesion_bd.scalar(select(func.count()).select_from(Capacidad)) >= len(AREAS_CNEB_DEMO)
     assert sesion_bd.scalar(select(func.count()).select_from(Seccion)) == len(SECCIONES_DEMO)
     assert sesion_bd.scalar(select(func.count()).select_from(AsignacionDocente)) >= 1

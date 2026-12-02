@@ -1,4 +1,4 @@
-# Spec: institucion · Requirement: Persistencia relacional del catálogo escolar, trimestres y solicitudes operativas (RF03, RF04, RF05, RF18, ADR-008)
+# Spec: institucion · Requirement: Persistencia relacional del catálogo escolar, trimestres y solicitudes operativas (RF03, RF04, RF05, RF18, ADR-008)  # noqa: E501
 """Pruebas unitarias para los protocolos transversales `core.ocupacion` y `core.directorio`."""
 
 import uuid

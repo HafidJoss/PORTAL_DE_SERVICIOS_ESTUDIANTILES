@@ -93,12 +93,16 @@ class RepositorioEvaluacion(Protocol):
     def obtener_actividad(self, actividad_id: uuid.UUID) -> Any | None: ...
     def crear_actividad(self, **datos: Any) -> Any: ...
     def publicar_actividad(self, actividad_id: uuid.UUID, ahora: datetime) -> Any | None: ...
-    def crear_criterios_sesion(self, actividad_id: uuid.UUID, criterios: list[tuple[str, uuid.UUID | None]]) -> list[Any]: ...
+    def crear_criterios_sesion(
+        self, actividad_id: uuid.UUID, criterios: list[tuple[str, uuid.UUID | None]]
+    ) -> list[Any]: ...
     def listar_criterios_por_actividades(self, actividad_ids: list[uuid.UUID]) -> list[Any]: ...
     def listar_resultados_por_actividades(self, actividad_ids: list[uuid.UUID]) -> list[Any]: ...
     def listar_resultados_estudiante(self, estudiante_id: uuid.UUID) -> list[Any]: ...
     def obtener_resultado(self, resultado_id: uuid.UUID) -> Any | None: ...
-    def obtener_resultado_por_actividad_estudiante(self, actividad_id: uuid.UUID, estudiante_id: uuid.UUID) -> Any | None: ...
+    def obtener_resultado_por_actividad_estudiante(
+        self, actividad_id: uuid.UUID, estudiante_id: uuid.UUID
+    ) -> Any | None: ...
     def guardar_resultado_actividad(self, **datos: Any) -> Any: ...
     def actualizar_resultado_optimista(
         self,
@@ -115,7 +119,9 @@ class RepositorioEvaluacion(Protocol):
     def listar_niveles_estudiante(self, estudiante_id: uuid.UUID, trimestre_ids: list[uuid.UUID]) -> list[Any]: ...
     def listar_niveles_trimestre(self, trimestre_id: uuid.UUID) -> list[Any]: ...
     def obtener_nivel_trimestre(self, nivel_id: uuid.UUID) -> Any | None: ...
-    def obtener_nivel_por_clave(self, estudiante_id: uuid.UUID, competencia_id: uuid.UUID, trimestre_id: uuid.UUID) -> Any | None: ...
+    def obtener_nivel_por_clave(
+        self, estudiante_id: uuid.UUID, competencia_id: uuid.UUID, trimestre_id: uuid.UUID
+    ) -> Any | None: ...
     def guardar_nivel_trimestre(self, **datos: Any) -> Any: ...
     def actualizar_nivel_optimista(
         self,
@@ -222,7 +228,6 @@ class ServicioEvaluacion:
     ) -> CalificacionesEstudianteOut:
         trimestres = self._institucion.listar_trimestres_vigentes_info()
         actual = self._institucion.obtener_trimestre_actual_info()
-        trim_por_id = {t.id: t for t in trimestres}
 
         nivel_etiqueta = "Secundaria"
         tutor_nombre = "Docente asignado"
@@ -328,9 +333,9 @@ class ServicioEvaluacion:
             ]
         )
 
-        catalogo = self._institucion.listar_catalogo_cneb_nivel("Secundaria") + self._institucion.listar_catalogo_cneb_nivel(
-            "Primaria"
-        )
+        catalogo = self._institucion.listar_catalogo_cneb_nivel(
+            "Secundaria"
+        ) + self._institucion.listar_catalogo_cneb_nivel("Primaria")
         asig_por_id = {a.id: a for a in catalogo}
         comp_por_id = {c.id: c for a in catalogo for c in a.competencias}
 
@@ -690,7 +695,12 @@ class ServicioEvaluacion:
             if pares:
                 self._repo.guardar_calificaciones_criterio(resultado.id, pares)
 
-            if ya_publicada and nivel_final_bd and nivel_anterior and nivel_anterior != reglas.nivel_bd_a_ui(nivel_final_bd):
+            if (
+                ya_publicada
+                and nivel_final_bd
+                and nivel_anterior
+                and nivel_anterior != reglas.nivel_bd_a_ui(nivel_final_bd)
+            ):
                 self._auditar(
                     actor,
                     tipo="Calificativo",
@@ -825,7 +835,9 @@ class ServicioEvaluacion:
                 confirmado_por_id=personal_id,
                 confirmado_en=ahora,
             )
-            if estaba_publicado and (antes_ui != fila.nivel or (existente.conclusionDescriptiva or "") != conclusion_validada):
+            if estaba_publicado and (
+                antes_ui != fila.nivel or (existente.conclusionDescriptiva or "") != conclusion_validada
+            ):
                 self._auditar(
                     actor,
                     tipo="Nivel",
@@ -871,7 +883,9 @@ class ServicioEvaluacion:
             fecha=_fecha_corta(ahora),
         )
 
-    def listar_mensajes_docente(self, actor: UsuarioAutenticado, *, personal_id: uuid.UUID) -> BandejaEnviadosDocenteOut:
+    def listar_mensajes_docente(
+        self, actor: UsuarioAutenticado, *, personal_id: uuid.UUID
+    ) -> BandejaEnviadosDocenteOut:
         secciones = self._institucion.listar_secciones_de_docente_info(personal_id)
         secciones_out: list[SeccionDestinatariosOut] = []
         sec_nombre_por_id = {s.id: s.nombre for s in secciones}
@@ -885,7 +899,9 @@ class ServicioEvaluacion:
                     seccion_id=str(sec.id),
                     nombre=sec.nombre,
                     estudiantes_total=len(ests),
-                    estudiantes=[DestinatarioEstudianteOut(indice=i, nombre=e.nombre_completo) for i, e in enumerate(ests)],
+                    estudiantes=[
+                        DestinatarioEstudianteOut(indice=i, nombre=e.nombre_completo) for i, e in enumerate(ests)
+                    ],
                 )
             )
 

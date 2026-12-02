@@ -1,6 +1,6 @@
 """Reglas de negocio puras para el ciclo de vida de trimestres y catálogo escolar (RF03–RF05, RF27, RF30)."""
 
-from typing import Literal, TypeVar
+from typing import Literal
 
 from .exceptions import (
     DatosCatalogoInvalidosError,
@@ -10,8 +10,6 @@ from .exceptions import (
     SeccionDuplicadaError,
     TransicionTrimestreInvalidaError,
 )
-
-_T = TypeVar("_T")
 
 EstadoTrimestreLiteral = Literal[
     "Aperturado",
@@ -54,7 +52,7 @@ ROLES_PUBLICACION_LIBRETA: frozenset[str] = frozenset({"administrador", "direcci
 _DOCENTE_LICENCIA_DEMO = "Prof. Miriam Huamaní Torres"
 
 
-def _mapear_valor(mapa: dict[str, _T], clave: str, descripcion: str) -> _T:
+def _mapear_valor[T](mapa: dict[str, T], clave: str, descripcion: str) -> T:
     try:
         return mapa[clave]
     except KeyError as error:

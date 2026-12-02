@@ -1,4 +1,4 @@
-# Spec: institucion · Requirement: Persistencia relacional del catálogo escolar, trimestres y solicitudes operativas (RF03, RF04, RF05, RF18, ADR-008)
+# Spec: institucion · Requirement: Persistencia relacional del catálogo escolar, trimestres y solicitudes operativas (RF03, RF04, RF05, RF18, ADR-008)  # noqa: E501
 """Pruebas de integración del repositorio de institución sobre PostgreSQL 16 real."""
 
 from datetime import UTC, date, datetime, timedelta
@@ -101,8 +101,12 @@ def test_crud_secciones_asignaciones_y_secciones_de_personal(
     sesion_bd.flush()
 
     doc_tutor = crear_cuenta(sesion_bd, rol="docente", documento="41257836", nombres="Julio", apellidos="Gamboa Rojas")
-    doc_suplente = crear_cuenta(sesion_bd, rol="docente", documento="42257837", nombres="Lucía", apellidos="Tineo Prado")
-    auxiliar = crear_cuenta(sesion_bd, rol="auxiliar", documento="43257838", nombres="Héctor", apellidos="Palomino Ayala")
+    doc_suplente = crear_cuenta(
+        sesion_bd, rol="docente", documento="42257837", nombres="Lucía", apellidos="Tineo Prado"
+    )
+    auxiliar = crear_cuenta(
+        sesion_bd, rol="auxiliar", documento="43257838", nombres="Héctor", apellidos="Palomino Ayala"
+    )
     assert doc_tutor.personal is not None
     assert doc_suplente.personal is not None
     assert auxiliar.personal is not None

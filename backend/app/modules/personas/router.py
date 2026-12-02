@@ -28,7 +28,8 @@ from .service import ServicioPersonas
 
 router = APIRouter(prefix="/personas", tags=["personas"])
 
-# RF14: gestionan cuentas el Administrador, Dirección y Secretaría Académica; el detalle por rol objetivo lo decide el service.
+# RF14: gestionan cuentas el Administrador, Dirección y Secretaría Académica;
+# el detalle por rol objetivo lo decide el service.
 _gestor = exigir_roles("administrador", "direccion", "secretariaAcademica")
 
 
@@ -90,7 +91,9 @@ def editar_cuenta_persona(
 ) -> CuentaPersonaOut:
     """Edita nombre, DNI o rol de una cuenta no administradora registrando auditoría."""
     try:
-        return servicio.editar(actor, _uuid(cuenta_id), nombre=datos.nombre, dni=datos.dni, rol=datos.rol, ip=ip_cliente(request))
+        return servicio.editar(
+            actor, _uuid(cuenta_id), nombre=datos.nombre, dni=datos.dni, rol=datos.rol, ip=ip_cliente(request)
+        )
     except (PersonasError, IdentidadError) as error:
         raise _http(error) from error
 

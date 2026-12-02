@@ -1,4 +1,4 @@
-# Spec: auditoria · Requirement: Consulta filtrable de la bitácora inalterable y exportación CSV (RF18, RF29, AC04, ADR-005)
+# Spec: auditoria · Requirement: Consulta filtrable de la bitácora inalterable y exportación CSV (RF18, RF29, AC04, ADR-005)  # noqa: E501
 """Pruebas unitarias de reglas puras del módulo de auditoría."""
 
 import json
@@ -126,5 +126,6 @@ def test_escapar_celda_csv_y_construir_csv_bitacora():
     assert lineas[0] == '"Fecha";"Hora";"Usuario";"Rol";"Evento";"Entidad";"Antes";"Después";"IP"'
     assert (
         lineas[1]
-        == '"12 nov 2026";"07:58:12";"Marco Ayala";"Administrador";"Cuenta";"Cuenta de ""Ana""; Prueba";"—";"Creada";"181.65.22.14"'
+        == '"12 nov 2026";"07:58:12";"Marco Ayala";"Administrador";"Cuenta";'
+        '"Cuenta de ""Ana""; Prueba";"—";"Creada";"181.65.22.14"'
     )

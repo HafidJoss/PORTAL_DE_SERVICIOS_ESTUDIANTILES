@@ -205,7 +205,11 @@ def test_evaluacion_docente_panel_sesiones_cierre_y_observaciones():
 
     cierre_invalido = client.post(
         f"/api/v1/evaluacion/docentes/{DOC_PERSONAL}/secciones/{sec_id}/cierre/confirmar",
-        json={"competencia": "C1", "nivel_educativo": "Secundaria", "filas": [{"estudiante_idx": 0, "nivel": "C", "conclusion": "Falta"}]},
+        json={
+            "competencia": "C1",
+            "nivel_educativo": "Secundaria",
+            "filas": [{"estudiante_idx": 0, "nivel": "C", "conclusion": "Falta"}],
+        },
     )
     assert cierre_invalido.status_code == 422
 
@@ -215,7 +219,11 @@ def test_evaluacion_docente_panel_sesiones_cierre_y_observaciones():
             "competencia": "C1",
             "nivel_educativo": "Secundaria",
             "filas": [
-                {"estudiante_idx": 0, "nivel": "C", "conclusion": "Requiere reforzar resolución de problemas de cantidad."},
+                {
+                    "estudiante_idx": 0,
+                    "nivel": "C",
+                    "conclusion": "Requiere reforzar resolución de problemas de cantidad.",
+                },
                 {"estudiante_idx": 1, "nivel": "A", "conclusion": ""},
             ],
         },

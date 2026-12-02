@@ -1,5 +1,5 @@
-# Spec: reportes · Requirement: Generación asíncrona e idempotente de libretas PDF en Cloud Storage privado (RF15, RF27, RF28, RF30, ADR-002, ADR-003, ADR-009)
-# Spec: reportes · Requirement: Exportación de calificaciones SIAGIE y actas según alcance del rol (RF16, RC06, AC04, RF29)
+# Spec: reportes · Requirement: Generación asíncrona e idempotente de libretas PDF en Cloud Storage privado (RF15, RF27, RF28, RF30, ADR-002, ADR-003, ADR-009)  # noqa: E501
+# Spec: reportes · Requirement: Exportación de calificaciones SIAGIE y actas según alcance del rol (RF16, RC06, AC04, RF29)  # noqa: E501
 """Pruebas unitarias de ServicioReportes con repositorios, storage y servicios falsos (sin BD)."""
 
 import logging
@@ -58,7 +58,7 @@ class RepoReportesFalso:
         return self.libretas.get((estudiante_id, trimestre_id))
 
     def listar_libretas_estudiante(self, estudiante_id: uuid.UUID):
-        return [l for l in self.libretas.values() if l.estudianteId == estudiante_id]
+        return [libreta for libreta in self.libretas.values() if libreta.estudianteId == estudiante_id]
 
     def guardar_libreta(
         self,
@@ -292,11 +292,15 @@ def test_descarga_libreta_exige_publicada_409_404_y_registra_portal_accesos(tmp_
 
     # T3 no publicada -> 409
     with pytest.raises(LibretaNoPublicadaError):
-        servicio.generar_descarga_libreta(actor, estudiante_id=est1.estudiante_id, trimestre_numero=3, ip="181.65.22.14")
+        servicio.generar_descarga_libreta(
+            actor, estudiante_id=est1.estudiante_id, trimestre_numero=3, ip="181.65.22.14"
+        )
 
     # T1 publicada pero sin archivo generado aún -> 404
     with pytest.raises(DocumentoNoDisponibleError):
-        servicio.generar_descarga_libreta(actor, estudiante_id=est1.estudiante_id, trimestre_numero=1, ip="181.65.22.14")
+        servicio.generar_descarga_libreta(
+            actor, estudiante_id=est1.estudiante_id, trimestre_numero=1, ip="181.65.22.14"
+        )
 
     servicio.procesar_lote_libretas_seccion(
         trimestre_id=inst.t1.id, seccion_id=inst.sec_id, clave_lote=f"libreta:{inst.t1.id}:{inst.sec_id}:v1"
@@ -307,7 +311,9 @@ def test_descarga_libreta_exige_publicada_409_404_y_registra_portal_accesos(tmp_
         )
     assert desc.expira_en_segundos == 900
     assert desc.nombre_archivo.endswith(".pdf")
-    assert any('"evento": "descargaLibreta"' in r.getMessage() and "181.65.22.14" in r.getMessage() for r in caplog.records)
+    assert any(
+        '"evento": "descargaLibreta"' in r.getMessage() and "181.65.22.14" in r.getMessage() for r in caplog.records
+    )
 
 
 def test_exportacion_docente_vs_institucional_alcance_y_cierre_incompleto(tmp_path, caplog):

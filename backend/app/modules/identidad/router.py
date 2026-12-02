@@ -110,7 +110,9 @@ def cambiar_contrasena(
 ) -> MensajeOperacionOut:
     """Cambia la contraseña propia; invalida las demás sesiones y mantiene la actual."""
     try:
-        nueva = servicio.cambiar_contrasena(usuario, datos.contrasena_actual, datos.nueva_contrasena, ip=ip_cliente(request))
+        nueva = servicio.cambiar_contrasena(
+            usuario, datos.contrasena_actual, datos.nueva_contrasena, ip=ip_cliente(request)
+        )
     except IdentidadError as error:
         raise error_http(error) from error
     escribir_cookies_sesion(response, nueva)

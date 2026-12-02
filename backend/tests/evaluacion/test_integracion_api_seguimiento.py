@@ -1,4 +1,4 @@
-# Spec: evaluacion · Requirement: Pertenencia docente por sección y persistencia de hilos de mensajes (RF04, RF24, RF25, DA05)
+# Spec: evaluacion · Requirement: Pertenencia docente por sección y persistencia de hilos de mensajes (RF04, RF24, RF25, DA05)  # noqa: E501
 # Spec: evaluacion · Requirement: Registro de sesiones de clase, criterios y Nota del día
 """Pruebas de integración HTTP de seguimiento diario, pertenencia docente e hilos."""
 
@@ -63,7 +63,9 @@ def test_api_docente_pertenencia_seccion_sesiones_actividades_observaciones_e_hi
     est2 = EstudianteActivoSeccion(uuid.uuid4(), "Sofía Quispe Huamán", "78120046", "05123487210187")
     apo_id = str(uuid.uuid4())
 
-    cli_doc = crear_cliente(_app_seguimiento(rol="docente", repo=repo, inst=inst, aud=aud, est1=est1, est2=est2, personal_id=personal_id))
+    cli_doc = crear_cliente(
+        _app_seguimiento(rol="docente", repo=repo, inst=inst, aud=aud, est1=est1, est2=est2, personal_id=personal_id)
+    )
 
     # 1. Sección ajena rechazada con 403
     otra_sec = uuid.uuid4()
@@ -100,7 +102,10 @@ def test_api_docente_pertenencia_seccion_sesiones_actividades_observaciones_e_hi
         json={"titulo": "Ficha integradora", "fecha_entrega": "2026-11-24", "competencia": "C2", "estado": "borrador"},
     )
     assert act.status_code == 201
-    assert cli_doc.post(f"/api/v1/evaluacion/docentes/{personal_id}/actividades/{act.json()['id']}/publicar").status_code == 200
+    assert (
+        cli_doc.post(f"/api/v1/evaluacion/docentes/{personal_id}/actividades/{act.json()['id']}/publicar").status_code
+        == 200
+    )
 
     obs = cli_doc.post(
         f"/api/v1/evaluacion/docentes/{personal_id}/secciones/{inst.sec_id}/observaciones",
@@ -123,14 +128,21 @@ def test_api_docente_pertenencia_seccion_sesiones_actividades_observaciones_e_hi
 
     # 4. Apoderado consulta mensajes (DA05 403 en ajeno), confirma lectura y responde
     cli_apo = crear_cliente(
-        _app_seguimiento(rol="apoderado", repo=repo, inst=inst, aud=aud, est1=est1, est2=est2, personal_id=personal_id, apo_id=apo_id)
+        _app_seguimiento(
+            rol="apoderado", repo=repo, inst=inst, aud=aud, est1=est1, est2=est2, personal_id=personal_id, apo_id=apo_id
+        )
     )
-    assert cli_apo.get(f"/api/v1/evaluacion/estudiantes/{est2.estudiante_id}/mensajes?apoderado_id={apo_id}").status_code == 403
+    assert (
+        cli_apo.get(f"/api/v1/evaluacion/estudiantes/{est2.estudiante_id}/mensajes?apoderado_id={apo_id}").status_code
+        == 403
+    )
     bandeja = cli_apo.get(f"/api/v1/evaluacion/estudiantes/{est1.estudiante_id}/mensajes?apoderado_id={apo_id}")
     assert bandeja.status_code == 200 and bandeja.json()["sin_leer"] == 1
 
     assert cli_apo.post(f"/api/v1/evaluacion/mensajes/{msg_id}/leer").status_code == 200
     assert (
-        cli_apo.post(f"/api/v1/evaluacion/mensajes/{msg_id}/respuestas", json={"contenido": "Gracias profesor."}).status_code
+        cli_apo.post(
+            f"/api/v1/evaluacion/mensajes/{msg_id}/respuestas", json={"contenido": "Gracias profesor."}
+        ).status_code
         == 200
     )

@@ -39,7 +39,8 @@ def _pdf_minimo_valido(titulo: str, lineas: list[str]) -> bytes:
     objetos = [
         b"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
         b"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
-        b"3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj\n",
+        b"3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
+        b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj\n",
         b"4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n",
         f"5 0 obj << /Length {len(stream)} >> stream\n".encode("ascii") + stream + b"\nendstream endobj\n",
     ]
@@ -88,8 +89,10 @@ def renderizar_libreta_pdf(datos: DatosLibretaPdf) -> bytes:
         "th,td{border:1px solid #ccc;padding:4px;text-align:left}</style></head><body>"
         f"<h1>{html.escape(datos.institucion)}</h1>"
         f"<h2>Informe de Progreso · {html.escape(datos.trimestre_nombre)}</h2>"
-        f"<p>Estudiante: {html.escape(datos.estudiante_nombre)} ({html.escape(datos.codigo_siagie)}) · {html.escape(datos.grado_seccion)}</p>"
-        f"<table><thead><tr><th>Área</th><th>Competencia</th><th>Nivel</th><th>Conclusión</th></tr></thead><tbody>{filas_html}</tbody></table>"
+        f"<p>Estudiante: {html.escape(datos.estudiante_nombre)} ({html.escape(datos.codigo_siagie)})"
+        f" · {html.escape(datos.grado_seccion)}</p>"
+        "<table><thead><tr><th>Área</th><th>Competencia</th><th>Nivel</th><th>Conclusión</th></tr></thead>"
+        f"<tbody>{filas_html}</tbody></table>"
         f"<ul>{trans_html}</ul>"
         f"<p>Asistencia: {html.escape(datos.asistencia_resumen)}</p>"
         f"{situacion_html}"
@@ -123,7 +126,8 @@ def renderizar_acta_pdf(
         f"<h1>{html.escape(institucion)}</h1>"
         f"<h2>Acta preliminar de evaluación · {html.escape(seccion)} · {html.escape(trimestre)}</h2>"
         "<p><em>Documento preliminar de uso interno. El Acta Oficial consolidada se emite desde SIAGIE.</em></p>"
-        f"<table><thead><tr><th>Código SIAGIE</th><th>Estudiante</th><th>Área</th><th>Nivel</th></tr></thead><tbody>{filas_html}</tbody></table>"
+        "<table><thead><tr><th>Código SIAGIE</th><th>Estudiante</th><th>Área</th><th>Nivel</th></tr></thead>"
+        f"<tbody>{filas_html}</tbody></table>"
         "</body></html>"
     )
     lineas = [

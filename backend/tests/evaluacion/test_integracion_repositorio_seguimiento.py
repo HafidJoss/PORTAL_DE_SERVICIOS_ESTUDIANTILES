@@ -1,4 +1,4 @@
-# Spec: evaluacion · Requirement: Pertenencia docente por sección y persistencia de hilos de mensajes (RF04, RF24, RF25, DA05)
+# Spec: evaluacion · Requirement: Pertenencia docente por sección y persistencia de hilos de mensajes (RF04, RF24, RF25, DA05)  # noqa: E501
 # Spec: evaluacion · Requirement: Bloqueo optimista y auditoría de correcciones publicadas (RF18, RF23, ADR-005)
 """Integración de RepositorioEvaluacionBD sobre PostgreSQL 16 real."""
 

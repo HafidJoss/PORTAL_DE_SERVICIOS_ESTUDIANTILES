@@ -1,4 +1,4 @@
-# Spec: auditoria · Requirement: Registro atómico append-only de auditoría desde la capa de negocio (RF18, ADR-005, DA03)
+# Spec: auditoria · Requirement: Registro atómico append-only de auditoría desde la capa de negocio (RF18, ADR-005, DA03)  # noqa: E501
 """Integración del repositorio de auditoría con PostgreSQL 16 real."""
 
 import uuid

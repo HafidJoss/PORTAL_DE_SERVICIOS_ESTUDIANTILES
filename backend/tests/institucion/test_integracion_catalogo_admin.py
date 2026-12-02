@@ -1,4 +1,4 @@
-# Spec: institucion · Requirement: Gestión de secciones, catálogo CNEB y asignaciones docentes (RF03, RF04, RF18, HU08, AC04)
+# Spec: institucion · Requirement: Gestión de secciones, catálogo CNEB y asignaciones docentes (RF03, RF04, RF18, HU08, AC04)  # noqa: E501
 """Pruebas de contrato e integración del catálogo escolar y asignaciones sobre PostgreSQL."""
 
 import uuid
@@ -382,7 +382,13 @@ def test_catalogo_secciones_ocupacion_asignaciones_y_auditoria_en_bd(app_bd, ses
 
     sesion_bd.add_all(
         [
-            Competencia(asignaturaId=asig_ccss.id, codigo="C1", nombre="Construye interpretaciones", esTransversal=False, orden=1),
+            Competencia(
+                asignaturaId=asig_ccss.id,
+                codigo="C1",
+                nombre="Construye interpretaciones",
+                esTransversal=False,
+                orden=1,
+            ),
             Competencia(asignaturaId=None, codigo="CT1", nombre="Entornos virtuales TIC", esTransversal=True, orden=1),
             Matricula(
                 estudianteId=est.estudiante.id,
@@ -398,7 +404,9 @@ def test_catalogo_secciones_ocupacion_asignaciones_y_auditoria_en_bd(app_bd, ses
 
     class _OcupacionMatriculaBD:
         def contar_en_seccion(self, sesion: Session, seccion_id: uuid.UUID) -> int:
-            return int(sesion.scalar(select(func.count()).select_from(Matricula).where(Matricula.seccionId == seccion_id)) or 0)
+            return int(
+                sesion.scalar(select(func.count()).select_from(Matricula).where(Matricula.seccionId == seccion_id)) or 0
+            )
 
         def contar_por_secciones(self, sesion: Session, seccion_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
             if not seccion_ids:

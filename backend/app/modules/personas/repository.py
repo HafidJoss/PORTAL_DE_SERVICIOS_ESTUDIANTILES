@@ -19,7 +19,9 @@ class RepositorioPersonasBD:
         """Personas con cuenta de usuario (las cargadas por nómina sin cuenta no aparecen)."""
         return list(
             self._sesion.scalars(
-                select(Persona).where(Persona.usuarioId.is_not(None)).order_by(Persona.creadoEn.desc(), Persona.apellidos)
+                select(Persona)
+                .where(Persona.usuarioId.is_not(None))
+                .order_by(Persona.creadoEn.desc(), Persona.apellidos)
             )
         )
 
@@ -125,7 +127,9 @@ class RepositorioPersonasBD:
 
     def estudiantes_de_apoderado(self, apoderado_id: uuid.UUID) -> set[uuid.UUID]:
         return set(
-            self._sesion.scalars(select(VinculoApoderado.estudianteId).where(VinculoApoderado.apoderadoId == apoderado_id))
+            self._sesion.scalars(
+                select(VinculoApoderado.estudianteId).where(VinculoApoderado.apoderadoId == apoderado_id)
+            )
         )
 
     def hijos_de_apoderado(self, apoderado_id: uuid.UUID) -> list[tuple[Estudiante, Persona]]:

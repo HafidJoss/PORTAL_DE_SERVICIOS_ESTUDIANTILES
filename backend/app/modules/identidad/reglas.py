@@ -18,7 +18,9 @@ def bloqueo_vigente(bloqueado_hasta: datetime | None, ahora: datetime) -> bool:
     return bloqueado_hasta is not None and bloqueado_hasta > ahora
 
 
-def evaluar_ingreso(*, estado: str, contrasena_correcta: bool, bloqueado_hasta: datetime | None, ahora: datetime) -> None:
+def evaluar_ingreso(
+    *, estado: str, contrasena_correcta: bool, bloqueado_hasta: datetime | None, ahora: datetime
+) -> None:
     """Decide si la cuenta puede ingresar; el orden evita revelar el estado sin la contraseña."""
     if bloqueo_vigente(bloqueado_hasta, ahora):
         raise CuentaBloqueadaTemporalmenteError()

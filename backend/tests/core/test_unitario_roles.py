@@ -1,4 +1,4 @@
-# Spec: identidad · Requirement: Autenticación en servidor con contraseña verificada y sesión en cookie segura (RF14, AC04)
+# Spec: identidad · Requirement: Autenticación en servidor con contraseña verificada y sesión en cookie segura (RF14, AC04)  # noqa: E501
 """Pruebas unitarias del mapeo entre la etiqueta de rol del contrato y el valor físico de enumRol."""
 
 import pytest

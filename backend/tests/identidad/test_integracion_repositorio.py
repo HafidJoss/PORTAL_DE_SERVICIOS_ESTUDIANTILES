@@ -25,7 +25,10 @@ def test_buscar_por_documento_y_obtener_varios(repositorio, sesion_bd):
 
     assert repositorio.buscar_por_documento("41257836").id == uno.usuario.id
     assert repositorio.buscar_por_documento("00000000") is None
-    assert {u.id for u in repositorio.obtener_varios([uno.usuario.id, dos.usuario.id])} == {uno.usuario.id, dos.usuario.id}
+    assert {u.id for u in repositorio.obtener_varios([uno.usuario.id, dos.usuario.id])} == {
+        uno.usuario.id,
+        dos.usuario.id,
+    }
 
 
 def test_incrementar_intentos_es_atomico_y_devuelve_el_total(repositorio, sesion_bd):

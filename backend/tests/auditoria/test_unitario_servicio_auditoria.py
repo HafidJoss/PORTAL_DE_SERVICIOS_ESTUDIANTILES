@@ -1,5 +1,5 @@
-# Spec: auditoria · Requirement: Consulta filtrable de la bitácora inalterable y exportación CSV (RF18, RF29, AC04, ADR-005)
-# Spec: auditoria · Requirement: Registro atómico append-only de auditoría desde la capa de negocio (RF18, ADR-005, DA03)
+# Spec: auditoria · Requirement: Consulta filtrable de la bitácora inalterable y exportación CSV (RF18, RF29, AC04, ADR-005)  # noqa: E501
+# Spec: auditoria · Requirement: Registro atómico append-only de auditoría desde la capa de negocio (RF18, ADR-005, DA03)  # noqa: E501
 """Pruebas unitarias de ServicioAuditoria con repositorio en memoria."""
 
 import json

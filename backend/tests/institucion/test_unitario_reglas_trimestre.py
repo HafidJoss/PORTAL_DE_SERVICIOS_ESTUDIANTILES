@@ -1,4 +1,4 @@
-# Spec: institucion · Requirement: Gestión del ciclo de vida de trimestres, publicación de libreta y reapertura excepcional (RF05, RF27, RF30)
+# Spec: institucion · Requirement: Gestión del ciclo de vida de trimestres, publicación de libreta y reapertura excepcional (RF05, RF27, RF30)  # noqa: E501
 """Pruebas unitarias puras para las reglas del ciclo de vida de trimestres (RF05, RF27, RF30)."""
 
 import pytest

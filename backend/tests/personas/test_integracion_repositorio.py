@@ -22,7 +22,9 @@ def repositorio(sesion_bd) -> RepositorioPersonasBD:
 
 def _familia(sesion_bd):
     apoderado = crear_cuenta(sesion_bd, rol="apoderado", documento="40871256", nombres="Rosa", apellidos="Huamán Ccori")
-    hijo = crear_cuenta(sesion_bd, rol="estudiante", documento="72458193", nombres="Luis Ángel", apellidos="Quispe Huamán")
+    hijo = crear_cuenta(
+        sesion_bd, rol="estudiante", documento="72458193", nombres="Luis Ángel", apellidos="Quispe Huamán"
+    )
     hija = crear_cuenta(sesion_bd, rol="estudiante", documento="78120046", nombres="Sofía", apellidos="Quispe Huamán")
     vincular_apoderado(sesion_bd, apoderado, hijo)
     vincular_apoderado(sesion_bd, apoderado, hija)
@@ -63,8 +65,14 @@ def test_vinculos_apoderado_estudiantes(repositorio, sesion_bd):
     apoderado, hijo, hija = _familia(sesion_bd)
 
     assert repositorio.estudiantes_de_apoderado(apoderado.persona.id) == {hijo.estudiante.id, hija.estudiante.id}
-    assert repositorio.contar_menores([apoderado.persona.id, hijo.persona.id]) == {apoderado.persona.id: 2, hijo.persona.id: 0}
-    assert [datos.nombres for _, datos in repositorio.hijos_de_apoderado(apoderado.persona.id)] == ["Luis Ángel", "Sofía"]
+    assert repositorio.contar_menores([apoderado.persona.id, hijo.persona.id]) == {
+        apoderado.persona.id: 2,
+        hijo.persona.id: 0,
+    }
+    assert [datos.nombres for _, datos in repositorio.hijos_de_apoderado(apoderado.persona.id)] == [
+        "Luis Ángel",
+        "Sofía",
+    ]
 
 
 def test_directorio_arma_perfiles_por_rol(sesion_bd):
@@ -81,7 +89,10 @@ def test_directorio_arma_perfiles_por_rol(sesion_bd):
     assert perfil_hijo.estudiante_id == hijo.estudiante.id
     assert perfil_hijo.codigo_estudiante == hijo.estudiante.codigoSiagie
     assert perfil_docente.personal_id == docente.personal.id
-    assert directorio.estudiantes_de_apoderado(sesion_bd, apoderado.persona.id) == {hijo.estudiante.id, hija.estudiante.id}
+    assert directorio.estudiantes_de_apoderado(sesion_bd, apoderado.persona.id) == {
+        hijo.estudiante.id,
+        hija.estudiante.id,
+    }
 
 
 def test_listar_personal_activo_filtra_por_cargo_y_excluye_inactivos(repositorio, sesion_bd):

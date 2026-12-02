@@ -1,4 +1,7 @@
-"""Capa de negocio del módulo de institución: tablero, trimestres y catálogo escolar (RF03–RF05, RF18, RF27, RF30, RF31)."""
+"""Capa de negocio del módulo de institución: tablero, trimestres y catálogo escolar.
+
+Requisitos: RF03–RF05, RF18, RF27, RF30, RF31.
+"""
 
 import uuid
 from collections.abc import Callable

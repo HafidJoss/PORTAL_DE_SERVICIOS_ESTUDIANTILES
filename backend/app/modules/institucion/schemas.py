@@ -111,27 +111,6 @@ class TransicionTrimestreIn(BaseModel):
 
 
 class PublicarLibretaIn(BaseModel):
-    """Cuerpo opcional para validar concurrencia optimista al publicar una libreta (RF27)."""
-
-    version: int | None = None
-    version: int | None = None
-
-
-class PublicarLibretaIn(BaseModel):
-    """Cuerpo opcional para publicar la libreta verificando concurrencia optimista (RF27)."""
-
-    version: int | None = None
-    version: int | None = None
-
-
-class PublicarLibretaIn(BaseModel):
-    """Cuerpo opcional con versión optimista para publicar la libreta de un trimestre (RF27)."""
-
-    version: int | None = None
-    version: int | None = None
-
-
-class PublicarLibretaIn(BaseModel):
     """Solicitud opcional para publicar la libreta de un trimestre cerrado (RF27)."""
 
     version: int | None = None

@@ -1,4 +1,7 @@
-"""Tablas del módulo institucion: año lectivo, trimestres, secciones, catálogo CNEB y solicitudes (RF03–RF05, RF30, RF31)."""
+"""Tablas del módulo institucion: año lectivo, trimestres, secciones, catálogo CNEB y solicitudes.
+
+Requisitos: RF03–RF05, RF30, RF31.
+"""
 
 import uuid
 from datetime import date, datetime
@@ -66,7 +69,8 @@ class Seccion(ConId, ConMarcasTiempo, Base):
         UniqueConstraint("anioLectivoId", "nivel", "grado", "letra"),
         CheckConstraint("\"letra\" ~ '^[A-P]$'", name="LetraValida"),
         CheckConstraint(
-            "(\"nivel\" = 'primaria' AND \"grado\" BETWEEN 1 AND 6) OR (\"nivel\" = 'secundaria' AND \"grado\" BETWEEN 1 AND 5)",
+            '("nivel" = \'primaria\' AND "grado" BETWEEN 1 AND 6) OR '
+            '("nivel" = \'secundaria\' AND "grado" BETWEEN 1 AND 5)',
             name="GradoSegunNivel",
         ),
     )

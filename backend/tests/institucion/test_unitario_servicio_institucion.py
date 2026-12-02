@@ -1,8 +1,8 @@
-# Spec: institucion · Requirement: Persistencia relacional del catálogo escolar, trimestres y solicitudes operativas (RF03, RF04, RF05, RF18, RF27, RF30, RF31, ADR-008)
+# Spec: institucion · Requirement: Persistencia relacional del catálogo escolar, trimestres y solicitudes operativas (RF03, RF04, RF05, RF18, RF27, RF30, RF31, ADR-008)  # noqa: E501
 """Pruebas unitarias de `ServicioInstitucion` sin base de datos (repositorios y colaboradores falsos)."""
 
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -14,7 +14,6 @@ from app.modules.identidad.service import UsuarioAutenticado
 from app.modules.institucion.exceptions import (
     ConflictoVersionTrimestreError,
     DatosCatalogoInvalidosError,
-    DatosReaperturaInvalidosError,
     PermisoInstitucionDenegadoError,
     RecursoInstitucionNoEncontradoError,
     SeccionConEstudiantesError,
@@ -521,7 +520,11 @@ def test_tablero_admin_agrega_solicitudes_resumen_trimestre_y_avance_sin_fabrica
     assert tablero.trimestre_actual.estado == "En Evaluación"
     assert [a.porcentaje for a in tablero.avance_secciones] == [0, 0]
     assert {a.seccion for a in tablero.avance_secciones} == {"3.° A", "3.° B"}
-    assert (tablero.resumen_cuentas.activas, tablero.resumen_cuentas.pendientes, tablero.resumen_cuentas.bloqueadas) == (10, 4, 1)
+    assert (
+        tablero.resumen_cuentas.activas,
+        tablero.resumen_cuentas.pendientes,
+        tablero.resumen_cuentas.bloqueadas,
+    ) == (10, 4, 1)
 
     # Cuando todos los trimestres están Cerrados, avance_secciones reporta 100
     repo.trimestres[2].estado = "cerrado"
@@ -748,12 +751,18 @@ def test_catalogo_asignaturas_asignaciones_docentes_y_consultas_para_matriculas(
     asig_ccss = _AsignaturaFake(id=uuid.uuid4(), nombre="Ciencias Sociales", nivel="secundaria")
     asig_mat = _AsignaturaFake(id=uuid.uuid4(), nombre="Matemática", nivel="secundaria")
     repo.asignaturas.extend([asig_ccss, asig_mat])
-    repo.competencias.extend([
-        _CompetenciaFake(id=uuid.uuid4(), asignaturaId=asig_mat.id, codigo="C2", nombre="Regularidad", orden=2),
-        _CompetenciaFake(id=uuid.uuid4(), asignaturaId=asig_mat.id, codigo="C1", nombre="Cantidad", orden=1),
-        _CompetenciaFake(id=uuid.uuid4(), asignaturaId=None, codigo="C2", nombre="Autonomía", esTransversal=True, orden=2),
-        _CompetenciaFake(id=uuid.uuid4(), asignaturaId=None, codigo="C1", nombre="Entornos TIC", esTransversal=True, orden=1),
-    ])
+    repo.competencias.extend(
+        [
+            _CompetenciaFake(id=uuid.uuid4(), asignaturaId=asig_mat.id, codigo="C2", nombre="Regularidad", orden=2),
+            _CompetenciaFake(id=uuid.uuid4(), asignaturaId=asig_mat.id, codigo="C1", nombre="Cantidad", orden=1),
+            _CompetenciaFake(
+                id=uuid.uuid4(), asignaturaId=None, codigo="C2", nombre="Autonomía", esTransversal=True, orden=2
+            ),
+            _CompetenciaFake(
+                id=uuid.uuid4(), asignaturaId=None, codigo="C1", nombre="Entornos TIC", esTransversal=True, orden=1
+            ),
+        ]
+    )
 
     cat_sec = servicio.listar_catalogo_asignaturas("Secundaria")
     mat_out = next(a for a in cat_sec.asignaturas if a.nombre == "Matemática")

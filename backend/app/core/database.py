@@ -43,14 +43,18 @@ class Base(DeclarativeBase):
 class ConId:
     """Clave primaria UUID no enumerable (DA02, Ley N.º 29733)."""
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4, server_default=text("gen_random_uuid()"))
+    id: Mapped[uuid.UUID] = mapped_column(
+        primary_key=True, default=uuid.uuid4, server_default=text("gen_random_uuid()")
+    )
 
 
 class ConMarcasTiempo:
     """Marcas de creación y última actualización con zona horaria."""
 
     creadoEn: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    actualizadoEn: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    actualizadoEn: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
 
 
 def crear_motor(url: str | None = None) -> Engine:

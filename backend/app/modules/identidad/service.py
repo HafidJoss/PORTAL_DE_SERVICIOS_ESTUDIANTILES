@@ -180,7 +180,9 @@ class ServicioIdentidad:
             minutos_renovacion=self._config.minutos_renovacion,
             horas_maximas=self._config.horas_maximas_sesion,
         ):
-            renovada = self._emitir(usuario.id, usuario.versionSesion, inicio=datos.inicio, csrf=datos.csrf, ahora=ahora)
+            renovada = self._emitir(
+                usuario.id, usuario.versionSesion, inicio=datos.inicio, csrf=datos.csrf, ahora=ahora
+            )
         return autenticado, renovada
 
     def cerrar_sesion(self, usuario: UsuarioAutenticado, *, ip: str) -> None:

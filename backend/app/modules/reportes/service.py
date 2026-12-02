@@ -7,7 +7,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
-from app.core.excel import FilaEstudianteExcel, generar_acta_excel, generar_excel_siagie
+from app.core.excel import FilaEstudianteExcel, generar_excel_siagie
 from app.core.ocupacion import ContextoEscolar, obtener_contexto_escolar
 from app.core.pdf import DatosLibretaPdf, renderizar_acta_pdf, renderizar_libreta_pdf
 from app.core.roles import etiqueta_rol
@@ -192,7 +192,9 @@ class ServicioReportes:
                     grado_seccion = f"{info_sec.grado}.° {info_sec.nivel} · {info_sec.letra}"
                 catalogo = self._institucion.listar_catalogo_cneb_nivel(info_sec.nivel)
                 niveles = self._evaluacion.listar_niveles_confirmados_seccion(lib.seccionId, t.id)
-                niv_est = {n["competencia_id"]: n for n in niveles if n["estudiante_id"] == estudiante_id and n["confirmado"]}
+                niv_est = {
+                    n["competencia_id"]: n for n in niveles if n["estudiante_id"] == estudiante_id and n["confirmado"]
+                }
                 for asig in catalogo:
                     areas_out.append(
                         AreaLibretaOut(

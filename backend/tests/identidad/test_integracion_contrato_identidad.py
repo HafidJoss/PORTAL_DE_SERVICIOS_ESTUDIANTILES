@@ -1,4 +1,4 @@
-# Spec: identidad · Requirement: Autenticación en servidor con contraseña verificada y sesión en cookie segura (RF14, AC04)
+# Spec: identidad · Requirement: Autenticación en servidor con contraseña verificada y sesión en cookie segura (RF14, AC04)  # noqa: E501
 # Spec: identidad · Requirement: Bloqueo temporal por intentos fallidos de ingreso (RF14, ADR-004)
 # Spec: identidad · Requirement: Renovación, vencimiento e invalidación de la sesión (RF14, ADR-004)
 # Spec: identidad · Requirement: Protección anti-CSRF en operaciones autenticadas (RF14, ADR-004)
@@ -36,7 +36,9 @@ def _cookies(respuesta) -> str:
 def test_ingreso_correcto_de_apoderado_emite_cookies_y_perfil_con_hijos(app_bd, sesion_bd):
     apoderado = crear_cuenta(sesion_bd, rol="apoderado", documento="40871256", nombres="Rosa", apellidos="Huamán Ccori")
     for documento, nombres in (("72458193", "Luis Ángel"), ("78120046", "Sofía")):
-        hijo = crear_cuenta(sesion_bd, rol="estudiante", documento=documento, nombres=nombres, apellidos="Quispe Huamán")
+        hijo = crear_cuenta(
+            sesion_bd, rol="estudiante", documento=documento, nombres=nombres, apellidos="Quispe Huamán"
+        )
         vincular_apoderado(sesion_bd, apoderado, hijo)
     cliente = crear_cliente(app_bd)
 
@@ -119,7 +121,9 @@ def test_quinto_intento_fallido_bloquea_temporalmente_con_429(app_bd, sesion_bd)
     crear_cuenta(sesion_bd, rol="estudiante", documento="72458193")
     cliente = crear_cliente(app_bd)
 
-    respuestas = [cliente.post(LOGIN, json={"dni": "72458193", "contrasena": "incorrecta"}).status_code for _ in range(5)]
+    respuestas = [
+        cliente.post(LOGIN, json={"dni": "72458193", "contrasena": "incorrecta"}).status_code for _ in range(5)
+    ]
     despues = cliente.post(LOGIN, json={"dni": "72458193", "contrasena": CONTRASENA_PRUEBA})
 
     assert respuestas == [401] * 5
@@ -159,7 +163,9 @@ def test_cambiar_contrasena_exige_la_actual_e_invalida_las_otras_sesiones(app_bd
     assert correcta.status_code == 200
     assert actual.get(SESION).status_code == 200
     assert otra.get(SESION).status_code == 401
-    assert crear_cliente(app_bd).post(LOGIN, json={"dni": "72458193", "contrasena": CONTRASENA_PRUEBA}).status_code == 401
+    assert (
+        crear_cliente(app_bd).post(LOGIN, json={"dni": "72458193", "contrasena": CONTRASENA_PRUEBA}).status_code == 401
+    )
     assert iniciar_sesion(crear_cliente(app_bd), "72458193", "NuevaClave2026").status_code == 200
 
 
@@ -171,7 +177,12 @@ def test_activacion_con_codigo_vigente_habilita_el_ingreso_y_el_codigo_no_se_reu
     cuenta = crear_cuenta(sesion_bd, rol="docente", documento="45876102", estado="pendiente", contrasena=None)
     crear_codigo(sesion_bd, cuenta.usuario, "K7M2QX")
     cliente = crear_cliente(app_bd)
-    datos = {"dni": "45876102", "codigo_activacion": "K7M2QX", "nueva_contrasena": "ClaveNueva2026", "acepta_privacidad": True}
+    datos = {
+        "dni": "45876102",
+        "codigo_activacion": "K7M2QX",
+        "nueva_contrasena": "ClaveNueva2026",
+        "acepta_privacidad": True,
+    }
 
     activacion = cliente.post("/api/v1/identidad/activar", json=datos)
 
@@ -189,7 +200,12 @@ def test_activacion_con_codigo_incorrecto_responde_422(app_bd, sesion_bd):
 
     respuesta = crear_cliente(app_bd).post(
         "/api/v1/identidad/activar",
-        json={"dni": "45876102", "codigo_activacion": "ZZZZZZ", "nueva_contrasena": "ClaveNueva2026", "acepta_privacidad": True},
+        json={
+            "dni": "45876102",
+            "codigo_activacion": "ZZZZZZ",
+            "nueva_contrasena": "ClaveNueva2026",
+            "acepta_privacidad": True,
+        },
     )
 
     assert respuesta.status_code == 422
@@ -217,7 +233,9 @@ def test_ingreso_fallido_va_al_log_de_accesos_y_no_a_la_bitacora(app_bd, sesion_
             LOGIN, json={"dni": "72458193", "contrasena": "incorrecta"}, headers={"X-Forwarded-For": "181.65.22.14"}
         )
 
-    assert any('"evento": "inicioFallido"' in r.getMessage() and "181.65.22.14" in r.getMessage() for r in caplog.records)
+    assert any(
+        '"evento": "inicioFallido"' in r.getMessage() and "181.65.22.14" in r.getMessage() for r in caplog.records
+    )
     assert (sesion_bd.scalar(select(func.count()).select_from(EventoAuditoria)) or 0) == eventos_antes
 
 
@@ -244,7 +262,15 @@ def test_sesion_enriquece_grado_seccion_tutor_y_secciones_a_cargo(app_bd, sesion
     sesion_bd.flush()
 
     sesion_bd.add(AsignacionDocente(seccionId=seccion.id, asignaturaId=area.id, titularId=docente.personal.id))
-    sesion_bd.add(Matricula(estudianteId=estudiante.estudiante.id, anioLectivoId=anio.id, seccionId=seccion.id, nivel="secundaria", grado=3))
+    sesion_bd.add(
+        Matricula(
+            estudianteId=estudiante.estudiante.id,
+            anioLectivoId=anio.id,
+            seccionId=seccion.id,
+            nivel="secundaria",
+            grado=3,
+        )
+    )
     sesion_bd.flush()
 
     cliente = crear_cliente(app_bd)

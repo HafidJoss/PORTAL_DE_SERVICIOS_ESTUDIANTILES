@@ -124,7 +124,9 @@ class IdentidadFalsa:
     def restablecer_cuenta(self, usuario_id):
         self.restablecidas.append(usuario_id)
         actual = self.cuentas[usuario_id]
-        self.cuentas[usuario_id] = ResumenCuenta(usuario_id, actual.documento, actual.rol, "pendiente", actual.ultimo_acceso)
+        self.cuentas[usuario_id] = ResumenCuenta(
+            usuario_id, actual.documento, actual.rol, "pendiente", actual.ultimo_acceso
+        )
         return "Q9W8E7"
 
     def cambiar_estado_cuenta(self, usuario_id, estado):
@@ -191,7 +193,9 @@ def _cuenta(repositorio, identidad, *, rol, documento, nombres="Ana", apellidos=
 
 def _actor(repositorio, identidad, rol="administrador", documento="10456723", nombres="Marco", apellidos="Ayala Sulca"):
     _, usuario_id = _cuenta(repositorio, identidad, rol=rol, documento=documento, nombres=nombres, apellidos=apellidos)
-    return UsuarioAutenticado(id=usuario_id, rol=rol, documento=documento, version_sesion=0, inicio_sesion=AHORA, csrf="x")
+    return UsuarioAutenticado(
+        id=usuario_id, rol=rol, documento=documento, version_sesion=0, inicio_sesion=AHORA, csrf="x"
+    )
 
 
 # --- Listado ------------------------------------------------------------------------------------
@@ -210,7 +214,12 @@ def test_listar_con_contadores_filtros_y_presentacion(entorno):
     assert (todas.total, todas.activas, todas.pendientes, todas.bloqueadas) == (3, 1, 1, 1)
     assert len(filtrada.cuentas) == 1
     cuenta = filtrada.cuentas[0]
-    assert (cuenta.rol, cuenta.estado, cuenta.extra, cuenta.ultimo_acceso) == ("Apoderado", "bloqueada", " · 2 menores", "—")
+    assert (cuenta.rol, cuenta.estado, cuenta.extra, cuenta.ultimo_acceso) == (
+        "Apoderado",
+        "bloqueada",
+        " · 2 menores",
+        "—",
+    )
     assert cuenta.codigo_activacion is None
     assert [c.rol for c in servicio.listar(actor, estado="pendiente", rol="Docente", q="").cuentas] == ["Docente"]
 
@@ -228,7 +237,14 @@ def test_roles_no_autorizados_no_listan(entorno):
 
 def test_crear_cuenta_de_personal_registra_auditoria_con_el_actor(entorno):
     servicio, repositorio, identidad, auditor = entorno
-    actor = _actor(repositorio, identidad, rol="secretariaAcademica", documento="40128833", nombres="Patricia", apellidos="Vílchez Sulca")
+    actor = _actor(
+        repositorio,
+        identidad,
+        rol="secretariaAcademica",
+        documento="40128833",
+        nombres="Patricia",
+        apellidos="Vílchez Sulca",
+    )
 
     resultado = servicio.crear(actor, nombre="Pedro Quispe Lapa", dni="48123456", rol="Docente", ip=IP)
 
@@ -290,7 +306,9 @@ def test_secretaria_no_crea_ni_asciende_a_direccion(entorno):
 def test_editar_registra_un_evento_por_campo_cambiado_y_ajusta_personal(entorno):
     servicio, repositorio, identidad, auditor = entorno
     actor = _actor(repositorio, identidad)
-    persona, usuario_id = _cuenta(repositorio, identidad, rol="docente", documento="41257836", nombres="Julio", apellidos="Gamboa Rojas")
+    persona, usuario_id = _cuenta(
+        repositorio, identidad, rol="docente", documento="41257836", nombres="Julio", apellidos="Gamboa Rojas"
+    )
     repositorio.asegurar_personal(persona.id, "docente")
 
     cuenta = servicio.editar(actor, persona.id, nombre="Julio Gamboa Rojas", dni="41257837", rol="Apoderado", ip=IP)
@@ -298,7 +316,10 @@ def test_editar_registra_un_evento_por_campo_cambiado_y_ajusta_personal(entorno)
     assert (cuenta.dni, cuenta.rol) == ("41257837", "Apoderado")
     assert identidad.cuentas[usuario_id].documento == "41257837"
     assert repositorio.personal[persona.id] == ("docente", False)
-    assert [e["entidad"] for e in auditor.eventos] == ["Cuenta de Julio Gamboa Rojas · DNI", "Cuenta de Julio Gamboa Rojas · Rol"]
+    assert [e["entidad"] for e in auditor.eventos] == [
+        "Cuenta de Julio Gamboa Rojas · DNI",
+        "Cuenta de Julio Gamboa Rojas · Rol",
+    ]
     assert auditor.eventos[-1]["antes"] == "Docente" and auditor.eventos[-1]["despues"] == "Apoderado"
     assert all(e["usuario_id"] == actor.id and e["ip"] == IP for e in auditor.eventos)
 
@@ -320,7 +341,9 @@ def test_cuenta_administrador_esta_protegida_y_cuenta_inexistente_responde_404(e
 def test_solo_el_administrador_restablece(entorno):
     servicio, repositorio, identidad, auditor = entorno
     direccion = _actor(repositorio, identidad, rol="direccion", documento="09871245")
-    persona, usuario_id = _cuenta(repositorio, identidad, rol="apoderado", documento="40871256", nombres="Rosa", apellidos="Huamán Ccori")
+    persona, usuario_id = _cuenta(
+        repositorio, identidad, rol="apoderado", documento="40871256", nombres="Rosa", apellidos="Huamán Ccori"
+    )
 
     with pytest.raises(PermisoCuentaDenegadoError):
         servicio.restablecer(direccion, persona.id, ip=IP)
@@ -339,7 +362,9 @@ def test_solo_el_administrador_restablece(entorno):
 def test_bloquear_y_desbloquear_con_auditoria(entorno):
     servicio, repositorio, identidad, auditor = entorno
     actor = _actor(repositorio, identidad, rol="direccion", documento="09871245")
-    persona, _ = _cuenta(repositorio, identidad, rol="apoderado", documento="40871256", nombres="Rosa", apellidos="Huamán Ccori")
+    persona, _ = _cuenta(
+        repositorio, identidad, rol="apoderado", documento="40871256", nombres="Rosa", apellidos="Huamán Ccori"
+    )
 
     assert servicio.cambiar_estado(actor, persona.id, "bloqueada", ip=IP).estado == "bloqueada"
     assert servicio.cambiar_estado(actor, persona.id, "activa", ip=IP).estado == "activa"

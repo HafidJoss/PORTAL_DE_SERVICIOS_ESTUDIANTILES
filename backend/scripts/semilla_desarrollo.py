@@ -130,8 +130,16 @@ AREAS_CNEB_DEMO: tuple[AreaCnebDemo, ...] = (
         nombre="Matemática",
         nivel="secundaria",
         competencias=(
-            ("M1", "Resuelve problemas de cantidad", ("Traduce cantidades a expresiones numéricas", "Usa estrategias de estimación y cálculo")),
-            ("M2", "Resuelve problemas de regularidad, equivalencia y cambio", ("Modela datos con funciones algebraicas",)),
+            (
+                "M1",
+                "Resuelve problemas de cantidad",
+                ("Traduce cantidades a expresiones numéricas", "Usa estrategias de estimación y cálculo"),
+            ),
+            (
+                "M2",
+                "Resuelve problemas de regularidad, equivalencia y cambio",
+                ("Modela datos con funciones algebraicas",),
+            ),
         ),
     ),
     AreaCnebDemo(
@@ -139,15 +147,17 @@ AREAS_CNEB_DEMO: tuple[AreaCnebDemo, ...] = (
         nivel="secundaria",
         competencias=(
             ("C1", "Se comunica oralmente en su lengua materna", ("Infiere e interpreta información del texto oral",)),
-            ("C2", "Lee diversos tipos de textos escritos en su lengua materna", ("Obtiene información del texto escrito",)),
+            (
+                "C2",
+                "Lee diversos tipos de textos escritos en su lengua materna",
+                ("Obtiene información del texto escrito",),
+            ),
         ),
     ),
     AreaCnebDemo(
         nombre="Personal Social",
         nivel="primaria",
-        competencias=(
-            ("PS1", "Construye su identidad", ("Se valora a sí mismo", "Autorregula sus emociones")),
-        ),
+        competencias=(("PS1", "Construye su identidad", ("Se valora a sí mismo", "Autorregula sus emociones")),),
     ),
 )
 
@@ -252,7 +262,9 @@ def _crear_cuenta(sesion: Session, cuenta: CuentaDemo, hash_contrasena: str, res
     )
     sesion.add(usuario)
     sesion.flush()
-    persona = Persona(usuarioId=usuario.id, documento=cuenta.documento, nombres=cuenta.nombres, apellidos=cuenta.apellidos)
+    persona = Persona(
+        usuarioId=usuario.id, documento=cuenta.documento, nombres=cuenta.nombres, apellidos=cuenta.apellidos
+    )
     sesion.add(persona)
     sesion.flush()
     if cuenta.rol == "estudiante":
@@ -277,7 +289,9 @@ def _asegurar_vinculos(sesion: Session) -> None:
     for documento_apoderado, documento_estudiante in VINCULOS_DEMO:
         apoderado = sesion.scalar(select(Persona).where(Persona.documento == documento_apoderado))
         estudiante = sesion.scalar(
-            select(Estudiante).join(Persona, Persona.id == Estudiante.personaId).where(Persona.documento == documento_estudiante)
+            select(Estudiante)
+            .join(Persona, Persona.id == Estudiante.personaId)
+            .where(Persona.documento == documento_estudiante)
         )
         existe = sesion.scalar(
             select(VinculoApoderado).where(
@@ -303,8 +317,24 @@ def _asegurar_anio_y_trimestres(sesion: Session) -> AnioLectivo:
 
     existentes = {t.numero: t for t in sesion.scalars(select(Trimestre).where(Trimestre.anioLectivoId == anio.id))}
     definiciones = (
-        (1, "I Trimestre", date(2026, 3, 2), date(2026, 5, 29), "cerrado", True, datetime(2026, 6, 5, 13, 0, tzinfo=UTC)),
-        (2, "II Trimestre", date(2026, 6, 8), date(2026, 9, 11), "cerrado", True, datetime(2026, 9, 18, 13, 0, tzinfo=UTC)),
+        (
+            1,
+            "I Trimestre",
+            date(2026, 3, 2),
+            date(2026, 5, 29),
+            "cerrado",
+            True,
+            datetime(2026, 6, 5, 13, 0, tzinfo=UTC),
+        ),
+        (
+            2,
+            "II Trimestre",
+            date(2026, 6, 8),
+            date(2026, 9, 11),
+            "cerrado",
+            True,
+            datetime(2026, 9, 18, 13, 0, tzinfo=UTC),
+        ),
         (3, "III Trimestre", date(2026, 9, 21), date(2026, 12, 18), "enEvaluacion", False, None),
     )
     for numero, nombre, inicio, fin, estado, publicada, publicada_en in definiciones:
@@ -605,7 +635,9 @@ def _asegurar_evaluacion_demo(
     trimestres = {t.numero: t for t in sesion.scalars(select(Trimestre).where(Trimestre.anioLectivoId == anio_id))}
     if sec_3b is None or mat is None or doc is None or est is None or 3 not in trimestres:
         return
-    comp = sesion.scalar(select(Competencia).where(Competencia.asignaturaId == mat.id).order_by(Competencia.orden.asc()))
+    comp = sesion.scalar(
+        select(Competencia).where(Competencia.asignaturaId == mat.id).order_by(Competencia.orden.asc())
+    )
     if comp is None:
         return
 
@@ -656,7 +688,9 @@ def _asegurar_evaluacion_demo(
     )
     sesion.add(res)
     sesion.flush()
-    sesion.add_all([CalificacionCriterio(resultadoActividadId=res.id, criterioSesionId=c.id, nivel="a") for c in criterios])
+    sesion.add_all(
+        [CalificacionCriterio(resultadoActividadId=res.id, criterioSesionId=c.id, nivel="a") for c in criterios]
+    )
 
     for num_t in (1, 2):
         if num_t in trimestres:
@@ -693,7 +727,9 @@ def _asegurar_evaluacion_demo(
 def main() -> int:
     configuracion = obtener_configuracion()
     if not es_url_local(configuracion.database_url):
-        print("La semilla de desarrollo solo se ejecuta contra una base local (localhost o 127.0.0.1).", file=sys.stderr)
+        print(
+            "La semilla de desarrollo solo se ejecuta contra una base local (localhost o 127.0.0.1).", file=sys.stderr
+        )
         return 1
 
     from app.core.database import crear_motor

@@ -1,4 +1,4 @@
-# Spec: identidad · Requirement: Autenticación en servidor con contraseña verificada y sesión en cookie segura (RF14, AC04)
+# Spec: identidad · Requirement: Autenticación en servidor con contraseña verificada y sesión en cookie segura (RF14, AC04)  # noqa: E501
 # Spec: identidad · Requirement: Renovación, vencimiento e invalidación de la sesión (RF14, ADR-004)
 """Pruebas unitarias del service de identidad con repository y directorio falsos (sin BD)."""
 
@@ -202,7 +202,9 @@ def servicio_con_contexto(repositorio, directorio, contexto_escolar, reloj) -> S
     )
 
 
-def _activo(repositorio: RepositorioFalso, rol: str = "estudiante", documento: str = "72458193", **datos) -> UsuarioFalso:
+def _activo(
+    repositorio: RepositorioFalso, rol: str = "estudiante", documento: str = "72458193", **datos
+) -> UsuarioFalso:
     return repositorio.agregar(documento=documento, rol=rol, hashContrasena=hashear_contrasena(CLAVE), **datos)
 
 
@@ -412,7 +414,9 @@ def test_perfil_de_apoderado_incluye_hijos_vinculados(servicio, repositorio, dir
         persona_id=persona_id,
         nombres="Rosa",
         apellidos="Huamán Ccori",
-        hijos=[HijoPerfil(estudiante_id=hijo_id, codigo="05123487210042", nombres="Luis Ángel", apellidos="Quispe Huamán")],
+        hijos=[
+            HijoPerfil(estudiante_id=hijo_id, codigo="05123487210042", nombres="Luis Ángel", apellidos="Quispe Huamán")
+        ],
     )
 
     perfil = servicio.obtener_perfil(usuario.id)
@@ -467,7 +471,9 @@ def test_perfil_de_apoderado_consulta_hijos_en_lote_y_tolera_hijo_sin_matricula(
         nombres="Rosa",
         apellidos="Huamán Ccori",
         hijos=[
-            HijoPerfil(estudiante_id=hijo1_id, codigo="05123487210042", nombres="Luis Ángel", apellidos="Quispe Huamán"),
+            HijoPerfil(
+                estudiante_id=hijo1_id, codigo="05123487210042", nombres="Luis Ángel", apellidos="Quispe Huamán"
+            ),
             HijoPerfil(estudiante_id=hijo2_id, codigo="05123487210187", nombres="Sofía", apellidos="Quispe Huamán"),
         ],
     )

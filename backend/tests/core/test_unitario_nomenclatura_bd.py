@@ -63,7 +63,13 @@ def test_convencion_genera_nombres_camel_case_con_prefijo():
     )
     nombres = {restriccion.name for restriccion in hija.constraints} | {indice.name for indice in hija.indexes}
 
-    assert {"pkMatricula", "fkMatriculaSeccionId", "uqMatriculaIdSeccionId", "ckMatriculaPrueba", "ixMatriculaSeccionId"} <= nombres
+    assert {
+        "pkMatricula",
+        "fkMatriculaSeccionId",
+        "uqMatriculaIdSeccionId",
+        "ckMatriculaPrueba",
+        "ixMatriculaSeccionId",
+    } <= nombres
 
 
 def test_rechaza_tabla_en_plural():
@@ -132,7 +138,9 @@ def test_rechaza_nombre_de_indice_mayor_a_63_caracteres():
     nombre_largo = "ix" + "Muy" * 25
     sa.Index(nombre_largo, tabla.c.fechaInicio)
 
-    assert any(i.objeto == "índice" and i.nombre == nombre_largo and "63" in i.regla for i in validar_metadata(metadata))
+    assert any(
+        i.objeto == "índice" and i.nombre == nombre_largo and "63" in i.regla for i in validar_metadata(metadata)
+    )
 
 
 def test_rechaza_indice_sin_prefijo_ix():

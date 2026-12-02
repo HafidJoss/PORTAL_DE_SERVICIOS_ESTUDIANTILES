@@ -1,5 +1,5 @@
 # Spec: evaluacion · Requirement: Bloqueo optimista y auditoría de correcciones publicadas (RF18, RF23, ADR-005)
-# Spec: evaluacion · Requirement: Cierre de trimestre, cierre anual y cálculo de situación final (RF05, RF08, RF28, ADR-009)
+# Spec: evaluacion · Requirement: Cierre de trimestre, cierre anual y cálculo de situación final (RF05, RF08, RF28, ADR-009)  # noqa: E501
 """Pruebas de integración HTTP de concurrencia optimista (409), auditoría (RF18) y cierre trimestral/anual (ADR-009)."""
 
 import uuid
@@ -137,7 +137,7 @@ def test_api_concurrencia_optimista_409_auditoria_cierre_anual_y_situacion_manua
 
 @pytest.mark.integracion
 def test_bd_concurrencia_409_auditoria_y_cierre_trimestre_post_commit(app_bd, sesion_bd):
-    admin = crear_cuenta(sesion_bd, rol="administrador", documento="10456723", nombres="Marco", apellidos="Ayala Sulca")
+    crear_cuenta(sesion_bd, rol="administrador", documento="10456723", nombres="Marco", apellidos="Ayala Sulca")
     doc = crear_cuenta(sesion_bd, rol="docente", documento="41257836", nombres="Julio", apellidos="Gamboa Rojas")
     est = crear_cuenta(
         sesion_bd,
@@ -221,7 +221,10 @@ def test_bd_concurrencia_409_auditoria_y_cierre_trimestre_post_commit(app_bd, se
         cierre = cli_admin.post("/api/v1/evaluacion/trimestres/3/cerrar", json={"version": 1})
         assert cierre.status_code == 200
         assert len(cola.tareas) == 1
-        assert sesion_bd.scalar(select(SituacionFinal).where(SituacionFinal.estudianteId == est.estudiante.id)).codigo == "pro"
+        assert (
+            sesion_bd.scalar(select(SituacionFinal).where(SituacionFinal.estudianteId == est.estudiante.id)).codigo
+            == "pro"
+        )
         assert len(list(sesion_bd.scalars(select(EventoAuditoria)))) >= 2
     finally:
         registrar_cola_tareas(None)

@@ -1,5 +1,5 @@
-# Spec: base-de-datos · Requirement: Ciclo de vida Code-First de migraciones y sincronización por rama (ADR-001, AC02, RC04)
-# Spec: base-de-datos · Requirement: Concurrencia optimista, índices de lectura sin caché e inmutabilidad de auditoría (AC01, ADR-005, ADR-006, RF18)
+# Spec: base-de-datos · Requirement: Ciclo de vida Code-First de migraciones y sincronización por rama (ADR-001, AC02, RC04)  # noqa: E501
+# Spec: base-de-datos · Requirement: Concurrencia optimista, índices de lectura sin caché e inmutabilidad de auditoría (AC01, ADR-005, ADR-006, RF18)  # noqa: E501
 """Integración de las migraciones Alembic contra PostgreSQL 16 real.
 
 Usa la fixture compartida `url_bd_pruebas` de tests/conftest.py (testcontainers o DATABASE_URL_PRUEBAS).
@@ -72,20 +72,32 @@ def test_upgrade_crea_las_32_tablas_con_nombres_camel_case_exactos(motor):
 
     assert len(tablas) == 32
     assert tablas == set(modelos_registro.metadata.tables)
-    esperadas = {(tabla.name, columna.name) for tabla in modelos_registro.metadata.tables.values() for columna in tabla.columns}
+    esperadas = {
+        (tabla.name, columna.name) for tabla in modelos_registro.metadata.tables.values() for columna in tabla.columns
+    }
     assert set(columnas) == esperadas
 
 
 def test_upgrade_crea_indices_y_restricciones_con_nombre_camel_case(motor):
     with motor.connect() as conexion:
-        indices = set(conexion.execute(sa.text("SELECT indexname FROM pg_indexes WHERE schemaname = 'public'")).scalars())
+        indices = set(
+            conexion.execute(sa.text("SELECT indexname FROM pg_indexes WHERE schemaname = 'public'")).scalars()
+        )
         restricciones = set(
             conexion.execute(
-                sa.text("SELECT conname FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'public'")
+                sa.text(
+                    "SELECT conname FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace "
+                    "WHERE n.nspname = 'public'"
+                )
             ).scalars()
         )
 
-    assert {"ixMatriculaPool", "ixAsistenciaEstudianteFecha", "ixAuditoriaOcurridoEnDesc", "ixNivelTrimestreEstudianteTrimestre"} <= indices
+    assert {
+        "ixMatriculaPool",
+        "ixAsistenciaEstudianteFecha",
+        "ixAuditoriaOcurridoEnDesc",
+        "ixNivelTrimestreEstudianteTrimestre",
+    } <= indices
     assert {"pkUsuario", "fkMatriculaSeccionId", "ckTrimestreNumeroRango"} <= restricciones
 
 

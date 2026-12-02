@@ -1,5 +1,5 @@
 # Spec: evaluacion · Requirement: Bloqueo optimista y auditoría de correcciones publicadas (RF18, RF23, ADR-005)
-# Spec: evaluacion · Requirement: Cierre de trimestre, cierre anual y cálculo de situación final (RF05, RF08, RF28, ADR-009)
+# Spec: evaluacion · Requirement: Cierre de trimestre, cierre anual y cálculo de situación final (RF05, RF08, RF28, ADR-009)  # noqa: E501
 """Pruebas unitarias de cierre trimestral/anual, concurrencia optimista, auditoría y ColaTareas (sin BD)."""
 
 import uuid
@@ -14,11 +14,10 @@ from app.modules.evaluacion.schemas import (
     ActualizarNivelTrimestreIn,
     ActualizarResultadoIn,
     CerrarTrimestreIn,
-    ConfirmarCierreIn,
-    FilaCierreIn,
     SituacionFinalManualIn,
 )
 from app.modules.evaluacion.service import ServicioEvaluacion
+from app.modules.matriculas.service import EstudianteActivoSeccion
 from tests.evaluacion.test_unitario_servicio_seguimiento import (
     AuditoriaEvaluacionFalsa,
     InstitucionEvaluacionFalsa,
@@ -26,7 +25,6 @@ from tests.evaluacion.test_unitario_servicio_seguimiento import (
     RepoEvaluacionFalso,
     _actor,
 )
-from app.modules.matriculas.service import EstudianteActivoSeccion
 
 
 def _escenario_cierre(*, estado_t3: str = "cierrePreliminar"):

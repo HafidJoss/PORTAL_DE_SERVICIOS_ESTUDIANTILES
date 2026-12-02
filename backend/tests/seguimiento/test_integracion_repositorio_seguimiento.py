@@ -1,4 +1,4 @@
-# Spec: seguimiento · Requirement: Composición real de seguimiento multi-hijo, cursor en novedades y última visita (RF01, RF26, DA05, ADR-006)
+# Spec: seguimiento · Requirement: Composición real de seguimiento multi-hijo, cursor en novedades y última visita (RF01, RF26, DA05, ADR-006)  # noqa: E501
 """Integración de RepositorioSeguimientoBD sobre PostgreSQL 16 real (upsert en ultimaVisita)."""
 
 from datetime import UTC, datetime

@@ -92,7 +92,9 @@ def test_debe_renovarse_solo_cerca_del_vencimiento_y_dentro_del_maximo():
     token, _ = _emitir(ahora=INICIO + timedelta(hours=2), inicio=INICIO)
     datos = decodificar_token(token, secreto=SECRETO, ahora=INICIO + timedelta(hours=2))
 
-    assert not debe_renovarse(datos, ahora=INICIO + timedelta(hours=2, minutes=5), minutos_renovacion=15, horas_maximas=8)
+    assert not debe_renovarse(
+        datos, ahora=INICIO + timedelta(hours=2, minutes=5), minutos_renovacion=15, horas_maximas=8
+    )
     assert debe_renovarse(datos, ahora=INICIO + timedelta(hours=2, minutes=20), minutos_renovacion=15, horas_maximas=8)
 
 

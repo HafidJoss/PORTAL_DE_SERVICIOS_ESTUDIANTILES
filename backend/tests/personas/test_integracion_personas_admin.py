@@ -22,12 +22,29 @@ IP = {"X-Forwarded-For": "181.65.22.14"}
 def directorio(sesion_bd):
     """Cuentas base: Administrador, Dirección, Secretaría, Docente y dos apoderados."""
     return {
-        "admin": crear_cuenta(sesion_bd, rol="administrador", documento="10456723", nombres="Marco", apellidos="Ayala Sulca"),
-        "direccion": crear_cuenta(sesion_bd, rol="direccion", documento="09871245", nombres="Gloria", apellidos="Mendoza Yupanqui"),
-        "secretaria": crear_cuenta(sesion_bd, rol="secretariaAcademica", documento="40128833", nombres="Patricia", apellidos="Vílchez Sulca"),
-        "docente": crear_cuenta(sesion_bd, rol="docente", documento="41257836", nombres="Julio", apellidos="Gamboa Rojas"),
-        "apoderado": crear_cuenta(sesion_bd, rol="apoderado", documento="40871256", nombres="Rosa", apellidos="Huamán Ccori"),
-        "bloqueada": crear_cuenta(sesion_bd, rol="apoderado", documento="41522870", nombres="Juana", apellidos="Ccori Flores", estado="bloqueada"),
+        "admin": crear_cuenta(
+            sesion_bd, rol="administrador", documento="10456723", nombres="Marco", apellidos="Ayala Sulca"
+        ),
+        "direccion": crear_cuenta(
+            sesion_bd, rol="direccion", documento="09871245", nombres="Gloria", apellidos="Mendoza Yupanqui"
+        ),
+        "secretaria": crear_cuenta(
+            sesion_bd, rol="secretariaAcademica", documento="40128833", nombres="Patricia", apellidos="Vílchez Sulca"
+        ),
+        "docente": crear_cuenta(
+            sesion_bd, rol="docente", documento="41257836", nombres="Julio", apellidos="Gamboa Rojas"
+        ),
+        "apoderado": crear_cuenta(
+            sesion_bd, rol="apoderado", documento="40871256", nombres="Rosa", apellidos="Huamán Ccori"
+        ),
+        "bloqueada": crear_cuenta(
+            sesion_bd,
+            rol="apoderado",
+            documento="41522870",
+            nombres="Juana",
+            apellidos="Ccori Flores",
+            estado="bloqueada",
+        ),
     }
 
 
@@ -45,7 +62,9 @@ def test_administrador_lista_crea_edita_restablece_y_bloquea_con_auditoria(app_b
     filtrada = admin.get(CUENTAS, params={"q": "41522870"}).json()["cuentas"]
     assert [c["estado"] for c in filtrada] == ["bloqueada"]
 
-    creada = admin.post(CUENTAS, json={"nombre": "Pedro Quispe Lapa", "dni": "48123456", "rol": "Apoderado"}, headers=IP)
+    creada = admin.post(
+        CUENTAS, json={"nombre": "Pedro Quispe Lapa", "dni": "48123456", "rol": "Apoderado"}, headers=IP
+    )
     assert creada.status_code == 201
     assert len(creada.json()["codigo_activacion"]) == 6
     cuenta_id = creada.json()["cuenta"]["id"]
@@ -55,7 +74,9 @@ def test_administrador_lista_crea_edita_restablece_y_bloquea_con_auditoria(app_b
     duplicada = admin.post(CUENTAS, json={"nombre": "Otro Nombre", "dni": "48123456", "rol": "Docente"})
     assert duplicada.status_code == 409
 
-    editada = admin.patch(f"{CUENTAS}/{cuenta_id}", json={"nombre": "Pedro Quispe Lapa", "dni": "48123456", "rol": "Docente"})
+    editada = admin.patch(
+        f"{CUENTAS}/{cuenta_id}", json={"nombre": "Pedro Quispe Lapa", "dni": "48123456", "rol": "Docente"}
+    )
     assert editada.status_code == 200 and editada.json()["rol"] == "Docente"
 
     restablecida = admin.post(f"{CUENTAS}/{cuenta_id}/restablecer-codigo")
@@ -87,15 +108,25 @@ def test_secretaria_gestiona_operativos_pero_no_direccion(app_bd, sesion_bd, dir
     docente_id = str(directorio["docente"].persona.id)
 
     assert secretaria.get(CUENTAS).status_code == 200
-    assert secretaria.post(CUENTAS, json={"nombre": "Ana Torres Lapa", "dni": "48123456", "rol": "Apoderado"}).status_code == 201
-    assert secretaria.post(CUENTAS, json={"nombre": "Ana Torres Lapa", "dni": "48123457", "rol": "Dirección"}).status_code == 403
-    ascenso = secretaria.patch(f"{CUENTAS}/{docente_id}", json={"nombre": "Julio Gamboa Rojas", "dni": "41257836", "rol": "Dirección"})
+    assert (
+        secretaria.post(CUENTAS, json={"nombre": "Ana Torres Lapa", "dni": "48123456", "rol": "Apoderado"}).status_code
+        == 201
+    )
+    assert (
+        secretaria.post(CUENTAS, json={"nombre": "Ana Torres Lapa", "dni": "48123457", "rol": "Dirección"}).status_code
+        == 403
+    )
+    ascenso = secretaria.patch(
+        f"{CUENTAS}/{docente_id}", json={"nombre": "Julio Gamboa Rojas", "dni": "41257836", "rol": "Dirección"}
+    )
     assert ascenso.status_code == 403
     eventos = list(sesion_bd.scalars(select(EventoAuditoria).where(EventoAuditoria.tipo == "Cuenta")))
     assert not any("Dirección" in e.entidad for e in eventos)
 
 
-def test_fallo_durante_mutacion_revierte_persona_y_auditoria_en_misma_peticion(app_bd, sesion_bd, directorio, monkeypatch):
+def test_fallo_durante_mutacion_revierte_persona_y_auditoria_en_misma_peticion(
+    app_bd, sesion_bd, directorio, monkeypatch
+):
     admin = _cliente_de(app_bd, "10456723")
     docente_id = str(directorio["docente"].persona.id)
 
@@ -167,7 +198,10 @@ def test_roles_no_autorizados_reciben_403(app_bd, directorio, documento):
     cliente = _cliente_de(app_bd, documento)
 
     assert cliente.get(CUENTAS).status_code == 403
-    assert cliente.post(CUENTAS, json={"nombre": "Ana Torres Lapa", "dni": "49999999", "rol": "Docente"}).status_code == 403
+    assert (
+        cliente.post(CUENTAS, json={"nombre": "Ana Torres Lapa", "dni": "49999999", "rol": "Docente"}).status_code
+        == 403
+    )
 
 
 def test_sin_sesion_el_header_de_rol_no_concede_acceso(app_bd, directorio):

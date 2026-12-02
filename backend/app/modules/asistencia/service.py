@@ -308,7 +308,9 @@ class ServicioAsistencia:
 
     def listar_justificaciones_seccion(self, *, seccion_id: uuid.UUID) -> ListaJustificacionesSeccionOut:
         """Lista las justificaciones de una sección con las pendientes al inicio."""
-        estudiantes = {e.estudiante_id: e.nombre_completo for e in self._matriculas.listar_estudiantes_activos_seccion(seccion_id)}
+        estudiantes = {
+            e.estudiante_id: e.nombre_completo for e in self._matriculas.listar_estudiantes_activos_seccion(seccion_id)
+        }
         pares = self._repo.listar_justificaciones_seccion(seccion_id)
         pares.sort(key=lambda par: (0 if par[0].estado == "enRevision" else 1, par[1].fecha), reverse=False)
         salida = [self._serializar_justificacion_auxiliar(j, r, estudiantes) for j, r in pares]
@@ -368,7 +370,9 @@ class ServicioAsistencia:
             entidad_id=just_act.id,
         )
 
-        estudiantes = {e.estudiante_id: e.nombre_completo for e in self._matriculas.listar_estudiantes_activos_seccion(seccion_id)}
+        estudiantes = {
+            e.estudiante_id: e.nombre_completo for e in self._matriculas.listar_estudiantes_activos_seccion(seccion_id)
+        }
         return self._serializar_justificacion_auxiliar(just_act, reg_act, estudiantes)
 
     # --- Internos -------------------------------------------------------------------------------

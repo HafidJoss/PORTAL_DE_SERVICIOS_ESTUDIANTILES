@@ -75,7 +75,9 @@ def crear_cuenta(
 
 def vincular_apoderado(sesion: Session, apoderado: CuentaPrueba, estudiante: CuentaPrueba) -> VinculoApoderado:
     assert estudiante.estudiante is not None
-    vinculo = VinculoApoderado(apoderadoId=apoderado.persona.id, estudianteId=estudiante.estudiante.id, esPrincipal=True)
+    vinculo = VinculoApoderado(
+        apoderadoId=apoderado.persona.id, estudianteId=estudiante.estudiante.id, esPrincipal=True
+    )
     sesion.add(vinculo)
     sesion.flush()
     return vinculo

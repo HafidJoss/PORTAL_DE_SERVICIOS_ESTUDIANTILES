@@ -1,4 +1,4 @@
-# Spec: reportes · Requirement: Generación asíncrona e idempotente de libretas PDF en Cloud Storage privado (RF15, RF27, RF28, RF30, ADR-002, ADR-003, ADR-009)
+# Spec: reportes · Requirement: Generación asíncrona e idempotente de libretas PDF en Cloud Storage privado (RF15, RF27, RF28, RF30, ADR-002, ADR-003, ADR-009)  # noqa: E501
 """Integración de RepositorioReportesBD sobre PostgreSQL 16 real."""
 
 import uuid
@@ -20,7 +20,12 @@ def test_repositorio_libreta_y_exportacion_idempotentes_y_reapertura(sesion_bd):
     sesion_bd.add(anio)
     sesion_bd.flush()
     trim = Trimestre(
-        anioLectivoId=anio.id, numero=1, nombre="I Trimestre", fechaInicio=date(2026, 3, 2), fechaFin=date(2026, 5, 29), estado="cerrado"
+        anioLectivoId=anio.id,
+        numero=1,
+        nombre="I Trimestre",
+        fechaInicio=date(2026, 3, 2),
+        fechaFin=date(2026, 5, 29),
+        estado="cerrado",
     )
     sec = Seccion(anioLectivoId=anio.id, nivel="secundaria", grado=3, letra="B")
     sesion_bd.add_all([trim, sec])

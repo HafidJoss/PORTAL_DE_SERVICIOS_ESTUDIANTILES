@@ -38,7 +38,6 @@ from .schemas import (
     NovedadesVistoOut,
     NovedadItemOut,
     OperacionBandejaOut,
-    PendienteSeccionOut,
     RespuestaBandejaIn,
     RespuestaBandejaOut,
     ResumenAsistenciaApoderadoOut,
@@ -164,8 +163,12 @@ class ServicioSeguimiento:
             novedades=[it.payload for it in pagina],
             siguiente_cursor=siguiente_cursor,
             kpis=[
-                KpiInicioOut(clave="asistencia", etiqueta="Asistencia", valor=asist.kpis.porcentaje, subtitulo="Mes actual"),
-                KpiInicioOut(clave="pendientes", etiqueta="Pendientes", valor=str(acts.pendientes), subtitulo="Actividades"),
+                KpiInicioOut(
+                    clave="asistencia", etiqueta="Asistencia", valor=asist.kpis.porcentaje, subtitulo="Mes actual"
+                ),
+                KpiInicioOut(
+                    clave="pendientes", etiqueta="Pendientes", valor=str(acts.pendientes), subtitulo="Actividades"
+                ),
                 KpiInicioOut(clave="cursos", etiqueta="Cursos", valor=str(len(califs.cursos)), subtitulo="Año vigente"),
                 KpiInicioOut(clave="mensajes", etiqueta="Sin leer", valor=str(msgs.sin_leer), subtitulo="Mensajes"),
             ],
@@ -533,7 +536,9 @@ class ServicioSeguimiento:
             return [s for s in todas if s.tutor_id == personal_id]
         raise SeccionSinAlcanceError("Tu rol no tiene acceso al tablero de avance por sección (RF31).")
 
-    def _construir_resumen_avance(self, sec: Any, trimestre_id: uuid.UUID) -> tuple[ResumenAvanceSeccionOut, dict[str, int]]:
+    def _construir_resumen_avance(
+        self, sec: Any, trimestre_id: uuid.UUID
+    ) -> tuple[ResumenAvanceSeccionOut, dict[str, int]]:
         ests = self._matriculas.listar_estudiantes_activos_seccion(sec.id)
         catalogo = self._institucion.listar_catalogo_cneb_nivel(sec.nivel)
         comp_total = sum(len(a.competencias) for a in catalogo)

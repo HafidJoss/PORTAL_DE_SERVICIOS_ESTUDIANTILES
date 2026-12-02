@@ -1,4 +1,4 @@
-# Spec: seguimiento · Requirement: Composición real de seguimiento multi-hijo, cursor en novedades y última visita (RF01, RF26, DA05, ADR-006)
+# Spec: seguimiento · Requirement: Composición real de seguimiento multi-hijo, cursor en novedades y última visita (RF01, RF26, DA05, ADR-006)  # noqa: E501
 # Spec: seguimiento · Requirement: Avance de calificaciones, asistencia y pendientes por sección (RF31, HU17, AC04)
 """Pruebas unitarias de ServicioSeguimiento con repositorio y servicios dobles (sin BD)."""
 
@@ -205,7 +205,9 @@ def _armar():
         institucion=inst,
         matriculas=_MatriculasSeguimientoFalsa(
             {
-                inst.sec1_id: [EstudianteActivoSeccion(est1_id, "Luis Ángel Quispe Huamán", "72458193", "05123487210042")],
+                inst.sec1_id: [
+                    EstudianteActivoSeccion(est1_id, "Luis Ángel Quispe Huamán", "72458193", "05123487210042")
+                ],
                 inst.sec2_id: [EstudianteActivoSeccion(est2_id, "Sofía Quispe Huamán", "78120046", "05123487210187")],
             }
         ),

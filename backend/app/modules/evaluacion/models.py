@@ -1,4 +1,7 @@
-"""Tablas del módulo evaluacion: seguimiento diario, nivel del trimestre, situación final y mensajes (RF06–RF08, RF22–RF25, RF28)."""
+"""Tablas del módulo evaluacion: seguimiento diario, nivel del trimestre, situación final y mensajes.
+
+Requisitos: RF06–RF08, RF22–RF25, RF28.
+"""
 
 import uuid
 from datetime import date, datetime

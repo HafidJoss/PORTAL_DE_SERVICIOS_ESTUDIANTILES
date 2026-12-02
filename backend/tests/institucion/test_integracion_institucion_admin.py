@@ -1,5 +1,5 @@
-# Spec: institucion · Requirement: Tablero operativo de inicio del Administrador y ciclo de vida de trimestres (RF05, RF18, RF27, RF30, RF31)
-# Spec: institucion · Requirement: Permisos de Dirección para publicación de libretas y reapertura excepcional (RF27, RF30, RF18, AC04)
+# Spec: institucion · Requirement: Tablero operativo de inicio del Administrador y ciclo de vida de trimestres (RF05, RF18, RF27, RF30, RF31)  # noqa: E501
+# Spec: institucion · Requirement: Permisos de Dirección para publicación de libretas y reapertura excepcional (RF27, RF30, RF18, AC04)  # noqa: E501
 """Pruebas de contrato e integración del tablero, solicitudes y trimestres sobre PostgreSQL."""
 
 import uuid
@@ -117,9 +117,22 @@ class _RepoInstitucionMem:
     def __init__(self) -> None:
         self.anio = _AnioMem(uuid.uuid4(), 2026, date(2026, 3, 9), date(2026, 12, 18), True)
         self.trimestres = [
-            _TrimestreMem(uuid.uuid4(), self.anio.id, 1, "I Trimestre", date(2026, 3, 9), date(2026, 5, 29), "cerrado", True),
-            _TrimestreMem(uuid.uuid4(), self.anio.id, 2, "II Trimestre", date(2026, 6, 1), date(2026, 8, 28), "cerrado", True),
-            _TrimestreMem(uuid.uuid4(), self.anio.id, 3, "III Trimestre", date(2026, 9, 14), date(2026, 12, 18), "enEvaluacion", False),
+            _TrimestreMem(
+                uuid.uuid4(), self.anio.id, 1, "I Trimestre", date(2026, 3, 9), date(2026, 5, 29), "cerrado", True
+            ),
+            _TrimestreMem(
+                uuid.uuid4(), self.anio.id, 2, "II Trimestre", date(2026, 6, 1), date(2026, 8, 28), "cerrado", True
+            ),
+            _TrimestreMem(
+                uuid.uuid4(),
+                self.anio.id,
+                3,
+                "III Trimestre",
+                date(2026, 9, 14),
+                date(2026, 12, 18),
+                "enEvaluacion",
+                False,
+            ),
         ]
         self.secciones = [_SeccionMem(uuid.uuid4(), self.anio.id, "secundaria", 3, "B") for _ in range(4)]
         base = datetime(2026, 11, 12, 10, 0, tzinfo=UTC)
@@ -341,20 +354,58 @@ def test_sin_sesion_rechaza_401() -> None:
 
 @pytest.mark.integracion
 def test_ciclo_trimestres_tablero_solicitudes_version_y_auditoria_en_bd(app_bd, sesion_bd) -> None:
-    admin_cta = crear_cuenta(sesion_bd, rol="administrador", documento="10456723", nombres="Marco", apellidos="Ayala Sulca")
+    admin_cta = crear_cuenta(
+        sesion_bd, rol="administrador", documento="10456723", nombres="Marco", apellidos="Ayala Sulca"
+    )
     crear_cuenta(sesion_bd, rol="direccion", documento="09871245", nombres="Gloria", apellidos="Mendoza Yupanqui")
-    docente_cta = crear_cuenta(sesion_bd, rol="docente", documento="41257836", nombres="Julio", apellidos="Gamboa Rojas")
-    crear_cuenta(sesion_bd, rol="apoderado", documento="45876102", nombres="Luis", apellidos="Quispe", estado="pendiente", contrasena=None)
+    docente_cta = crear_cuenta(
+        sesion_bd, rol="docente", documento="41257836", nombres="Julio", apellidos="Gamboa Rojas"
+    )
+    crear_cuenta(
+        sesion_bd,
+        rol="apoderado",
+        documento="45876102",
+        nombres="Luis",
+        apellidos="Quispe",
+        estado="pendiente",
+        contrasena=None,
+    )
 
     anio = AnioLectivo(anio=2026, fechaInicio=date(2026, 3, 9), fechaFin=date(2026, 12, 18), vigente=True)
     sesion_bd.add(anio)
     sesion_bd.flush()
 
-    t1 = Trimestre(anioLectivoId=anio.id, numero=1, nombre="I Trimestre", fechaInicio=date(2026, 3, 9), fechaFin=date(2026, 5, 29), estado="cerrado", libretaPublicada=True)
-    t2 = Trimestre(anioLectivoId=anio.id, numero=2, nombre="II Trimestre", fechaInicio=date(2026, 6, 1), fechaFin=date(2026, 8, 28), estado="cerrado", libretaPublicada=True)
-    t3 = Trimestre(anioLectivoId=anio.id, numero=3, nombre="III Trimestre", fechaInicio=date(2026, 9, 14), fechaFin=date(2026, 12, 18), estado="enEvaluacion", libretaPublicada=False)
+    t1 = Trimestre(
+        anioLectivoId=anio.id,
+        numero=1,
+        nombre="I Trimestre",
+        fechaInicio=date(2026, 3, 9),
+        fechaFin=date(2026, 5, 29),
+        estado="cerrado",
+        libretaPublicada=True,
+    )
+    t2 = Trimestre(
+        anioLectivoId=anio.id,
+        numero=2,
+        nombre="II Trimestre",
+        fechaInicio=date(2026, 6, 1),
+        fechaFin=date(2026, 8, 28),
+        estado="cerrado",
+        libretaPublicada=True,
+    )
+    t3 = Trimestre(
+        anioLectivoId=anio.id,
+        numero=3,
+        nombre="III Trimestre",
+        fechaInicio=date(2026, 9, 14),
+        fechaFin=date(2026, 12, 18),
+        estado="enEvaluacion",
+        libretaPublicada=False,
+    )
     sesion_bd.add_all([t1, t2, t3])
-    sesion_bd.add(Seccion(anioLectivoId=anio.id, nivel="secundaria", grado=3, letra="B", tutorId=docente_cta.personal.id))
+    sesion_bd.add(
+        Seccion(anioLectivoId=anio.id, nivel="secundaria", grado=3, letra="B", tutorId=docente_cta.personal.id)
+    )
     sol = SolicitudOperativa(
         tipo="cuenta",
         remitenteId=admin_cta.usuario.id,
