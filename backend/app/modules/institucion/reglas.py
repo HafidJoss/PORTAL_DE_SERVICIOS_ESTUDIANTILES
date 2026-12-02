@@ -214,6 +214,7 @@ def calcular_alerta_asignacion(titular: str | None, suplente: str | None) -> str
         return "Sin docente titular asignado"
     if not titular_limpio:
         return "Sin docente titular"
-    if titular_limpio == _DOCENTE_LICENCIA_DEMO and not suplente_limpio:
+    # El directorio en BD entrega el nombre sin el prefijo "Prof.", que sí usan los datos de demostración.
+    if titular_limpio.removeprefix("Prof. ") == _DOCENTE_LICENCIA_DEMO.removeprefix("Prof. ") and not suplente_limpio:
         return "Titular con licencia del 16 al 27 nov: asigna suplente"
     return None
