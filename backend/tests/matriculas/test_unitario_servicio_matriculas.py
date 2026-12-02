@@ -121,6 +121,9 @@ class _InstitucionFalsa:
     def obtener_anio_vigente(self):
         return SimpleNamespace(id=self._anio_id) if self._anio_id is not None else None
 
+    def buscar_anio_vigente(self):
+        return self.obtener_anio_vigente()
+
     def obtener_info_seccion(self, seccion_id: uuid.UUID) -> _InfoSeccionFalsa | None:
         return self._secciones.get(seccion_id)
 

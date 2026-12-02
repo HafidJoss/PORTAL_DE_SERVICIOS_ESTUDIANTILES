@@ -880,6 +880,10 @@ class ServicioInstitucion:
 
     # --- Consultas consumidas por matriculas.service --------------------------------------------
 
+    def buscar_anio_vigente(self) -> Any | None:
+        """Devuelve el año lectivo vigente o None, para consultas que deben funcionar sin año configurado."""
+        return self._repo.obtener_anio_vigente()
+
     def obtener_anio_vigente(self) -> Any:
         """Devuelve el año lectivo vigente o lanza 404 si no existe."""
         anio = self._repo.obtener_anio_vigente()

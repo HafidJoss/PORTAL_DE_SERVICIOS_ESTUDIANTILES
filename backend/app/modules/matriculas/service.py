@@ -431,7 +431,8 @@ class ContextoEscolarBD:
         if not estudiante_ids or self._crear_institucion is None:
             return {}
         institucion = self._crear_institucion(sesion)
-        anio = institucion.obtener_anio_vigente()
+        # Sin año lectivo vigente no hay contexto escolar, pero el ingreso del estudiante debe seguir funcionando.
+        anio = institucion.buscar_anio_vigente()
         if anio is None:
             return {}
 
