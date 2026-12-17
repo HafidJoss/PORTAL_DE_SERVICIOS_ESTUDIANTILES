@@ -291,3 +291,154 @@ def test_listar_secciones_docente_devuelve_asignatura_especifica_por_seccion():
 
     with pytest.raises(SeccionSinAlcanceError):
         servicio.listar_avance_secciones(_actor("auxiliar"), personal_id=uuid.uuid4())
+
+
+def test_estudiante_retirado_ve_historial_sin_pendientes_ni_actividades_posteriores():
+    from app.modules.evaluacion.schemas import CalificativoPublicadoOut
+
+    tutor_id = uuid.uuid4()
+    mateo_id = uuid.uuid4()
+    sin_sec_id = uuid.uuid4()
+    sec_3c_id = uuid.uuid4()
+    inst = _InstitucionSeguimientoFalsa(tutor_id)
+    fecha_retiro = datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
+
+    class _EvalRetirado:
+        def obtener_calificaciones_estudiante(self, estudiante_id: uuid.UUID, *, seccion_id=None):
+            if estudiante_id == sin_sec_id:
+                return CalificacionesEstudianteOut(
+                    trimestre_actual=3,
+                    estado_trimestre="En Evaluación",
+                    cursos=[
+                        CursoCalificacionesOut(
+                            asignatura_id=str(inst.asig_id),
+                            nombre="Matemática",
+                            docente="Docente asignado",
+                            competencias=[CompetenciaNivelOut(nombre="C1", trimestres=["—", "—", "—"])],
+                            conclusiones=[],
+                            calificativos_publicados=[],
+                        )
+                    ],
+                )
+            return CalificacionesEstudianteOut(
+                trimestre_actual=3,
+                estado_trimestre="En Evaluación",
+                cursos=[
+                    CursoCalificacionesOut(
+                        asignatura_id=str(inst.asig_id),
+                        nombre="Matemática",
+                        docente="Prof. Julio Gamboa",
+                        competencias=[CompetenciaNivelOut(nombre="C1", trimestres=["A", "—", "—"])],
+                        conclusiones=[],
+                        calificativos_publicados=[
+                            CalificativoPublicadoOut(
+                                id="ev-1",
+                                tipo="trabajo",
+                                titulo="Práctica previa al retiro",
+                                fecha="10 jun",
+                                competencia="C1",
+                                nivel="A",
+                                comentario="Buen trabajo",
+                            )
+                        ],
+                    )
+                ],
+            )
+
+        def listar_actividades_estudiante(self, estudiante_id: uuid.UUID, *, seccion_id=None):
+            return ListaActividadesOut(
+                pendientes=1,
+                vencen_pronto=1,
+                actividades=[
+                    ActividadOut(
+                        id="act-antes",
+                        tipo="trabajo",
+                        titulo="Práctica previa al retiro",
+                        curso="Matemática",
+                        asignada="10 jun",
+                        fecha_entrega="12 jun",
+                        estado="calificado",
+                        urgente=False,
+                        competencia="C1",
+                        capacidad="Cap1",
+                        nivel="A",
+                        publicada_en=datetime(2026, 6, 10, 10, 0, tzinfo=UTC),
+                    ),
+                    ActividadOut(
+                        id="act-despues",
+                        tipo="trabajo",
+                        titulo="Trabajo publicado tras retiro",
+                        curso="Matemática",
+                        asignada="20 jun",
+                        fecha_entrega="25 jun",
+                        estado="pendiente",
+                        urgente=True,
+                        competencia="C1",
+                        capacidad="Cap1",
+                        publicada_en=datetime(2026, 6, 20, 10, 0, tzinfo=UTC),
+                    ),
+                ],
+            )
+
+        def listar_mensajes_estudiante(self, actor, *, estudiante_id: uuid.UUID, seccion_id=None):
+            return ListaMensajesOut(sin_leer=0, mensajes=[])
+
+    servicio = ServicioSeguimiento(
+        RepoSeguimientoFalso(),
+        institucion=inst,
+        matriculas=_MatriculasSeguimientoFalsa({}),
+        evaluacion=_EvalRetirado(),
+        asistencia=_AsistenciaSeguimientoFalsa(),
+        contexto_escolar=_ContextoFalso(
+            {
+                mateo_id: ContextoEstudiante(
+                    grado_seccion="3.° C",
+                    tutor="Julio Gamboa",
+                    seccion_id=sec_3c_id,
+                    estado_matricula="retirado",
+                    fecha_cambio_estado=fecha_retiro,
+                ),
+                sin_sec_id: ContextoEstudiante(
+                    grado_seccion="Sin sección · 1.° de Secundaria",
+                    tutor="",
+                    seccion_id=None,
+                    estado_matricula="activo",
+                    fecha_cambio_estado=None,
+                ),
+            }
+        ),
+        reloj=lambda: datetime(2026, 6, 22, 12, 0, tzinfo=UTC),
+    )
+
+    # Cursos de Mateo (Retirado): muestra 3.° C, estado Retirado, sus calificaciones, 0 pendientes
+    cursos_mateo = servicio.listar_cursos_estudiante(mateo_id)
+    assert cursos_mateo.grado_seccion == "3.° C"
+    assert cursos_mateo.estado_escolar == "Retirado"
+    assert cursos_mateo.total_pendientes == 0
+    assert len(cursos_mateo.cursos) == 1
+    assert cursos_mateo.cursos[0].pendientes == 0
+
+    # Inicio de Mateo: muestra 3.° C, estado Retirado, sin pendientes ni novedad posterior al retiro
+    inicio_mateo = servicio.obtener_inicio_estudiante(_actor("estudiante"), estudiante_id=mateo_id)
+    assert inicio_mateo.grado_seccion == "3.° C"
+    assert inicio_mateo.estado_escolar == "Retirado"
+    assert inicio_mateo.proximas_entregas == []
+    assert all("tras retiro" not in n.titulo for n in inicio_mateo.novedades)
+    kpi_pend = next(k for k in inicio_mateo.kpis if k.clave == "pendientes")
+    assert kpi_pend.valor == "0"
+
+    # Inicio del apoderado de Mateo: estado Retirado, sin entregas pendientes posteriores al retiro
+    apoderado = _actor("apoderado")
+    inicio_apo = servicio.obtener_inicio_apoderado(
+        apoderado, apoderado_id=str(apoderado.id), estudiante_id=mateo_id
+    )
+    assert inicio_apo.grado_seccion == "3.° C"
+    assert inicio_apo.estado_escolar == "Retirado"
+    assert inicio_apo.pendientes_total == 0
+    assert inicio_apo.proximas_entregas == []
+
+    # Estudiante en pool Sin sección sin calificaciones previas: no ve cursos de secciones ajenas
+    cursos_sin_sec = servicio.listar_cursos_estudiante(sin_sec_id)
+    assert "Sin sección" in cursos_sin_sec.grado_seccion
+    assert cursos_sin_sec.cursos == []
+    assert cursos_sin_sec.total_pendientes == 0

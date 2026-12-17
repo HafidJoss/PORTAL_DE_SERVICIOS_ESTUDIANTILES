@@ -185,9 +185,14 @@ class _RepoAsistenciaFalso:
 class _InstitucionFalsa:
     def __init__(self, secciones: dict[uuid.UUID, _InfoSeccionFalsa]) -> None:
         self._secciones = secciones
+        self.llamadas_lote: list[list[uuid.UUID]] = []
 
     def obtener_info_seccion(self, seccion_id: uuid.UUID) -> _InfoSeccionFalsa:
         return self._secciones[seccion_id]
+
+    def obtener_info_secciones_por_ids(self, seccion_ids: list[uuid.UUID]) -> dict[uuid.UUID, _InfoSeccionFalsa]:
+        self.llamadas_lote.append(list(seccion_ids))
+        return {sid: self._secciones[sid] for sid in seccion_ids if sid in self._secciones}
 
 
 class _MatriculasFalsa:
@@ -477,3 +482,71 @@ def test_resolver_justificacion_aprueba_rechaza_audita_y_bloquea_doble_resolucio
             datos=ResolverJustificacionIn(accion="aprobar"),
             ip="181.65.22.14",
         )
+
+
+def test_asistencia_mensual_rotula_seccion_de_origen_tras_traslado_y_sin_traslado() -> None:
+    sec_3c = uuid.uuid4()
+    sec_3b = uuid.uuid4()
+    mateo = _EstudianteActivoFalso(uuid.uuid4(), "Mateo Ccori Paredes", "72458900", "05123487210888")
+    sofia = _EstudianteActivoFalso(uuid.uuid4(), "Sofía Quispe Huamán", "78120046", "05123487210187")
+    repo = _RepoAsistenciaFalso()
+    inst = _InstitucionFalsa(
+        {
+            sec_3c: _InfoSeccionFalsa(sec_3c, "3.° C"),
+            sec_3b: _InfoSeccionFalsa(sec_3b, "3.° B"),
+        }
+    )
+    servicio = ServicioAsistencia(
+        repo,
+        institucion=inst,
+        matriculas=_MatriculasFalsa({sec_3b: [mateo, sofia]}),
+        auditoria=_AuditoriaFalsa(),
+        contexto_escolar=_ContextoEscolarFalso(
+            {
+                mateo.estudiante_id: ContextoEstudiante("3.° B", "Julio Gamboa", seccion_id=sec_3b),
+                sofia.estudiante_id: ContextoEstudiante("3.° B", "Julio Gamboa", seccion_id=sec_3b),
+            }
+        ),
+        nombre_actor=lambda _u: "Héctor Palomino",
+        reloj=lambda: datetime(2026, 12, 20, 12, 0, tzinfo=UTC),
+    )
+
+    # Mateo tuvo asistencia P en 3.° C el 16 dic y luego P en 3.° B el 18 dic
+    repo.guardar_registro_diario(
+        estudiante_id=mateo.estudiante_id,
+        seccion_id=sec_3c,
+        fecha=date(2026, 12, 16),
+        codigo="p",
+        registrado_por_id=uuid.uuid4(),
+        observacion=None,
+    )
+    repo.guardar_registro_diario(
+        estudiante_id=mateo.estudiante_id,
+        seccion_id=sec_3b,
+        fecha=date(2026, 12, 18),
+        codigo="p",
+        registrado_por_id=uuid.uuid4(),
+        observacion=None,
+    )
+    # Sofía permaneció todo el mes en 3.° B
+    repo.guardar_registro_diario(
+        estudiante_id=sofia.estudiante_id,
+        seccion_id=sec_3b,
+        fecha=date(2026, 12, 16),
+        codigo="p",
+        registrado_por_id=uuid.uuid4(),
+        observacion=None,
+    )
+
+    mes_mateo = servicio.obtener_asistencia_mensual(mateo.estudiante_id, mes=12, anio=2026)
+    assert mes_mateo.seccion == "3.° B"
+    assert mes_mateo.kpis.presentes == 2
+    assert [(d.dia, d.codigo, d.seccion) for d in mes_mateo.dias] == [
+        (16, "P", "3.° C"),
+        (18, "P", "3.° B"),
+    ]
+    assert len(inst.llamadas_lote) == 1
+
+    mes_sofia = servicio.obtener_asistencia_mensual(sofia.estudiante_id, mes=12, anio=2026)
+    assert mes_sofia.seccion == "3.° B"
+    assert [(d.dia, d.codigo, d.seccion) for d in mes_sofia.dias] == [(16, "P", "3.° B")]

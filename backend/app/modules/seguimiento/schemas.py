@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 NivelLogro = Literal["AD", "A", "B", "C", "—"]
+EstadoEscolar = Literal["Activo", "Retirado", "Trasladado"]
 
 
 class NovedadItemOut(BaseModel):
@@ -73,6 +74,8 @@ class InicioEstudianteOut(BaseModel):
     """Respuesta agregada de la pantalla Inicio (soporta variantes A, B y C)."""
 
     estudiante_id: str
+    grado_seccion: str = ""
+    estado_escolar: EstadoEscolar = "Activo"
     ultima_visita: str
     novedades_sin_ver: int
     novedades: list[NovedadItemOut]
@@ -108,6 +111,7 @@ class ListaCursosOut(BaseModel):
     """Listado de cursos del estudiante en el año lectivo."""
 
     grado_seccion: str
+    estado_escolar: EstadoEscolar = "Activo"
     total_pendientes: int
     cursos: list[CursoResumenOut]
 
@@ -371,6 +375,7 @@ class InicioApoderadoOut(BaseModel):
     estudiante_id: str
     estudiante_nombre: str
     grado_seccion: str
+    estado_escolar: EstadoEscolar = "Activo"
     sin_leer: int
     pendientes_total: int
     asistencia_porcentaje: str

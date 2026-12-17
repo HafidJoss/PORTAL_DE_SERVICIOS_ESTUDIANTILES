@@ -15,6 +15,7 @@ class DiaAsistenciaOut(BaseModel):
     dia: int | None = None
     codigo: CodigoAsistencia
     nombre_estado: str
+    seccion: str = ""
 
 
 class IncidenciaAsistenciaOut(BaseModel):
@@ -25,6 +26,7 @@ class IncidenciaAsistenciaOut(BaseModel):
     codigo: Literal["T", "F", "FJ", "TJ", "FE"]
     nombre_estado: str
     detalle: str
+    seccion: str = ""
     puede_justificar: bool = False
     justificacion_enviada: bool = False
 

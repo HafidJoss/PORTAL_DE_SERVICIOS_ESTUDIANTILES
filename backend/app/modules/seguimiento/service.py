@@ -24,6 +24,7 @@ from .schemas import (
     DistribucionNivelItemOut,
     ElementoStreamSeccionOut,
     EntregaProximaOut,
+    EstadoEscolar,
     EtapaTrimestreOut,
     InicioApoderadoOut,
     InicioDocenteOut,
@@ -47,6 +48,11 @@ from .schemas import (
 )
 
 _ROLES_AVANCE_INSTITUCIONAL = frozenset({"direccion", "secretariaAcademica", "administrador"})
+_ESTADO_MATRICULA_A_UI: dict[str, EstadoEscolar] = {
+    "activo": "Activo",
+    "retirado": "Retirado",
+    "trasladado": "Trasladado",
+}
 
 
 class RepositorioSeguimiento(Protocol):
@@ -89,16 +95,21 @@ class ServicioSeguimiento:
         limite: int = 20,
     ) -> InicioEstudianteOut:
         ahora = self._reloj()
+        ctx = self._resolver_contexto_estudiante(estudiante_id)
+        estado_escolar = self._estado_escolar(ctx)
         visita = self._repo.obtener_ultima_visita(actor.id, estudiante_id)
-        califs = self._evaluacion.obtener_calificaciones_estudiante(estudiante_id)
-        acts = self._evaluacion.listar_actividades_estudiante(estudiante_id)
+        seccion_id = ctx.seccion_id if ctx else None
+        califs = self._calificaciones_estudiante(estudiante_id, seccion_id)
+        acts = self._actividades_estudiante(estudiante_id, seccion_id)
+        actividades_visibles, pendientes_visibles = self._filtrar_actividades_por_estado(acts, ctx)
         msgs = self._evaluacion.listar_mensajes_estudiante(actor, estudiante_id=estudiante_id)
         asist = self._asistencia.obtener_asistencia_mensual(estudiante_id, mes=ahora.month, anio=ahora.year)
+        cursos_visibles = [] if self._sin_seccion_ni_calificaciones(ctx, califs) else califs.cursos
 
         items_ordenables: list[reglas.ItemOrdenable] = []
         fechas_novedades: list[datetime] = []
         base_ts = ahora - timedelta(hours=1)
-        for idx, act in enumerate(acts.actividades):
+        for idx, act in enumerate(actividades_visibles):
             ts = base_ts - timedelta(minutes=idx * 10)
             fechas_novedades.append(ts)
             items_ordenables.append(
@@ -120,7 +131,7 @@ class ServicioSeguimiento:
                 )
             )
         for idx, msg in enumerate(msgs.mensajes):
-            ts = base_ts - timedelta(minutes=(len(acts.actividades) + idx) * 10)
+            ts = base_ts - timedelta(minutes=(len(actividades_visibles) + idx) * 10)
             fechas_novedades.append(ts)
             items_ordenables.append(
                 reglas.ItemOrdenable(
@@ -143,21 +154,27 @@ class ServicioSeguimiento:
         pagina, siguiente_cursor = reglas.paginar_por_cursor(items_ordenables, cursor=cursor, limite=limite)
         sin_ver = reglas.contar_novedades_sin_ver(fechas_novedades, ultima_visita=visita)
 
-        entregas = [
-            EntregaProximaOut(
-                id=a.id,
-                titulo=a.titulo,
-                curso=a.curso,
-                fecha_entrega=a.fecha_entrega or a.asignada,
-                estado_etiqueta="Pendiente",
-                urgente=a.urgente,
-            )
-            for a in acts.actividades
-            if a.estado == "pendiente"
-        ]
+        entregas = (
+            []
+            if estado_escolar != "Activo"
+            else [
+                EntregaProximaOut(
+                    id=a.id,
+                    titulo=a.titulo,
+                    curso=a.curso,
+                    fecha_entrega=a.fecha_entrega or a.asignada,
+                    estado_etiqueta="Pendiente",
+                    urgente=a.urgente,
+                )
+                for a in actividades_visibles
+                if a.estado == "pendiente"
+            ]
+        )
 
         return InicioEstudianteOut(
             estudiante_id=str(estudiante_id),
+            grado_seccion=ctx.grado_seccion if ctx else "",
+            estado_escolar=estado_escolar,
             ultima_visita=visita.isoformat() if visita else ahora.isoformat(),
             novedades_sin_ver=sin_ver,
             novedades=[it.payload for it in pagina],
@@ -167,12 +184,17 @@ class ServicioSeguimiento:
                     clave="asistencia", etiqueta="Asistencia", valor=asist.kpis.porcentaje, subtitulo="Mes actual"
                 ),
                 KpiInicioOut(
-                    clave="pendientes", etiqueta="Pendientes", valor=str(acts.pendientes), subtitulo="Actividades"
+                    clave="pendientes",
+                    etiqueta="Pendientes",
+                    valor=str(pendientes_visibles),
+                    subtitulo="Actividades",
                 ),
-                KpiInicioOut(clave="cursos", etiqueta="Cursos", valor=str(len(califs.cursos)), subtitulo="Año vigente"),
+                KpiInicioOut(
+                    clave="cursos", etiqueta="Cursos", valor=str(len(cursos_visibles)), subtitulo="Año vigente"
+                ),
                 KpiInicioOut(clave="mensajes", etiqueta="Sin leer", valor=str(msgs.sin_leer), subtitulo="Mensajes"),
             ],
-            distribucion_niveles=self._distribucion_desde_cursos(califs.cursos),
+            distribucion_niveles=self._distribucion_desde_cursos(cursos_visibles),
             agenda_semanal=[
                 DiaAgendaOut(
                     etiqueta=["Lun", "Mar", "Mié", "Jue", "Vie"][i],
@@ -191,13 +213,24 @@ class ServicioSeguimiento:
         return NovedadesVistoOut(visto=True, ultima_visita=ahora.isoformat())
 
     def listar_cursos_estudiante(self, estudiante_id: uuid.UUID) -> ListaCursosOut:
-        califs = self._evaluacion.obtener_calificaciones_estudiante(estudiante_id)
-        acts = self._evaluacion.listar_actividades_estudiante(estudiante_id)
         ctx = self._resolver_contexto_estudiante(estudiante_id)
+        estado_escolar = self._estado_escolar(ctx)
+        seccion_id = ctx.seccion_id if ctx else None
+        califs = self._calificaciones_estudiante(estudiante_id, seccion_id)
+        if self._sin_seccion_ni_calificaciones(ctx, califs):
+            return ListaCursosOut(
+                grado_seccion=ctx.grado_seccion if ctx else "Sin sección",
+                estado_escolar=estado_escolar,
+                total_pendientes=0,
+                cursos=[],
+            )
+        acts = self._actividades_estudiante(estudiante_id, seccion_id)
+        actividades_visibles, pendientes_visibles = self._filtrar_actividades_por_estado(acts, ctx)
         pendientes_por_curso: dict[str, int] = {}
-        for a in acts.actividades:
-            if a.estado == "pendiente":
-                pendientes_por_curso[a.curso] = pendientes_por_curso.get(a.curso, 0) + 1
+        if estado_escolar == "Activo":
+            for a in actividades_visibles:
+                if a.estado == "pendiente":
+                    pendientes_por_curso[a.curso] = pendientes_por_curso.get(a.curso, 0) + 1
 
         cursos_out = [
             CursoResumenOut(
@@ -215,7 +248,8 @@ class ServicioSeguimiento:
         ]
         return ListaCursosOut(
             grado_seccion=ctx.grado_seccion if ctx else "",
-            total_pendientes=acts.pendientes,
+            estado_escolar=estado_escolar,
+            total_pendientes=pendientes_visibles,
             cursos=cursos_out,
         )
 
@@ -264,7 +298,10 @@ class ServicioSeguimiento:
     ) -> InicioApoderadoOut:
         ahora = self._reloj()
         ctx = self._resolver_contexto_estudiante(estudiante_id)
-        acts = self._evaluacion.listar_actividades_estudiante(estudiante_id)
+        estado_escolar = self._estado_escolar(ctx)
+        seccion_id = ctx.seccion_id if ctx else None
+        acts = self._actividades_estudiante(estudiante_id, seccion_id)
+        actividades_visibles, pendientes_visibles = self._filtrar_actividades_por_estado(acts, ctx)
         msgs = self._evaluacion.listar_mensajes_estudiante(actor, estudiante_id=estudiante_id)
         asist = self._asistencia.obtener_asistencia_mensual(estudiante_id, mes=ahora.month, anio=ahora.year)
 
@@ -286,25 +323,30 @@ class ServicioSeguimiento:
             )
             for m in msgs.mensajes
         ]
-        entregas = [
-            EntregaProximaOut(
-                id=a.id,
-                titulo=a.titulo,
-                curso=a.curso,
-                fecha_entrega=a.fecha_entrega or a.asignada,
-                estado_etiqueta="Pendiente",
-                urgente=a.urgente,
-            )
-            for a in acts.actividades
-            if a.estado == "pendiente"
-        ]
+        entregas = (
+            []
+            if estado_escolar != "Activo"
+            else [
+                EntregaProximaOut(
+                    id=a.id,
+                    titulo=a.titulo,
+                    curso=a.curso,
+                    fecha_entrega=a.fecha_entrega or a.asignada,
+                    estado_etiqueta="Pendiente",
+                    urgente=a.urgente,
+                )
+                for a in actividades_visibles
+                if a.estado == "pendiente"
+            ]
+        )
         return InicioApoderadoOut(
             apoderado_id=apoderado_id,
             estudiante_id=str(estudiante_id),
             estudiante_nombre=str(estudiante_id),
             grado_seccion=ctx.grado_seccion if ctx else asist.seccion,
+            estado_escolar=estado_escolar,
             sin_leer=msgs.sin_leer,
-            pendientes_total=acts.pendientes,
+            pendientes_total=pendientes_visibles,
             asistencia_porcentaje=asist.kpis.porcentaje,
             mensajes_bandeja=bandeja,
             proximas_entregas=entregas,
@@ -570,6 +612,54 @@ class ServicioSeguimiento:
             return None
         contexto = self._contexto_inyectado or obtener_contexto_escolar()
         return contexto.contexto_estudiantes(self._sesion, [estudiante_id]).get(estudiante_id)
+
+    def _calificaciones_estudiante(self, estudiante_id: uuid.UUID, seccion_id: uuid.UUID | None):
+        if seccion_id is not None:
+            return self._evaluacion.obtener_calificaciones_estudiante(estudiante_id, seccion_id=seccion_id)
+        return self._evaluacion.obtener_calificaciones_estudiante(estudiante_id)
+
+    def _actividades_estudiante(self, estudiante_id: uuid.UUID, seccion_id: uuid.UUID | None):
+        if seccion_id is not None:
+            return self._evaluacion.listar_actividades_estudiante(estudiante_id, seccion_id=seccion_id)
+        return self._evaluacion.listar_actividades_estudiante(estudiante_id)
+
+    @staticmethod
+    def _estado_escolar(ctx: Any) -> EstadoEscolar:
+        if ctx is None:
+            return "Activo"
+        return _ESTADO_MATRICULA_A_UI.get(getattr(ctx, "estado_matricula", "activo"), "Activo")
+
+    @staticmethod
+    def _filtrar_actividades_por_estado(acts: Any, ctx: Any) -> tuple[list[Any], int]:
+        if ctx is None or getattr(ctx, "estado_matricula", "activo") == "activo":
+            return list(acts.actividades), int(acts.pendientes)
+        corte: datetime | None = getattr(ctx, "fecha_cambio_estado", None)
+        visibles: list[Any] = []
+        for act in acts.actividades:
+            publicada_en: datetime | None = getattr(act, "publicada_en", None)
+            if corte is not None and publicada_en is not None and publicada_en > corte:
+                continue
+            if act.estado in {"pendiente", "vencido"}:
+                continue
+            visibles.append(act)
+        return visibles, 0
+
+    @staticmethod
+    def _sin_seccion_ni_calificaciones(ctx: Any, califs: Any) -> bool:
+        if ctx is None:
+            return False
+        sin_seccion = getattr(ctx, "seccion_id", None) is None and (
+            not ctx.grado_seccion or ctx.grado_seccion.startswith("Sin sección")
+        )
+        if not sin_seccion:
+            return False
+        for curso in califs.cursos:
+            if curso.calificativos_publicados:
+                return False
+            for comp in curso.competencias:
+                if any(nivel != "—" for nivel in comp.trimestres):
+                    return False
+        return True
 
     @staticmethod
     def _distribucion_desde_cursos(cursos: list[Any]) -> list[DistribucionNivelItemOut]:

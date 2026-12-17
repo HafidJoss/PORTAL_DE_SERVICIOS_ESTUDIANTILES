@@ -1,5 +1,6 @@
 """Esquemas Pydantic de entrada y salida para el módulo de evaluación."""
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -72,6 +73,7 @@ class ActividadOut(BaseModel):
     descripcion: str = ""
     nivel: NivelLogro | None = None
     comentario: str = ""
+    publicada_en: datetime | None = None
 
 
 class ListaActividadesOut(BaseModel):

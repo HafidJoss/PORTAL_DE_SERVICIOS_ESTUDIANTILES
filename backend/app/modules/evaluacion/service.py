@@ -374,6 +374,7 @@ class ServicioEvaluacion:
                     descripcion=act.descripcion or "",
                     nivel=reglas.nivel_bd_a_ui(res.nivel) if res and res.nivel else None,  # type: ignore[arg-type]
                     comentario=res.comentario or "" if res else "",
+                    publicada_en=getattr(act, "publicadaEn", None) or getattr(act, "creadoEn", None),
                 )
             )
 

@@ -129,12 +129,28 @@ class ServicioAsistencia:
         ctx = self._contexto().contexto_estudiantes(self._sesion, [estudiante_id]).get(estudiante_id)
         seccion = ctx.grado_seccion if ctx else ""
 
+        seccion_ids = list({r.seccionId for r in registros if getattr(r, "seccionId", None) is not None})
+        tiene_lote = (
+            self._institucion is not None
+            and hasattr(self._institucion, "obtener_info_secciones_por_ids")
+        )
+        secciones_por_id = (
+            self._institucion.obtener_info_secciones_por_ids(seccion_ids)
+            if seccion_ids and tiene_lote
+            else {}
+        )
+
         kpis_dict = reglas.calcular_kpis_mensuales([r.codigo for r in registros])
         dias = [
             DiaAsistenciaOut(
                 dia=r.fecha.day,
                 codigo=reglas.codigo_bd_a_ui(r.codigo),  # type: ignore[arg-type]
                 nombre_estado=reglas.etiqueta_codigo_asistencia(reglas.codigo_bd_a_ui(r.codigo)),
+                seccion=(
+                    secciones_por_id[r.seccionId].nombre
+                    if getattr(r, "seccionId", None) in secciones_por_id
+                    else seccion
+                ),
             )
             for r in registros
         ]
@@ -151,6 +167,11 @@ class ServicioAsistencia:
                 detalle = just.motivo
             if not detalle:
                 detalle = reglas.etiqueta_codigo_asistencia(codigo_ui)
+            seccion_reg = (
+                secciones_por_id[r.seccionId].nombre
+                if getattr(r, "seccionId", None) in secciones_por_id
+                else seccion
+            )
             incidencias.append(
                 IncidenciaAsistenciaOut(
                     id=str(r.id),
@@ -158,6 +179,7 @@ class ServicioAsistencia:
                     codigo=codigo_ui,  # type: ignore[arg-type]
                     nombre_estado=reglas.etiqueta_codigo_asistencia(codigo_ui),
                     detalle=detalle,
+                    seccion=seccion_reg,
                     puede_justificar=reglas.puede_justificarse(r.codigo, tiene_justificacion=tiene_just),
                     justificacion_enviada=tiene_just or codigo_ui in {"FJ", "TJ"},
                 )
