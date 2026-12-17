@@ -10,7 +10,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import { useInRouterContext, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 
 import {
   getListarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetQueryKey,
@@ -80,18 +80,9 @@ const TITULO_PESTANA: Record<PestanaEstado, string> = {
   bloqueada: "Cuentas bloqueadas",
 };
 
-function useSearchSeguro(): string {
-  const enRouter = useInRouterContext();
-  if (enRouter) {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    return useLocation().search;
-  }
-  return typeof window !== "undefined" ? window.location.search : "";
-}
-
 export function CuentasAdminVista() {
   const queryClient = useQueryClient();
-  const search = useSearchSeguro();
+  const { search } = useLocation();
   const filtroUrlSinMatricula = new URLSearchParams(search).get("filtro") === "sin-matricula";
 
   const [estadoFiltro, setEstadoFiltro] = useState<PestanaEstado>("todas");

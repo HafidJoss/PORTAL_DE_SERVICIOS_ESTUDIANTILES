@@ -4,6 +4,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
+import { MemoryRouter } from "react-router-dom";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import type { CuentaPersonaOut } from "../../../api/generated/model";
@@ -98,7 +99,12 @@ describe("CuentasAdminVista", () => {
 
     render(
       <QueryClientProvider client={qc}>
-        <CuentasAdminVista />
+        <MemoryRouter
+          initialEntries={["/cuentas"]}
+          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+        >
+          <CuentasAdminVista />
+        </MemoryRouter>
       </QueryClientProvider>,
     );
 

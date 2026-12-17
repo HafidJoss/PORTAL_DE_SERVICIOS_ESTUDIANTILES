@@ -145,4 +145,29 @@ describe("CuentasAdminVista · Matricular estudiante", () => {
     });
     expect(screen.getByText(/Sin sección · 1\.° de Secundaria/i)).toBeInTheDocument();
   });
+
+  it("con ?filtro=sin-matricula abre filtrado en Estudiante y solo muestra cuentas sin matrícula", async () => {
+    const cuentas: CuentaPersonaOut[] = [
+      { id: "p-ana", nombre: "Ana Alumna Uno", dni: "75000301", rol: "Estudiante", estado: "pendiente", ultimo_acceso: "—", extra: "", codigo_siagie: null },
+      { id: "p-luis", nombre: "Luis Ya Matriculado", dni: "72458193", rol: "Estudiante", estado: "activa", ultimo_acceso: "Hoy, 08:00", extra: " · 3.° B", codigo_siagie: "05123487210042" },
+    ];
+    server.use(
+      http.get("*/api/v1/personas/cuentas", () =>
+        HttpResponse.json({ total: 2, activas: 1, pendientes: 1, bloqueadas: 0, cuentas }),
+      ),
+      http.get("*/api/v1/matriculas/sin-matricula", () =>
+        HttpResponse.json({
+          total: 1,
+          anio: 2026,
+          estudiantes: [{ persona_id: "p-ana", nombre: "Ana Alumna Uno", dni: "75000301", codigo_siagie: null }],
+        }),
+      ),
+    );
+
+    renderCuentas("/cuentas?filtro=sin-matricula");
+
+    expect(await screen.findByText("Ana Alumna Uno")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Ver todas las cuentas" })).toBeInTheDocument();
+    expect(screen.queryByText("Luis Ya Matriculado")).not.toBeInTheDocument();
+  });
 });
