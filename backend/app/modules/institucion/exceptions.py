@@ -1,6 +1,8 @@
 """Excepciones de dominio puras para el módulo de institución (sin dependencia de FastAPI)."""
 
-_BASE_TIPO = "https://portal.mariscal.edu.pe/problemas"
+from app.core.problemas import BASE_TIPO_PROBLEMA, TIPO_SIN_ANIO_LECTIVO
+
+_BASE_TIPO = BASE_TIPO_PROBLEMA
 
 
 class InstitucionError(Exception):
@@ -43,6 +45,14 @@ class SeccionConEstudiantesError(InstitucionError):
     tipo = f"{_BASE_TIPO}/conflicto-estado"
 
 
+class SeccionConHistorialError(InstitucionError):
+    """Se lanza al intentar eliminar una sección que tiene historial académico o de asistencia (HTTP 409)."""
+
+    estado_http = 409
+    titulo = "Sección con historial"
+    tipo = f"{_BASE_TIPO}/conflicto-estado"
+
+
 class DatosCatalogoInvalidosError(InstitucionError):
     """Se lanza cuando nivel, grado o letra están fuera de los límites permitidos (HTTP 422)."""
 
@@ -65,6 +75,29 @@ class RecursoInstitucionNoEncontradoError(InstitucionError):
     estado_http = 404
     titulo = "Recurso no encontrado"
     tipo = f"{_BASE_TIPO}/no-encontrado"
+
+
+class SinAnioLectivoVigenteError(RecursoInstitucionNoEncontradoError):
+    """Se lanza cuando no hay año lectivo vigente; tiene un tipo propio para la interfaz (HTTP 404)."""
+
+    titulo = "Sin año lectivo vigente"
+    tipo = TIPO_SIN_ANIO_LECTIVO
+
+
+class AnioLectivoDuplicadoError(InstitucionError):
+    """Se lanza al abrir un año lectivo que ya existe (HTTP 409)."""
+
+    estado_http = 409
+    titulo = "Año lectivo duplicado"
+    tipo = f"{_BASE_TIPO}/conflicto-estado"
+
+
+class AreaConAsignacionesError(InstitucionError):
+    """Se lanza al desactivar un área con docentes asignados en el año vigente (HTTP 409)."""
+
+    estado_http = 409
+    titulo = "Área con docentes asignados"
+    tipo = f"{_BASE_TIPO}/conflicto-estado"
 
 
 class PermisoInstitucionDenegadoError(InstitucionError):

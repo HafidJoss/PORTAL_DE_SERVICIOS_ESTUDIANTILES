@@ -1,12 +1,14 @@
 """Repositorio PostgreSQL del módulo de institución (RF03–RF05, RF31). Sin commit (Unit of Work)."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import delete, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .exceptions import SeccionConHistorialError
 from .models import (
     AnioLectivo,
     AsignacionDocente,
@@ -32,6 +34,35 @@ class RepositorioInstitucionBD:
         return self._sesion.scalar(
             select(AnioLectivo).where(AnioLectivo.vigente.is_(True)).limit(1)
         )
+
+    def listar_anios_lectivos(self) -> list[int]:
+        """Devuelve los años lectivos registrados en orden ascendente."""
+        return list(self._sesion.scalars(select(AnioLectivo.anio).order_by(AnioLectivo.anio.asc())))
+
+    def desmarcar_anio_vigente(self) -> None:
+        """Quita la marca de vigente al año lectivo actual, si existe."""
+        self._sesion.execute(update(AnioLectivo).where(AnioLectivo.vigente.is_(True)).values(vigente=False))
+
+    def crear_anio_lectivo(self, *, anio: int, fecha_inicio: date, fecha_fin: date) -> AnioLectivo | None:
+        """Crea el año vigente; devuelve None si otra apertura concurrente ya lo creó (claves únicas)."""
+        nuevo = AnioLectivo(anio=anio, fechaInicio=fecha_inicio, fechaFin=fecha_fin, vigente=True)
+        try:
+            with self._sesion.begin_nested():
+                self._sesion.add(nuevo)
+        except IntegrityError:
+            return None
+        return nuevo
+
+    def crear_trimestres(self, anio_lectivo_id: uuid.UUID, trimestres: list[dict[str, Any]]) -> list[Trimestre]:
+        """Crea los trimestres del año en estado `aperturado` (valor por defecto de la columna)."""
+        creados = [Trimestre(anioLectivoId=anio_lectivo_id, **datos) for datos in trimestres]
+        self._sesion.add_all(creados)
+        self._sesion.flush()
+        return creados
+
+    def actualizar_fechas_anio(self, anio_lectivo_id: uuid.UUID, **campos: Any) -> None:
+        """Actualiza `fechaInicio` o `fechaFin` del año lectivo."""
+        self._sesion.execute(update(AnioLectivo).where(AnioLectivo.id == anio_lectivo_id).values(**campos))
 
     def listar_trimestres(self, anio_lectivo_id: uuid.UUID) -> list[Trimestre]:
         """Lista los trimestres del año lectivo ordenados por número (1..3)."""
@@ -174,22 +205,62 @@ class RepositorioInstitucionBD:
         return int(resultado.rowcount or 0)
 
     def eliminar_seccion(self, seccion_id: uuid.UUID) -> bool:
-        """Elimina una sección de la base de datos."""
+        """Elimina una sección y su plana docente en un savepoint; traduce FK 23503 a 409."""
         seccion = self._sesion.get(Seccion, seccion_id)
         if seccion is None:
             return False
-        self._sesion.delete(seccion)
-        self._sesion.flush()
+        try:
+            with self._sesion.begin_nested():
+                self._sesion.execute(
+                    delete(AsignacionDocente).where(AsignacionDocente.seccionId == seccion_id)
+                )
+                self._sesion.delete(seccion)
+                self._sesion.flush()
+        except IntegrityError as error:
+            codigo_sql = getattr(error.orig, "sqlstate", None) or getattr(error.orig, "pgcode", None)
+            if codigo_sql == "23503":
+                raise SeccionConHistorialError(
+                    "La sección tiene historial registrado (asistencia, actividades, niveles o reportes) "
+                    "y no puede eliminarse."
+                ) from error
+            raise
         return True
 
     # --- Catálogo CNEB y asignaciones docentes --------------------------------------------------
 
-    def listar_asignaturas(self, *, nivel: str | None = None) -> list[Asignatura]:
-        """Lista asignaturas curriculares filtrables por nivel."""
+    def listar_asignaturas(self, *, nivel: str | None = None, solo_activas: bool = False) -> list[Asignatura]:
+        """Lista asignaturas curriculares filtrables por nivel y, opcionalmente, solo las activas."""
         consulta = select(Asignatura)
         if nivel is not None:
             consulta = consulta.where(Asignatura.nivel == nivel)
+        if solo_activas:
+            consulta = consulta.where(Asignatura.activa.is_(True))
         return list(self._sesion.scalars(consulta.order_by(Asignatura.nombre.asc())))
+
+    def actualizar_asignatura(self, asignatura_id: uuid.UUID, **campos: Any) -> Asignatura | None:
+        """Actualiza campos de un área curricular (por ejemplo `activa`)."""
+        asignatura = self._sesion.get(Asignatura, asignatura_id)
+        if asignatura is None:
+            return None
+        for clave, valor in campos.items():
+            setattr(asignatura, clave, valor)
+        self._sesion.flush()
+        return asignatura
+
+    def listar_secciones_con_asignacion(self, anio_lectivo_id: uuid.UUID, asignatura_id: uuid.UUID) -> list[Seccion]:
+        """Secciones del año con titular o suplente asignado en el área indicada."""
+        return list(
+            self._sesion.scalars(
+                select(Seccion)
+                .join(AsignacionDocente, AsignacionDocente.seccionId == Seccion.id)
+                .where(
+                    Seccion.anioLectivoId == anio_lectivo_id,
+                    AsignacionDocente.asignaturaId == asignatura_id,
+                    or_(AsignacionDocente.titularId.is_not(None), AsignacionDocente.suplenteId.is_not(None)),
+                )
+                .order_by(Seccion.grado.asc(), Seccion.letra.asc())
+            )
+        )
 
     def obtener_asignatura_por_id(self, asignatura_id: uuid.UUID) -> Asignatura | None:
         """Obtiene una asignatura por UUID."""

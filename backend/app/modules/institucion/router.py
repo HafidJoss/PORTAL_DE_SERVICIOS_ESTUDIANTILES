@@ -10,10 +10,14 @@ from app.modules.identidad.service import UsuarioAutenticado
 from .dependencies import error_http, obtener_servicio_institucion
 from .exceptions import InstitucionError, RecursoInstitucionNoEncontradoError
 from .schemas import (
+    AnioLectivoCreateIn,
     AsignacionDocenteOut,
     AsignacionDocenteUpdateIn,
+    AsignaturaCatalogoOut,
     CatalogoAsignaturasOut,
     EliminacionSeccionOut,
+    EstadoAsignaturaIn,
+    FechasTrimestreIn,
     ListaAsignacionesOut,
     ListaSeccionesOut,
     ListaTrimestresOut,
@@ -80,6 +84,35 @@ def listar_trimestres_admin(
     """Lista los trimestres del año escolar vigente y su estado."""
     try:
         return servicio.listar_trimestres()
+    except InstitucionError as error:
+        raise error_http(error) from error
+
+
+@router.post("/anios-lectivos", response_model=ListaTrimestresOut, status_code=201)
+def abrir_anio_lectivo(
+    datos: AnioLectivoCreateIn,
+    request: Request,
+    actor: UsuarioAutenticado = Depends(_exigir_rol_administrador),
+    servicio: ServicioInstitucion = Depends(obtener_servicio_institucion),
+) -> ListaTrimestresOut:
+    """Abre el año lectivo con sus tres trimestres Aperturado (RF05, HU09)."""
+    try:
+        return servicio.abrir_anio_lectivo(actor, datos, ip=ip_cliente(request))
+    except InstitucionError as error:
+        raise error_http(error) from error
+
+
+@router.patch("/trimestres/{trimestre_id}/fechas", response_model=TrimestreAdminOut)
+def actualizar_fechas_trimestre(
+    trimestre_id: int,
+    datos: FechasTrimestreIn,
+    request: Request,
+    actor: UsuarioAutenticado = Depends(_exigir_rol_administrador),
+    servicio: ServicioInstitucion = Depends(obtener_servicio_institucion),
+) -> TrimestreAdminOut:
+    """Corrige las fechas de un trimestre Aperturado con bloqueo optimista (RF05)."""
+    try:
+        return servicio.actualizar_fechas_trimestre(actor, trimestre_id, datos, ip=ip_cliente(request))
     except InstitucionError as error:
         raise error_http(error) from error
 
@@ -192,6 +225,22 @@ def listar_asignaturas_cneb(
     """Devuelve las asignaturas oficiales y sus competencias CNEB por nivel (RF03)."""
     try:
         return servicio.listar_catalogo_asignaturas(nivel)
+    except InstitucionError as error:
+        raise error_http(error) from error
+
+
+@router.patch("/asignaturas/{asignatura_id}/activa", response_model=AsignaturaCatalogoOut)
+def cambiar_estado_asignatura(
+    asignatura_id: str,
+    datos: EstadoAsignaturaIn,
+    request: Request,
+    actor: UsuarioAutenticado = Depends(_exigir_rol_administrador),
+    servicio: ServicioInstitucion = Depends(obtener_servicio_institucion),
+) -> AsignaturaCatalogoOut:
+    """Activa o desactiva un área del catálogo oficial CNEB (RF03)."""
+    try:
+        asignatura_uuid = _parsear_uuid(asignatura_id, "área curricular")
+        return servicio.cambiar_estado_asignatura(actor, asignatura_uuid, datos, ip=ip_cliente(request))
     except InstitucionError as error:
         raise error_http(error) from error
 

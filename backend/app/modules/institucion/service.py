@@ -20,11 +20,15 @@ from app.modules.identidad.service import UsuarioAutenticado
 
 from . import reglas
 from .exceptions import (
+    AnioLectivoDuplicadoError,
     ConflictoVersionTrimestreError,
     DatosCatalogoInvalidosError,
+    PermisoInstitucionDenegadoError,
     RecursoInstitucionNoEncontradoError,
+    SinAnioLectivoVigenteError,
 )
 from .schemas import (
+    AnioLectivoCreateIn,
     AsignacionDocenteOut,
     AsignacionDocenteUpdateIn,
     AsignaturaCatalogoOut,
@@ -32,12 +36,15 @@ from .schemas import (
     CatalogoAsignaturasOut,
     CompetenciaAreaCnebOut,
     EliminacionSeccionOut,
+    EstadoAsignaturaIn,
+    FechasTrimestreIn,
     KpisTableroAdminOut,
     ListaAsignacionesOut,
     ListaSeccionesOut,
     ListaTrimestresOut,
     NivelAsignaturas,
     NivelCatalogo,
+    PersonalDisponibleOut,
     ResumenCuentasAdminOut,
     SeccionAdminOut,
     SeccionCreateIn,
@@ -87,9 +94,6 @@ _RUTA_DEFECTO_SOLICITUD: dict[str, str] = {
     "reapertura": "/trimestres",
     "catalogo": "/catalogo",
 }
-
-_PREFIJOS_PERSONA = ("prof. ", "prof ", "sr. ", "sra. ", "lic. ")
-_ETIQUETAS_VACIAS = frozenset({"", "sin asignar", "sin suplente", "tutor(a) de la sección"})
 
 
 @dataclass(frozen=True)
@@ -146,6 +150,16 @@ class RepositorioInstitucion(Protocol):
 
     def obtener_anio_vigente(self) -> Any | None: ...
 
+    def listar_anios_lectivos(self) -> list[int]: ...
+
+    def desmarcar_anio_vigente(self) -> None: ...
+
+    def crear_anio_lectivo(self, *, anio: int, fecha_inicio: date, fecha_fin: date) -> Any | None: ...
+
+    def crear_trimestres(self, anio_lectivo_id: uuid.UUID, trimestres: list[dict[str, Any]]) -> list[Any]: ...
+
+    def actualizar_fechas_anio(self, anio_lectivo_id: uuid.UUID, **campos: Any) -> None: ...
+
     def listar_trimestres(self, anio_lectivo_id: uuid.UUID) -> list[Any]: ...
 
     def obtener_trimestre_por_numero(self, anio_lectivo_id: uuid.UUID, numero: int) -> Any | None: ...
@@ -198,7 +212,11 @@ class RepositorioInstitucion(Protocol):
 
     def eliminar_seccion(self, seccion_id: uuid.UUID) -> bool: ...
 
-    def listar_asignaturas(self, *, nivel: str | None = None) -> list[Any]: ...
+    def listar_asignaturas(self, *, nivel: str | None = None, solo_activas: bool = False) -> list[Any]: ...
+
+    def actualizar_asignatura(self, asignatura_id: uuid.UUID, **campos: Any) -> Any | None: ...
+
+    def listar_secciones_con_asignacion(self, anio_lectivo_id: uuid.UUID, asignatura_id: uuid.UUID) -> list[Any]: ...
 
     def obtener_asignatura_por_nombre_y_nivel(self, nombre: str, nivel: str) -> Any | None: ...
 
@@ -229,12 +247,8 @@ class RepositorioInstitucion(Protocol):
     def secciones_de_personal(self, anio_lectivo_id: uuid.UUID, personal_id: uuid.UUID) -> list[Any]: ...
 
 
-def _normalizar_nombre_personal(valor: str) -> str:
-    limpio = " ".join(valor.strip().lower().split())
-    for prefijo in _PREFIJOS_PERSONA:
-        if limpio.startswith(prefijo):
-            return limpio[len(prefijo) :].strip()
-    return limpio
+def _etiqueta_estado_area(activa: bool) -> str:
+    return "Activa" if activa else "Inactiva"
 
 
 def _formatear_fecha_larga(fecha: date) -> str:
@@ -400,6 +414,117 @@ class ServicioInstitucion:
             trimestres=[self._serializar_trimestre(t, pendientes_cierre) for t in trimestres],
         )
 
+    def abrir_anio_lectivo(
+        self,
+        actor: UsuarioAutenticado,
+        datos: AnioLectivoCreateIn,
+        *,
+        ip: str,
+    ) -> ListaTrimestresOut:
+        """Abre el año lectivo con sus tres trimestres Aperturado y lo deja como único vigente (RF05)."""
+        if actor.rol != "administrador":
+            raise PermisoInstitucionDenegadoError("Solo el Administrador puede abrir el año lectivo.")
+        trimestres = reglas.validar_trimestres_nuevos(
+            datos.anio,
+            [reglas.TrimestreNuevo(t.numero, t.fecha_inicio, t.fecha_fin) for t in datos.trimestres],
+        )
+        vigente = self._repo.obtener_anio_vigente()
+        estados_vigente = (
+            [reglas.estado_bd_a_trimestre(t.estado) for t in self._repo.listar_trimestres(vigente.id)]
+            if vigente is not None
+            else []
+        )
+        reglas.validar_apertura_anio(
+            datos.anio,
+            anios_existentes=self._repo.listar_anios_lectivos(),
+            anio_vigente=vigente.anio if vigente is not None else None,
+            estados_vigente=estados_vigente,
+        )
+
+        self._repo.desmarcar_anio_vigente()
+        anio = self._repo.crear_anio_lectivo(
+            anio=datos.anio,
+            fecha_inicio=trimestres[0].fecha_inicio,
+            fecha_fin=trimestres[-1].fecha_fin,
+        )
+        if anio is None:
+            raise AnioLectivoDuplicadoError(
+                "Otro usuario abrió un año lectivo al mismo tiempo. Recarga la página para ver el año vigente."
+            )
+        self._repo.crear_trimestres(
+            anio.id,
+            [
+                {
+                    "numero": t.numero,
+                    "nombre": reglas.NOMBRES_TRIMESTRE[t.numero],
+                    "fechaInicio": t.fecha_inicio,
+                    "fechaFin": t.fecha_fin,
+                }
+                for t in trimestres
+            ],
+        )
+        self._auditar(
+            actor,
+            tipo="Estado",
+            entidad=f"Año lectivo {datos.anio}",
+            antes=None,
+            despues=f"Aperturado con {len(trimestres)} trimestres",
+            ip=ip,
+            entidad_id=anio.id,
+        )
+        return self.listar_trimestres()
+
+    def actualizar_fechas_trimestre(
+        self,
+        actor: UsuarioAutenticado,
+        trimestre_numero: int,
+        datos: FechasTrimestreIn,
+        *,
+        ip: str,
+    ) -> TrimestreAdminOut:
+        """Corrige las fechas de un trimestre Aperturado sin solaparse con los otros (RF05)."""
+        if actor.rol != "administrador":
+            raise PermisoInstitucionDenegadoError("Solo el Administrador puede corregir las fechas de un trimestre.")
+        anio = self.obtener_anio_vigente()
+        trimestres = self._listar_trimestres_o_error(anio.id)
+        trimestre = next((t for t in trimestres if t.numero == trimestre_numero), None)
+        if trimestre is None:
+            raise RecursoInstitucionNoEncontradoError(f"No existe un trimestre con identificador {trimestre_numero}.")
+
+        version_esperada = self._resolver_version_esperada(trimestre.version, datos.version)
+        nuevo = reglas.TrimestreNuevo(trimestre.numero, datos.fecha_inicio, datos.fecha_fin)
+        reglas.validar_edicion_fechas(
+            anio.anio,
+            reglas.estado_bd_a_trimestre(trimestre.estado),
+            nuevo,
+            [reglas.TrimestreNuevo(t.numero, t.fechaInicio, t.fechaFin) for t in trimestres if t.id != trimestre.id],
+        )
+
+        antes = f"{trimestre.fechaInicio.isoformat()} – {trimestre.fechaFin.isoformat()}"
+        actualizado = self._repo.actualizar_trimestre_optimista(
+            trimestre.id, version_esperada, fechaInicio=datos.fecha_inicio, fechaFin=datos.fecha_fin
+        )
+        if actualizado is None:
+            raise ConflictoVersionTrimestreError(
+                "El trimestre fue modificado concurrentemente por otro usuario. Recarga e intenta nuevamente."
+            )
+        # Las fechas del año lectivo se derivan del inicio del I Trimestre y el fin del III.
+        if trimestre.numero == reglas.NUMEROS_TRIMESTRE[0]:
+            self._repo.actualizar_fechas_anio(anio.id, fechaInicio=datos.fecha_inicio)
+        elif trimestre.numero == reglas.NUMEROS_TRIMESTRE[-1]:
+            self._repo.actualizar_fechas_anio(anio.id, fechaFin=datos.fecha_fin)
+
+        self._auditar(
+            actor,
+            tipo="Estado",
+            entidad=f"{trimestre.nombre} {anio.anio}",
+            antes=antes,
+            despues=f"{datos.fecha_inicio.isoformat()} – {datos.fecha_fin.isoformat()}",
+            ip=ip,
+            entidad_id=trimestre.id,
+        )
+        return self._serializar_trimestre(actualizado, len(self._repo.listar_secciones(anio.id)))
+
     def ejecutar_transicion_trimestre(
         self,
         actor: UsuarioAutenticado,
@@ -533,18 +658,17 @@ class ServicioInstitucion:
 
         conteos = self._ocupacion().contar_por_secciones(self._sesion, [s.id for s in del_grado])  # type: ignore[arg-type]
         personal = self._directorio().listar_personal_activo(self._sesion)  # type: ignore[arg-type]
-        nombres_por_id = {p.personal_id: p.nombre_completo for p in personal}
+        personal_por_id = {p.personal_id: p for p in personal}
 
-        docentes = [p.nombre_completo for p in personal if p.cargo == "docente"]
-        auxiliares_bd = [p.nombre_completo for p in personal if p.cargo == "auxiliar"]
-        auxiliares = ["Tutor(a) de la sección", *auxiliares_bd] if nivel == "Primaria" else auxiliares_bd
+        docentes = self._personal_disponible(personal, "docente")
+        auxiliares = self._personal_disponible(personal, "auxiliar")
 
         return ListaSeccionesOut(
             nivel=nivel,  # type: ignore[arg-type]
             grado=grado,
             total_en_nivel=len(del_nivel),
             secciones=[
-                self._serializar_seccion(sec, nombres_por_id, conteos.get(sec.id, 0))
+                self._serializar_seccion(sec, personal_por_id, conteos.get(sec.id, 0))
                 for sec in del_grado
             ],
             letras_disponibles=libres,
@@ -559,7 +683,7 @@ class ServicioInstitucion:
         *,
         ip: str,
     ) -> SeccionAdminOut:
-        """Crea una sección escolar validando letra disponible A–P y resolviendo personal activo."""
+        """Crea una sección escolar validando letra disponible A–P y resolviendo personal por ID."""
         if datos.nivel not in reglas.MAX_GRADO_POR_NIVEL:
             raise DatosCatalogoInvalidosError(f"Nivel educativo no válido: '{datos.nivel}'.")
         anio = self.obtener_anio_vigente()
@@ -573,11 +697,17 @@ class ServicioInstitucion:
         )
 
         personal = self._directorio().listar_personal_activo(self._sesion)  # type: ignore[arg-type]
-        tutor_id, tutor_nombre = self._resolver_personal(personal, datos.tutor, campo="tutor")
+        tutor_id, tutor_nombre = self._resolver_personal(
+            personal,
+            datos.tutor_id,
+            campo="tutor",
+            cargo_permitido="docente",
+        )
         auxiliar_id, _ = self._resolver_personal(
             personal,
-            datos.auxiliar,
+            datos.auxiliar_id,
             campo="auxiliar",
+            cargo_permitido="auxiliar",
             etiqueta_por_defecto="Tutor(a) de la sección" if datos.nivel == "Primaria" else "Sin asignar",
         )
 
@@ -598,8 +728,8 @@ class ServicioInstitucion:
             ip=ip,
             entidad_id=creada.id,
         )
-        nombres_por_id = {p.personal_id: p.nombre_completo for p in personal}
-        return self._serializar_seccion(creada, nombres_por_id, 0)
+        personal_por_id = {p.personal_id: p for p in personal}
+        return self._serializar_seccion(creada, personal_por_id, 0)
 
     def actualizar_seccion(
         self,
@@ -609,58 +739,60 @@ class ServicioInstitucion:
         *,
         ip: str,
     ) -> SeccionAdminOut:
-        """Actualiza el tutor(a) y/o auxiliar de una sección registrando cada cambio en auditoría."""
+        """Actualiza el tutor(a) y/o auxiliar de una sección por identificador registrando auditoría."""
         sec = self._repo.obtener_seccion(seccion_id)
         if sec is None:
             raise RecursoInstitucionNoEncontradoError(f"No existe la sección '{seccion_id}'.")
 
         nivel_ui = reglas.nivel_bd_a_etiqueta(sec.nivel)
         personal = self._directorio().listar_personal_activo(self._sesion)  # type: ignore[arg-type]
+        personal_por_id = {p.personal_id: p for p in personal}
         nombres_por_id = {p.personal_id: p.nombre_completo for p in personal}
 
         tutor_actual = nombres_por_id.get(sec.tutorId, "Sin asignar") if sec.tutorId else "Sin asignar"
         auxiliar_actual = _etiqueta_auxiliar_seccion(nivel_ui, sec.tutorId, sec.auxiliarId, nombres_por_id)
 
         campos: dict[str, Any] = {}
+        auditorias: list[tuple[str, str, str]] = []
         etiqueta = f"{sec.grado}.° {sec.letra}"
 
-        if datos.tutor is not None:
-            nuevo_tutor_id, nuevo_tutor_nombre = self._resolver_personal(personal, datos.tutor, campo="tutor")
+        if "tutor_id" in datos.model_fields_set:
+            nuevo_tutor_id, nuevo_tutor_nombre = self._resolver_personal(
+                personal,
+                datos.tutor_id,
+                campo="tutor",
+                cargo_permitido="docente",
+            )
             if nuevo_tutor_id != sec.tutorId or nuevo_tutor_nombre != tutor_actual:
                 campos["tutorId"] = nuevo_tutor_id
-                self._auditar(
-                    actor,
-                    tipo="Asignación",
-                    entidad=f"Tutor(a) · {etiqueta}",
-                    antes=tutor_actual,
-                    despues=nuevo_tutor_nombre,
-                    ip=ip,
-                    entidad_id=sec.id,
-                )
+                auditorias.append((f"Tutor(a) · {etiqueta}", tutor_actual, nuevo_tutor_nombre))
 
-        if datos.auxiliar is not None:
+        if "auxiliar_id" in datos.model_fields_set:
             defecto_aux = "Tutor(a) de la sección" if nivel_ui == "Primaria" else "Sin asignar"
             nuevo_aux_id, nuevo_aux_nombre = self._resolver_personal(
                 personal,
-                datos.auxiliar,
+                datos.auxiliar_id,
                 campo="auxiliar",
+                cargo_permitido="auxiliar",
                 etiqueta_por_defecto=defecto_aux,
             )
             if nuevo_aux_id != sec.auxiliarId or nuevo_aux_nombre != auxiliar_actual:
                 campos["auxiliarId"] = nuevo_aux_id
-                self._auditar(
-                    actor,
-                    tipo="Asignación",
-                    entidad=f"Auxiliar · {etiqueta}",
-                    antes=auxiliar_actual,
-                    despues=nuevo_aux_nombre,
-                    ip=ip,
-                    entidad_id=sec.id,
-                )
+                auditorias.append((f"Auxiliar · {etiqueta}", auxiliar_actual, nuevo_aux_nombre))
 
         actualizada = self._repo.actualizar_seccion(sec.id, **campos) if campos else sec
+        for entidad_aud, antes, despues in auditorias:
+            self._auditar(
+                actor,
+                tipo="Asignación",
+                entidad=entidad_aud,
+                antes=antes,
+                despues=despues,
+                ip=ip,
+                entidad_id=sec.id,
+            )
         cantidad = self._ocupacion().contar_en_seccion(self._sesion, sec.id)  # type: ignore[arg-type]
-        return self._serializar_seccion(actualizada, nombres_por_id, cantidad)
+        return self._serializar_seccion(actualizada, personal_por_id, cantidad)
 
     def eliminar_seccion(
         self,
@@ -669,7 +801,7 @@ class ServicioInstitucion:
         *,
         ip: str,
     ) -> EliminacionSeccionOut:
-        """Elimina una sección solo si no tiene estudiantes matriculados (RF03, ADR-008)."""
+        """Elimina una sección solo si no tiene estudiantes matriculados ni historial (RF03, ADR-008)."""
         sec = self._repo.obtener_seccion(seccion_id)
         if sec is None:
             raise RecursoInstitucionNoEncontradoError(f"No existe la sección '{seccion_id}'.")
@@ -679,7 +811,6 @@ class ServicioInstitucion:
 
         nivel_ui = reglas.nivel_bd_a_etiqueta(sec.nivel)
         etiqueta = f"{sec.grado}.° {sec.letra}"
-        self._repo.eliminar_asignaciones_de_seccion(seccion_id)
         self._repo.eliminar_seccion(seccion_id)
         self._auditar(
             actor,
@@ -739,6 +870,8 @@ class ServicioInstitucion:
 
         asignaturas_out = [
             AsignaturaCatalogoOut(
+                id=str(asig.id),
+                activa=asig.activa,
                 nombre=asig.nombre,
                 nivel=nivel,  # type: ignore[arg-type]
                 competencias=por_asignatura.get(asig.id, []),
@@ -752,6 +885,53 @@ class ServicioInstitucion:
             asignaturas=asignaturas_out,
         )
 
+    def cambiar_estado_asignatura(
+        self,
+        actor: UsuarioAutenticado,
+        asignatura_id: uuid.UUID,
+        datos: EstadoAsignaturaIn,
+        *,
+        ip: str,
+    ) -> AsignaturaCatalogoOut:
+        """Activa o desactiva un área del catálogo oficial sin borrar nada (RF03)."""
+        if actor.rol != "administrador":
+            raise PermisoInstitucionDenegadoError("Solo el Administrador puede activar o desactivar áreas.")
+        asignatura = self._repo.obtener_asignatura_por_id(asignatura_id)
+        if asignatura is None:
+            raise RecursoInstitucionNoEncontradoError(f"No existe el área curricular '{asignatura_id}'.")
+        nivel_ui = reglas.nivel_bd_a_etiqueta(asignatura.nivel)
+
+        if asignatura.activa != datos.activa:
+            if not datos.activa:
+                anio = self._repo.obtener_anio_vigente()
+                secciones = (
+                    self._repo.listar_secciones_con_asignacion(anio.id, asignatura.id) if anio is not None else []
+                )
+                reglas.validar_desactivacion_area(
+                    asignatura.nombre,
+                    [f"{s.grado}.° {s.letra}" for s in sorted(secciones, key=lambda s: (s.grado, s.letra))],
+                )
+            antes = _etiqueta_estado_area(asignatura.activa)
+            asignatura = self._repo.actualizar_asignatura(asignatura.id, activa=datos.activa)
+            self._auditar(
+                actor,
+                tipo="Estado",
+                entidad=f"{asignatura.nombre} ({nivel_ui})",
+                antes=antes,
+                despues=_etiqueta_estado_area(datos.activa),
+                ip=ip,
+                entidad_id=asignatura.id,
+            )
+
+        competencias = self._repo.listar_competencias(asignatura_ids=[asignatura.id])
+        return AsignaturaCatalogoOut(
+            id=str(asignatura.id),
+            activa=asignatura.activa,
+            nombre=asignatura.nombre,
+            nivel=nivel_ui,  # type: ignore[arg-type]
+            competencias=[CompetenciaAreaCnebOut(codigo=c.codigo, descripcion=c.nombre) for c in competencias],
+        )
+
     def listar_asignaciones(self, seccion_id: uuid.UUID) -> ListaAsignacionesOut:
         """Lista la plana docente titular y suplente por asignatura de una sección."""
         sec = self._repo.obtener_seccion(seccion_id)
@@ -759,36 +939,62 @@ class ServicioInstitucion:
             raise RecursoInstitucionNoEncontradoError(f"No existe la sección '{seccion_id}'.")
 
         nivel_ui = reglas.nivel_bd_a_etiqueta(sec.nivel)
-        asignaturas_bd = self._repo.listar_asignaturas(nivel=sec.nivel)
+        asignaturas_bd = self._repo.listar_asignaturas(nivel=sec.nivel, solo_activas=True)
         asignaciones_bd = self._repo.listar_asignaciones_seccion(sec.id)
         mapa_asig = {a.asignaturaId: a for a in asignaciones_bd}
 
         personal = self._directorio().listar_personal_activo(self._sesion)  # type: ignore[arg-type]
+        personal_por_id = {p.personal_id: p for p in personal}
         nombres_por_id = {p.personal_id: p.nombre_completo for p in personal}
-        docentes_disponibles = [p.nombre_completo for p in personal if p.cargo == "docente"]
+        docentes_disponibles = self._personal_disponible(personal, "docente")
 
         filas: list[AsignacionDocenteOut] = []
         for asig in asignaturas_bd:
             registro = mapa_asig.get(asig.id)
-            titular = nombres_por_id.get(registro.titularId, "") if registro and registro.titularId else ""
-            suplente = nombres_por_id.get(registro.suplenteId, "") if registro and registro.suplenteId else ""
+            titular_id = registro.titularId if registro else None
+            suplente_id = registro.suplenteId if registro else None
+            tit_obj = personal_por_id.get(titular_id) if titular_id else None
+            sup_obj = personal_por_id.get(suplente_id) if suplente_id else None
+            titular = tit_obj.nombre_completo if tit_obj else ""
+            suplente = sup_obj.nombre_completo if sup_obj else ""
             filas.append(
                 AsignacionDocenteOut(
                     seccion_id=str(sec.id),
                     asignatura=asig.nombre,
+                    titular_id=str(titular_id) if titular_id else None,
                     titular=titular,
+                    suplente_id=str(suplente_id) if suplente_id else None,
                     suplente=suplente,
-                    alerta=reglas.calcular_alerta_asignacion(titular, suplente),
+                    alerta=reglas.calcular_alerta_asignacion(
+                        titular,
+                        suplente,
+                        titular_estado=tit_obj.estado_cuenta if tit_obj else None,
+                        suplente_estado=sup_obj.estado_cuenta if sup_obj else None,
+                        titular_cargo=tit_obj.cargo if tit_obj else None,
+                        suplente_cargo=sup_obj.cargo if sup_obj else None,
+                    ),
                 )
             )
+
+        tutor_obj = personal_por_id.get(sec.tutorId) if sec.tutorId else None
+        aux_obj = personal_por_id.get(sec.auxiliarId) if sec.auxiliarId else None
+        alerta_seccion = reglas.calcular_alerta_seccion(
+            tutor_estado=tutor_obj.estado_cuenta if tutor_obj else None,
+            tutor_cargo=tutor_obj.cargo if tutor_obj else None,
+            auxiliar_estado=aux_obj.estado_cuenta if aux_obj else None,
+            auxiliar_cargo=aux_obj.cargo if aux_obj else None,
+        )
 
         return ListaAsignacionesOut(
             seccion_id=str(sec.id),
             seccion_nombre=f"{sec.grado}.° {sec.letra}",
             nivel=nivel_ui,  # type: ignore[arg-type]
             grado=sec.grado,
+            tutor_id=str(sec.tutorId) if sec.tutorId else None,
             tutor=nombres_por_id.get(sec.tutorId, "Sin asignar") if sec.tutorId else "Sin asignar",
+            auxiliar_id=str(sec.auxiliarId) if sec.auxiliarId else None,
             auxiliar=_etiqueta_auxiliar_seccion(nivel_ui, sec.tutorId, sec.auxiliarId, nombres_por_id),
+            alerta_seccion=alerta_seccion,
             alertas_pendientes=sum(1 for f in filas if f.alerta),
             asignaciones=filas,
             docentes_disponibles=docentes_disponibles,
@@ -801,7 +1007,7 @@ class ServicioInstitucion:
         *,
         ip: str,
     ) -> AsignacionDocenteOut:
-        """Actualiza el docente titular y/o suplente de una asignatura y registra auditoría."""
+        """Actualiza el docente titular y/o suplente de una asignatura por ID y registra auditoría."""
         try:
             seccion_uuid = uuid.UUID(datos.seccion_id)
         except ValueError as error:
@@ -813,6 +1019,7 @@ class ServicioInstitucion:
 
         asignatura = self._resolver_asignatura(sec.nivel, datos.asignatura)
         personal = self._directorio().listar_personal_activo(self._sesion)  # type: ignore[arg-type]
+        personal_por_id = {p.personal_id: p for p in personal}
         nombres_por_id = {p.personal_id: p.nombre_completo for p in personal}
 
         actual = self._repo.obtener_asignacion(sec.id, asignatura.id)
@@ -821,25 +1028,35 @@ class ServicioInstitucion:
         titular_actual = nombres_por_id.get(titular_id_actual, "") if titular_id_actual else ""
         suplente_actual = nombres_por_id.get(suplente_id_actual, "") if suplente_id_actual else ""
 
-        if datos.titular is not None:
+        actualizar_titular = "titular_id" in datos.model_fields_set
+        actualizar_suplente = "suplente_id" in datos.model_fields_set
+
+        if actualizar_titular:
             nuevo_tit_id, nuevo_tit_nombre = self._resolver_personal(
                 personal,
-                datos.titular,
-                campo="docente titular",
+                datos.titular_id,
+                campo="titular",
+                cargo_permitido="docente",
                 etiqueta_por_defecto="",
             )
         else:
             nuevo_tit_id, nuevo_tit_nombre = titular_id_actual, titular_actual
 
-        if datos.suplente is not None:
+        if actualizar_suplente:
             nuevo_sup_id, nuevo_sup_nombre = self._resolver_personal(
                 personal,
-                datos.suplente,
-                campo="docente suplente",
+                datos.suplente_id,
+                campo="suplente",
+                cargo_permitido="docente",
                 etiqueta_por_defecto="",
             )
         else:
             nuevo_sup_id, nuevo_sup_nombre = suplente_id_actual, suplente_actual
+
+        reglas.validar_titular_distinto_suplente(
+            str(nuevo_tit_id) if nuevo_tit_id else None,
+            str(nuevo_sup_id) if nuevo_sup_id else None,
+        )
 
         guardada = self._repo.guardar_asignacion(
             seccion_id=sec.id,
@@ -849,7 +1066,7 @@ class ServicioInstitucion:
         )
 
         etiqueta = f"{sec.grado}.° {sec.letra}"
-        if datos.titular is not None and nuevo_tit_nombre != titular_actual:
+        if actualizar_titular and (nuevo_tit_id != titular_id_actual or nuevo_tit_nombre != titular_actual):
             self._auditar(
                 actor,
                 tipo="Asignación",
@@ -859,7 +1076,7 @@ class ServicioInstitucion:
                 ip=ip,
                 entidad_id=guardada.id,
             )
-        if datos.suplente is not None and nuevo_sup_nombre != suplente_actual:
+        if actualizar_suplente and (nuevo_sup_id != suplente_id_actual or nuevo_sup_nombre != suplente_actual):
             self._auditar(
                 actor,
                 tipo="Asignación",
@@ -870,12 +1087,23 @@ class ServicioInstitucion:
                 entidad_id=guardada.id,
             )
 
+        tit_obj = personal_por_id.get(nuevo_tit_id) if nuevo_tit_id else None
+        sup_obj = personal_por_id.get(nuevo_sup_id) if nuevo_sup_id else None
         return AsignacionDocenteOut(
             seccion_id=str(sec.id),
             asignatura=asignatura.nombre,
+            titular_id=str(nuevo_tit_id) if nuevo_tit_id else None,
             titular=nuevo_tit_nombre,
+            suplente_id=str(nuevo_sup_id) if nuevo_sup_id else None,
             suplente=nuevo_sup_nombre,
-            alerta=reglas.calcular_alerta_asignacion(nuevo_tit_nombre, nuevo_sup_nombre),
+            alerta=reglas.calcular_alerta_asignacion(
+                nuevo_tit_nombre,
+                nuevo_sup_nombre,
+                titular_estado=tit_obj.estado_cuenta if tit_obj else None,
+                suplente_estado=sup_obj.estado_cuenta if sup_obj else None,
+                titular_cargo=tit_obj.cargo if tit_obj else None,
+                suplente_cargo=sup_obj.cargo if sup_obj else None,
+            ),
         )
 
     # --- Consultas consumidas por matriculas.service --------------------------------------------
@@ -888,7 +1116,9 @@ class ServicioInstitucion:
         """Devuelve el año lectivo vigente o lanza 404 si no existe."""
         anio = self._repo.obtener_anio_vigente()
         if anio is None:
-            raise RecursoInstitucionNoEncontradoError("No existe un año lectivo vigente configurado.")
+            raise SinAnioLectivoVigenteError(
+                "No existe un año lectivo vigente. El Administrador debe abrirlo primero en «Año y trimestres»."
+            )
         return anio
 
     def obtener_info_seccion(self, seccion_id: uuid.UUID) -> InfoSeccion:
@@ -1231,40 +1461,66 @@ class ServicioInstitucion:
             raise RecursoInstitucionNoEncontradoError(
                 f"La asignatura '{identificador}' no pertenece al nivel {nivel_ui}."
             )
+        if not asignatura.activa:
+            raise DatosCatalogoInvalidosError(
+                f"El área {asignatura.nombre} está inactiva: actívala en el catálogo antes de asignarle docentes."
+            )
         return asignatura
+
+    @staticmethod
+    def _personal_disponible(personal: list[PersonalActivo], cargo: str) -> list[PersonalDisponibleOut]:
+        return [
+            PersonalDisponibleOut(
+                id=str(p.personal_id),
+                nombre=p.nombre_completo,
+                documento_enmascarado=reglas.enmascarar_documento(p.documento),
+                estado=p.estado_cuenta,  # type: ignore[arg-type]
+            )
+            for p in personal
+            if p.cargo == cargo and p.estado_cuenta in {"activa", "pendiente"}
+        ]
 
     @staticmethod
     def _resolver_personal(
         personal: list[PersonalActivo],
-        valor: str,
+        personal_id_texto: str | None,
         *,
         campo: str,
+        cargo_permitido: str,
         etiqueta_por_defecto: str = "Sin asignar",
+        permitir_vacio: bool = True,
     ) -> tuple[uuid.UUID | None, str]:
-        limpio = valor.strip()
-        if limpio.lower() in _ETIQUETAS_VACIAS:
+        limpio = (personal_id_texto or "").strip()
+        if not limpio:
+            reglas.validar_cargo(
+                campo=campo,
+                cargo=None,
+                permitido=cargo_permitido,
+                permitir_vacio=permitir_vacio,
+            )
             return None, etiqueta_por_defecto
 
         try:
             personal_uuid = uuid.UUID(limpio)
-        except ValueError:
-            personal_uuid = None
-        if personal_uuid is not None:
-            encontrado = next((p for p in personal if p.personal_id == personal_uuid), None)
-            if encontrado is not None:
-                return encontrado.personal_id, encontrado.nombre_completo
+        except ValueError as error:
+            raise DatosCatalogoInvalidosError(
+                f"El identificador de personal para {campo} no es válido: '{limpio}'."
+            ) from error
 
-        objetivo_exacto = limpio.lower()
-        for p in personal:
-            if p.nombre_completo.strip().lower() == objetivo_exacto:
-                return p.personal_id, p.nombre_completo
-
-        objetivo_norm = _normalizar_nombre_personal(limpio)
-        for p in personal:
-            if _normalizar_nombre_personal(p.nombre_completo) == objetivo_norm:
-                return p.personal_id, p.nombre_completo
-
-        raise DatosCatalogoInvalidosError(f"No se encontró personal activo para {campo}: '{valor}'.")
+        encontrado = next((p for p in personal if p.personal_id == personal_uuid), None)
+        if encontrado is None:
+            raise DatosCatalogoInvalidosError(f"No se encontró personal activo para {campo}: '{limpio}'.")
+        if encontrado.estado_cuenta == "bloqueada":
+            raise DatosCatalogoInvalidosError(
+                f"La cuenta de {encontrado.nombre_completo} está bloqueada y no puede asignarse."
+            )
+        reglas.validar_cargo(
+            campo=campo,
+            cargo=encontrado.cargo,
+            permitido=cargo_permitido,
+            permitir_vacio=permitir_vacio,
+        )
+        return encontrado.personal_id, encontrado.nombre_completo
 
     @staticmethod
     def _serializar_solicitud(solicitud: Any) -> SolicitudAdminOut:
@@ -1293,6 +1549,8 @@ class ServicioInstitucion:
             nombre=trimestre.nombre,
             nombre_corto=_NOMBRE_CORTO_TRIMESTRE[trimestre.numero],
             fechas=_formatear_fechas_trimestre(trimestre),
+            fecha_inicio=trimestre.fechaInicio,
+            fecha_fin=trimestre.fechaFin,
             estado=estado_ui,
             libreta_publicada=bool(trimestre.libretaPublicada),
             reabierto=bool(trimestre.reabierto),
@@ -1308,19 +1566,30 @@ class ServicioInstitucion:
     @staticmethod
     def _serializar_seccion(
         sec: Any,
-        nombres_por_id: dict[uuid.UUID, str],
+        personal_por_id: dict[uuid.UUID, PersonalActivo],
         cantidad_estudiantes: int,
     ) -> SeccionAdminOut:
         nivel_ui = reglas.nivel_bd_a_etiqueta(sec.nivel)
+        nombres_por_id = {pid: p.nombre_completo for pid, p in personal_por_id.items()}
+        tutor_obj = personal_por_id.get(sec.tutorId) if sec.tutorId else None
+        aux_obj = personal_por_id.get(sec.auxiliarId) if sec.auxiliarId else None
         return SeccionAdminOut(
             id=str(sec.id),
             nivel=nivel_ui,  # type: ignore[arg-type]
             grado=sec.grado,
             letra=sec.letra,
             nombre=f"{sec.grado}.° {sec.letra}",
-            tutor=nombres_por_id.get(sec.tutorId, "Sin asignar") if sec.tutorId else "Sin asignar",
+            tutor_id=str(sec.tutorId) if sec.tutorId else None,
+            tutor=tutor_obj.nombre_completo if tutor_obj else "Sin asignar",
+            auxiliar_id=str(sec.auxiliarId) if sec.auxiliarId else None,
             auxiliar=_etiqueta_auxiliar_seccion(nivel_ui, sec.tutorId, sec.auxiliarId, nombres_por_id),
             cantidad_estudiantes=cantidad_estudiantes,
+            alerta=reglas.calcular_alerta_seccion(
+                tutor_estado=tutor_obj.estado_cuenta if tutor_obj else None,
+                tutor_cargo=tutor_obj.cargo if tutor_obj else None,
+                auxiliar_estado=aux_obj.estado_cuenta if aux_obj else None,
+                auxiliar_cargo=aux_obj.cargo if aux_obj else None,
+            ),
         )
 
     @staticmethod

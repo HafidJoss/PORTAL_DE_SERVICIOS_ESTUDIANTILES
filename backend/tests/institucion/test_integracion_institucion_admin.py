@@ -1,5 +1,8 @@
 # Spec: institucion · Requirement: Tablero operativo de inicio del Administrador y ciclo de vida de trimestres (RF05, RF18, RF27, RF30, RF31)  # noqa: E501
 # Spec: institucion · Requirement: Permisos de Dirección para publicación de libretas y reapertura excepcional (RF27, RF30, RF18, AC04)  # noqa: E501
+# Spec: institucion · Requirement: Apertura del año lectivo con tres trimestres (RF05, RF18, HU09, AC04)
+# Spec: institucion · Requirement: Corrección de fechas de un trimestre aperturado (RF05, RF18, HU09, AC04)
+# Spec: institucion · Requirement: Respuesta explícita cuando no existe año lectivo vigente (RF05, AC04)
 """Pruebas de contrato e integración del tablero, solicitudes y trimestres sobre PostgreSQL."""
 
 import uuid
@@ -24,6 +27,7 @@ from tests.fabricas import CONTRASENA_PRUEBA, crear_cuenta
 TABLERO = "/api/v1/institucion/tablero-admin"
 TRIMESTRES = "/api/v1/institucion/trimestres"
 IP = {"X-Forwarded-For": "181.65.22.14"}
+ANIOS = "/api/v1/institucion/anios-lectivos"
 
 
 @dataclass
@@ -480,3 +484,275 @@ def test_ciclo_trimestres_tablero_solicitudes_version_y_auditoria_en_bd(app_bd, 
     assert ev_lib.usuarioNombre == "Gloria Mendoza Yupanqui"
     assert ev_lib.rol == "Dirección"
     assert str(ev_lib.ipOrigen) == "181.65.22.14"
+
+
+# --- Apertura del año lectivo (RF05, HU09) -----------------------------------------------------------
+
+
+def _cuerpo_apertura(anio: int) -> dict[str, Any]:
+    return {
+        "anio": anio,
+        "trimestres": [
+            {"numero": 1, "fecha_inicio": f"{anio}-03-02", "fecha_fin": f"{anio}-05-29"},
+            {"numero": 2, "fecha_inicio": f"{anio}-06-08", "fecha_fin": f"{anio}-09-11"},
+            {"numero": 3, "fecha_inicio": f"{anio}-09-21", "fecha_fin": f"{anio}-12-18"},
+        ],
+    }
+
+
+def _cliente_admin_bd(app_bd, sesion_bd):
+    crear_cuenta(sesion_bd, rol="administrador", documento="10456723", nombres="Marco", apellidos="Ayala Sulca")
+    cliente = crear_cliente(app_bd)
+    assert iniciar_sesion(cliente, "10456723", CONTRASENA_PRUEBA).status_code == 200
+    return cliente
+
+
+def _anio_con_trimestres(sesion_bd, anio: int, estados: tuple[str, str, str]) -> AnioLectivo:
+    registro = AnioLectivo(anio=anio, fechaInicio=date(anio, 3, 2), fechaFin=date(anio, 12, 18), vigente=True)
+    sesion_bd.add(registro)
+    sesion_bd.flush()
+    fechas = (
+        (date(anio, 3, 2), date(anio, 5, 29)),
+        (date(anio, 6, 8), date(anio, 9, 11)),
+        (date(anio, 9, 21), date(anio, 12, 18)),
+    )
+    for numero, (estado, (inicio, fin)) in enumerate(zip(estados, fechas, strict=True), start=1):
+        sesion_bd.add(
+            Trimestre(
+                anioLectivoId=registro.id,
+                numero=numero,
+                nombre=("I", "II", "III")[numero - 1] + " Trimestre",
+                fechaInicio=inicio,
+                fechaFin=fin,
+                estado=estado,
+            )
+        )
+    sesion_bd.flush()
+    return registro
+
+
+def _eventos_estado(sesion_bd) -> list[EventoAuditoria]:
+    return list(sesion_bd.scalars(select(EventoAuditoria).where(EventoAuditoria.tipo == "Estado")))
+
+
+def test_apertura_del_primer_anio_en_base_sin_anio(app_bd, sesion_bd) -> None:
+    admin = _cliente_admin_bd(app_bd, sesion_bd)
+    assert admin.get(TABLERO).status_code == 404
+
+    respuesta = admin.post(ANIOS, json=_cuerpo_apertura(2026), headers=IP)
+
+    assert respuesta.status_code == 201, respuesta.text
+    cuerpo = respuesta.json()
+    assert cuerpo["anio_lectivo"] == 2026
+    assert [(t["id"], t["estado"]) for t in cuerpo["trimestres"]] == [
+        (1, "Aperturado"),
+        (2, "Aperturado"),
+        (3, "Aperturado"),
+    ]
+    assert admin.get(TABLERO).status_code == 200
+    assert admin.get(TRIMESTRES).status_code == 200
+    assert admin.get("/api/v1/institucion/secciones", params={"nivel": "Secundaria", "grado": 1}).status_code == 200
+
+
+def test_auditoria_de_la_apertura(app_bd, sesion_bd) -> None:
+    admin = _cliente_admin_bd(app_bd, sesion_bd)
+
+    assert admin.post(ANIOS, json=_cuerpo_apertura(2026), headers=IP).status_code == 201
+
+    (evento,) = _eventos_estado(sesion_bd)
+    assert evento.entidad == "Año lectivo 2026"
+    assert evento.valorAnterior is None
+    assert evento.valorNuevo == {"texto": "Aperturado con 3 trimestres"}
+    assert evento.usuarioNombre == "Marco Ayala Sulca"
+    assert evento.rol == "Administrador"
+    assert str(evento.ipOrigen) == "181.65.22.14"
+    assert evento.ocurridoEn is not None
+
+
+def test_apertura_de_un_anio_nuevo_con_el_vigente_cerrado(app_bd, sesion_bd) -> None:
+    admin = _cliente_admin_bd(app_bd, sesion_bd)
+    anterior = _anio_con_trimestres(sesion_bd, 2026, ("cerrado", "cerrado", "cerrado"))
+
+    respuesta = admin.post(ANIOS, json=_cuerpo_apertura(2027), headers=IP)
+
+    assert respuesta.status_code == 201, respuesta.text
+    assert respuesta.json()["anio_lectivo"] == 2027
+    sesion_bd.refresh(anterior)
+    assert anterior.vigente is False
+    assert len(list(sesion_bd.scalars(select(Trimestre).where(Trimestre.anioLectivoId == anterior.id)))) == 3
+
+
+def test_rechazo_de_anio_nuevo_con_trimestres_sin_cerrar(app_bd, sesion_bd) -> None:
+    admin = _cliente_admin_bd(app_bd, sesion_bd)
+    _anio_con_trimestres(sesion_bd, 2026, ("cerrado", "cerrado", "cierrePreliminar"))
+
+    respuesta = admin.post(ANIOS, json=_cuerpo_apertura(2027), headers=IP)
+
+    assert respuesta.status_code == 409
+    assert respuesta.headers["content-type"].startswith("application/problem+json")
+    assert "cerrar" in respuesta.json()["detail"]
+    assert sesion_bd.scalar(select(AnioLectivo).where(AnioLectivo.anio == 2027)) is None
+    assert _eventos_estado(sesion_bd) == []
+
+
+@pytest.mark.parametrize(("anio", "estado_http"), [(2026, 409), (2025, 422)])
+def test_rechazo_de_anio_duplicado_o_anterior(app_bd, sesion_bd, anio: int, estado_http: int) -> None:
+    admin = _cliente_admin_bd(app_bd, sesion_bd)
+    _anio_con_trimestres(sesion_bd, 2026, ("cerrado", "cerrado", "cerrado"))
+
+    respuesta = admin.post(ANIOS, json=_cuerpo_apertura(anio), headers=IP)
+
+    assert respuesta.status_code == estado_http
+    assert respuesta.headers["content-type"].startswith("application/problem+json")
+    assert _eventos_estado(sesion_bd) == []
+
+
+@pytest.mark.parametrize(
+    "modificar",
+    [
+        lambda c: c["trimestres"][1].update(fecha_fin=c["trimestres"][1]["fecha_inicio"]),
+        lambda c: c["trimestres"][1].update(fecha_inicio="2026-05-20"),
+        lambda c: c["trimestres"][2].update(fecha_fin="2027-01-08"),
+        lambda c: c["trimestres"].pop(),
+    ],
+    ids=["fin-igual-inicio", "solapamiento", "fuera-del-anio", "dos-trimestres"],
+)
+def test_rechazo_de_fechas_invalidas(app_bd, sesion_bd, modificar) -> None:
+    admin = _cliente_admin_bd(app_bd, sesion_bd)
+    cuerpo = _cuerpo_apertura(2026)
+    modificar(cuerpo)
+
+    respuesta = admin.post(ANIOS, json=cuerpo, headers=IP)
+
+    assert respuesta.status_code == 422
+    assert respuesta.headers["content-type"].startswith("application/problem+json")
+    assert sesion_bd.scalar(select(AnioLectivo).where(AnioLectivo.anio == 2026)) is None
+
+
+@pytest.mark.parametrize("rol", ["direccion", "secretariaAcademica", "docente", "auxiliar", "apoderado", "estudiante"])
+def test_rechazo_de_apertura_para_otros_roles(app_bd, sesion_bd, rol: str) -> None:
+    siagie = "05123487210042" if rol == "estudiante" else None
+    crear_cuenta(sesion_bd, rol=rol, documento="40128833", codigo_siagie=siagie)
+    cliente = crear_cliente(app_bd)
+    assert iniciar_sesion(cliente, "40128833", CONTRASENA_PRUEBA).status_code == 200
+
+    respuesta = cliente.post(ANIOS, json=_cuerpo_apertura(2026), headers=IP)
+
+    assert respuesta.status_code == 403
+    assert sesion_bd.scalar(select(AnioLectivo)) is None
+    assert _eventos_estado(sesion_bd) == []
+
+
+# --- Corrección de fechas de un trimestre aperturado (RF05) -----------------------------------------
+
+
+def test_correccion_valida_de_fechas_con_auditoria(app_bd, sesion_bd) -> None:
+    admin = _cliente_admin_bd(app_bd, sesion_bd)
+    _anio_con_trimestres(sesion_bd, 2026, ("aperturado", "aperturado", "aperturado"))
+
+    respuesta = admin.patch(
+        f"{TRIMESTRES}/2/fechas",
+        json={"fecha_inicio": "2026-06-08", "fecha_fin": "2026-09-18", "version": 1},
+        headers=IP,
+    )
+
+    assert respuesta.status_code == 200, respuesta.text
+    assert respuesta.json()["version"] == 2
+    assert respuesta.json()["fecha_inicio"] == "2026-06-08"
+    assert respuesta.json()["fecha_fin"] == "2026-09-18"
+    (evento,) = _eventos_estado(sesion_bd)
+    assert evento.entidad == "II Trimestre 2026"
+    assert evento.valorAnterior == {"texto": "2026-06-08 – 2026-09-11"}
+    assert evento.valorNuevo == {"texto": "2026-06-08 – 2026-09-18"}
+    assert str(evento.ipOrigen) == "181.65.22.14"
+
+
+@pytest.mark.parametrize("estado", ["enEvaluacion", "cierrePreliminar", "cerrado"])
+def test_rechazo_de_correccion_si_no_esta_aperturado(app_bd, sesion_bd, estado: str) -> None:
+    admin = _cliente_admin_bd(app_bd, sesion_bd)
+    _anio_con_trimestres(sesion_bd, 2026, (estado, "aperturado", "aperturado"))
+
+    respuesta = admin.patch(
+        f"{TRIMESTRES}/1/fechas",
+        json={"fecha_inicio": "2026-03-02", "fecha_fin": "2026-05-30", "version": 1},
+        headers=IP,
+    )
+
+    assert respuesta.status_code == 409
+    assert respuesta.headers["content-type"].startswith("application/problem+json")
+    assert _eventos_estado(sesion_bd) == []
+
+
+@pytest.mark.parametrize(
+    ("cuerpo", "estado_http"),
+    [
+        ({"fecha_inicio": "2026-05-20", "fecha_fin": "2026-09-11", "version": 1}, 422),
+        ({"fecha_inicio": "2026-06-08", "fecha_fin": "2026-09-25", "version": 1}, 422),
+        ({"fecha_inicio": "2026-06-08", "fecha_fin": "2026-09-18", "version": 7}, 409),
+    ],
+    ids=["solapa-i", "solapa-iii", "version"],
+)
+def test_rechazo_por_solapamiento_o_version(app_bd, sesion_bd, cuerpo: dict, estado_http: int) -> None:
+    admin = _cliente_admin_bd(app_bd, sesion_bd)
+    _anio_con_trimestres(sesion_bd, 2026, ("aperturado", "aperturado", "aperturado"))
+
+    respuesta = admin.patch(f"{TRIMESTRES}/2/fechas", json=cuerpo, headers=IP)
+
+    assert respuesta.status_code == estado_http
+    assert respuesta.headers["content-type"].startswith("application/problem+json")
+    assert _eventos_estado(sesion_bd) == []
+    t2 = sesion_bd.scalar(select(Trimestre).where(Trimestre.numero == 2))
+    assert t2.version == 1 and t2.fechaFin == date(2026, 9, 11)
+
+
+@pytest.mark.parametrize("rol", ["direccion", "secretariaAcademica", "docente"])
+def test_rechazo_de_correccion_para_otros_roles(app_bd, sesion_bd, rol: str) -> None:
+    crear_cuenta(sesion_bd, rol=rol, documento="40128833")
+    _anio_con_trimestres(sesion_bd, 2026, ("aperturado", "aperturado", "aperturado"))
+    cliente = crear_cliente(app_bd)
+    assert iniciar_sesion(cliente, "40128833", CONTRASENA_PRUEBA).status_code == 200
+
+    respuesta = cliente.patch(
+        f"{TRIMESTRES}/2/fechas",
+        json={"fecha_inicio": "2026-06-08", "fecha_fin": "2026-09-18", "version": 1},
+        headers=IP,
+    )
+
+    assert respuesta.status_code == 403
+    assert _eventos_estado(sesion_bd) == []
+
+
+# --- Respuesta explícita sin año lectivo vigente (RF05) ---------------------------------------------
+
+TIPO_SIN_ANIO = "https://portal.mariscal.edu.pe/problemas/sin-anio-lectivo"
+
+
+@pytest.mark.parametrize(
+    ("ruta", "parametros"),
+    [
+        (TABLERO, None),
+        (TRIMESTRES, None),
+        ("/api/v1/institucion/secciones", {"nivel": "Secundaria", "grado": 1}),
+        ("/api/v1/matriculas/sin-seccion", None),
+    ],
+    ids=["tablero", "trimestres", "secciones", "sin-seccion"],
+)
+def test_sin_anio_vigente_responde_tipo_sin_anio_lectivo(app_bd, sesion_bd, ruta: str, parametros) -> None:
+    admin = _cliente_admin_bd(app_bd, sesion_bd)
+
+    respuesta = admin.get(ruta, params=parametros)
+
+    assert respuesta.status_code == 404
+    assert respuesta.headers["content-type"].startswith("application/problem+json")
+    assert respuesta.json()["type"] == TIPO_SIN_ANIO
+    assert "abrir" in respuesta.json()["detail"]
+
+
+def test_seccion_inexistente_con_anio_vigente_responde_no_encontrado(app_bd, sesion_bd) -> None:
+    admin = _cliente_admin_bd(app_bd, sesion_bd)
+    _anio_con_trimestres(sesion_bd, 2026, ("aperturado", "aperturado", "aperturado"))
+
+    respuesta = admin.get("/api/v1/institucion/asignaciones", params={"seccion_id": str(uuid.uuid4())})
+
+    assert respuesta.status_code == 404
+    assert respuesta.json()["type"].endswith("/no-encontrado")

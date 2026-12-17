@@ -1,5 +1,6 @@
 """Esquemas Pydantic de entrada y salida para el módulo de institución."""
 
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -52,14 +53,13 @@ class TrimestreAdminOut(BaseModel):
     nombre: str
     nombre_corto: str
     fechas: str
+    fecha_inicio: date | None = None
+    fecha_fin: date | None = None
     estado: EstadoTrimestre
     libreta_publicada: bool
     reabierto: bool = False
     siguiente_hito: str
     secciones_pendientes_cierre: int = 0
-    version: int = 1
-    version: int = 1
-    version: int = 1
     version: int = 1
 
 
@@ -110,6 +110,35 @@ class TransicionTrimestreIn(BaseModel):
     version: int | None = None
 
 
+class TrimestreAperturaIn(BaseModel):
+    """Fechas de un trimestre al abrir el año lectivo (RF05)."""
+
+    numero: int
+    fecha_inicio: date
+    fecha_fin: date
+
+
+class AnioLectivoCreateIn(BaseModel):
+    """Apertura del año lectivo con sus tres trimestres (RF05, HU09)."""
+
+    anio: int
+    trimestres: list[TrimestreAperturaIn]
+
+
+class FechasTrimestreIn(BaseModel):
+    """Corrección de las fechas de un trimestre Aperturado con bloqueo optimista (RF05)."""
+
+    fecha_inicio: date
+    fecha_fin: date
+    version: int
+
+
+class EstadoAsignaturaIn(BaseModel):
+    """Activa o desactiva un área curricular del catálogo oficial (RF03)."""
+
+    activa: bool
+
+
 class PublicarLibretaIn(BaseModel):
     """Solicitud opcional para publicar la libreta de un trimestre cerrado (RF27)."""
 
@@ -118,6 +147,16 @@ class PublicarLibretaIn(BaseModel):
 
 NivelCatalogo = Literal["Primaria", "Secundaria"]
 NivelAsignaturas = Literal["Primaria", "Secundaria", "Transversales"]
+EstadoCuentaPersonal = Literal["activa", "pendiente"]
+
+
+class PersonalDisponibleOut(BaseModel):
+    """Miembro del personal institucional disponible para asignar (activo o pendiente)."""
+
+    id: str
+    nombre: str
+    documento_enmascarado: str
+    estado: EstadoCuentaPersonal
 
 
 class SeccionAdminOut(BaseModel):
@@ -128,9 +167,12 @@ class SeccionAdminOut(BaseModel):
     grado: int
     letra: str
     nombre: str
+    tutor_id: str | None = None
     tutor: str
+    auxiliar_id: str | None = None
     auxiliar: str
     cantidad_estudiantes: int
+    alerta: str | None = None
 
 
 class ListaSeccionesOut(BaseModel):
@@ -141,8 +183,8 @@ class ListaSeccionesOut(BaseModel):
     total_en_nivel: int
     secciones: list[SeccionAdminOut]
     letras_disponibles: list[str]
-    docentes_disponibles: list[str]
-    auxiliares_disponibles: list[str]
+    docentes_disponibles: list[PersonalDisponibleOut]
+    auxiliares_disponibles: list[PersonalDisponibleOut]
 
 
 class SeccionCreateIn(BaseModel):
@@ -151,15 +193,15 @@ class SeccionCreateIn(BaseModel):
     nivel: NivelCatalogo
     grado: int = Field(..., ge=1, le=6)
     letra: str = Field(..., min_length=1, max_length=1)
-    tutor: str = Field(..., min_length=2, max_length=120)
-    auxiliar: str = Field(..., min_length=2, max_length=120)
+    tutor_id: str | None = Field(default=None, max_length=64)
+    auxiliar_id: str | None = Field(default=None, max_length=64)
 
 
 class SeccionUpdateIn(BaseModel):
-    """Actualización del tutor y/o auxiliar de una sección."""
+    """Actualización del tutor y/o auxiliar de una sección por identificador."""
 
-    tutor: str | None = Field(default=None, min_length=2, max_length=120)
-    auxiliar: str | None = Field(default=None, min_length=2, max_length=120)
+    tutor_id: str | None = Field(default=None, max_length=64)
+    auxiliar_id: str | None = Field(default=None, max_length=64)
 
 
 class EliminacionSeccionOut(BaseModel):
@@ -180,6 +222,8 @@ class CompetenciaAreaCnebOut(BaseModel):
 class AsignaturaCatalogoOut(BaseModel):
     """Área curricular con sus competencias oficiales CNEB."""
 
+    id: str | None = None
+    activa: bool = True
     nombre: str
     nivel: NivelAsignaturas
     competencias: list[CompetenciaAreaCnebOut]
@@ -199,7 +243,9 @@ class AsignacionDocenteOut(BaseModel):
 
     seccion_id: str
     asignatura: str
+    titular_id: str | None = None
     titular: str
+    suplente_id: str | None = None
     suplente: str
     alerta: str | None = None
 
@@ -211,11 +257,14 @@ class ListaAsignacionesOut(BaseModel):
     seccion_nombre: str
     nivel: NivelCatalogo
     grado: int
+    tutor_id: str | None = None
     tutor: str
+    auxiliar_id: str | None = None
     auxiliar: str
+    alerta_seccion: str | None = None
     alertas_pendientes: int
     asignaciones: list[AsignacionDocenteOut]
-    docentes_disponibles: list[str]
+    docentes_disponibles: list[PersonalDisponibleOut]
 
 
 class AsignacionDocenteUpdateIn(BaseModel):
@@ -223,5 +272,5 @@ class AsignacionDocenteUpdateIn(BaseModel):
 
     seccion_id: str = Field(..., min_length=1)
     asignatura: str = Field(..., min_length=2)
-    titular: str | None = None
-    suplente: str | None = None
+    titular_id: str | None = Field(default=None, max_length=64)
+    suplente_id: str | None = Field(default=None, max_length=64)

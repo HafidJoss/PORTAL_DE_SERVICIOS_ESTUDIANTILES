@@ -8,9 +8,11 @@ from sqlalchemy.orm import Session
 
 from app.modules.institucion.models import (
     AnioLectivo,
+    AsignacionDocente,
     Asignatura,
     Capacidad,
     Competencia,
+    Seccion,
     SolicitudOperativa,
     Trimestre,
 )
@@ -220,3 +222,158 @@ def test_catalogo_cneb_capacidades_y_bandeja_solicitudes(
     assert marcada.atendida is True
     assert marcada.leida is False
     assert marcada.atendidaPorId == admin.usuario.id
+
+
+def _abrir(repositorio: RepositorioInstitucionBD, anio: int) -> AnioLectivo | None:
+    repositorio.desmarcar_anio_vigente()
+    return repositorio.crear_anio_lectivo(anio=anio, fecha_inicio=date(anio, 3, 2), fecha_fin=date(anio, 12, 18))
+
+
+def test_apertura_crea_anio_vigente_y_trimestres_aperturados(
+    repositorio: RepositorioInstitucionBD,
+) -> None:
+    anio = _abrir(repositorio, 2026)
+    assert anio is not None and anio.vigente is True
+    creados = repositorio.crear_trimestres(
+        anio.id,
+        [
+            {"numero": 1, "nombre": "I Trimestre", "fechaInicio": date(2026, 3, 2), "fechaFin": date(2026, 5, 29)},
+            {"numero": 2, "nombre": "II Trimestre", "fechaInicio": date(2026, 6, 8), "fechaFin": date(2026, 9, 11)},
+            {"numero": 3, "nombre": "III Trimestre", "fechaInicio": date(2026, 9, 21), "fechaFin": date(2026, 12, 18)},
+        ],
+    )
+    assert [(t.numero, t.estado, t.version) for t in creados] == [
+        (1, "aperturado", 1),
+        (2, "aperturado", 1),
+        (3, "aperturado", 1),
+    ]
+    assert repositorio.listar_anios_lectivos() == [2026]
+
+
+def test_nueva_apertura_desmarca_la_anterior(repositorio: RepositorioInstitucionBD, sesion_bd: Session) -> None:
+    anterior = _abrir(repositorio, 2026)
+    nuevo = _abrir(repositorio, 2027)
+    assert nuevo is not None
+    sesion_bd.refresh(anterior)
+    assert anterior.vigente is False
+    assert repositorio.obtener_anio_vigente().anio == 2027
+    assert repositorio.listar_anios_lectivos() == [2026, 2027]
+
+
+def test_segunda_apertura_simultanea_falla_por_indice_de_vigente(
+    repositorio: RepositorioInstitucionBD,
+) -> None:
+    primero = _abrir(repositorio, 2026)
+    # La otra petición no vio el año recién creado y no lo desmarcó: el índice único parcial la rechaza.
+    segundo = repositorio.crear_anio_lectivo(anio=2027, fecha_inicio=date(2027, 3, 1), fecha_fin=date(2027, 12, 17))
+    duplicado = repositorio.crear_anio_lectivo(anio=2026, fecha_inicio=date(2026, 3, 1), fecha_fin=date(2026, 12, 17))
+
+    assert primero is not None
+    assert segundo is None
+    assert duplicado is None
+    # La sesión sigue utilizable tras el rechazo (savepoint).
+    assert repositorio.obtener_anio_vigente().id == primero.id
+
+
+def test_edicion_optimista_de_fechas_y_fechas_del_anio(
+    repositorio: RepositorioInstitucionBD,
+    sesion_bd: Session,
+) -> None:
+    anio = _abrir(repositorio, 2026)
+    (t2,) = repositorio.crear_trimestres(
+        anio.id,
+        [{"numero": 2, "nombre": "II Trimestre", "fechaInicio": date(2026, 6, 8), "fechaFin": date(2026, 9, 11)}],
+    )
+
+    actualizado = repositorio.actualizar_trimestre_optimista(t2.id, 1, fechaFin=date(2026, 9, 18))
+    assert actualizado is not None
+    assert actualizado.fechaFin == date(2026, 9, 18) and actualizado.version == 2
+    assert repositorio.actualizar_trimestre_optimista(t2.id, 1, fechaFin=date(2026, 9, 25)) is None
+
+    repositorio.actualizar_fechas_anio(anio.id, fechaFin=date(2026, 12, 23))
+    sesion_bd.refresh(anio)
+    assert anio.fechaFin == date(2026, 12, 23)
+
+
+def test_filtro_de_areas_activas_y_secciones_con_asignacion(
+    repositorio: RepositorioInstitucionBD,
+    sesion_bd: Session,
+) -> None:
+    docente = crear_cuenta(sesion_bd, rol="docente", documento="41257836")
+    anio = _abrir(repositorio, 2026)
+    matematica = Asignatura(nombre="Matemática", nivel="secundaria")
+    ingles = Asignatura(nombre="Inglés como lengua extranjera", nivel="secundaria")
+    sesion_bd.add_all([matematica, ingles])
+    sesion_bd.flush()
+    con_titular = Seccion(anioLectivoId=anio.id, nivel="secundaria", grado=1, letra="A")
+    sin_docente = Seccion(anioLectivoId=anio.id, nivel="secundaria", grado=2, letra="B")
+    sesion_bd.add_all([con_titular, sin_docente])
+    sesion_bd.flush()
+    sesion_bd.add_all(
+        [
+            AsignacionDocente(seccionId=con_titular.id, asignaturaId=matematica.id, titularId=docente.personal.id),
+            AsignacionDocente(seccionId=sin_docente.id, asignaturaId=matematica.id),
+        ]
+    )
+    sesion_bd.flush()
+
+    actualizada = repositorio.actualizar_asignatura(ingles.id, activa=False)
+    assert actualizada is not None and actualizada.activa is False
+    assert [a.nombre for a in repositorio.listar_asignaturas(nivel="secundaria")] == [
+        "Inglés como lengua extranjera",
+        "Matemática",
+    ]
+    assert [a.nombre for a in repositorio.listar_asignaturas(nivel="secundaria", solo_activas=True)] == ["Matemática"]
+    assert [s.letra for s in repositorio.listar_secciones_con_asignacion(anio.id, matematica.id)] == ["A"]
+    assert repositorio.listar_secciones_con_asignacion(anio.id, ingles.id) == []
+
+
+def test_eliminar_seccion_con_historial_asistencia_lanza_409_y_mantiene_sesion_usable(
+    repositorio: RepositorioInstitucionBD,
+    sesion_bd: Session,
+) -> None:
+    from app.modules.asistencia.models import RegistroAsistencia
+    from app.modules.institucion.exceptions import SeccionConHistorialError
+
+    anio = _abrir(repositorio, 2026)
+    assert anio is not None
+    docente = crear_cuenta(sesion_bd, rol="docente", documento="41257836")
+    auxiliar = crear_cuenta(sesion_bd, rol="auxiliar", documento="43257838")
+    estudiante = crear_cuenta(sesion_bd, rol="estudiante", documento="72458191", codigo_siagie="05123487210301")
+    assert docente.personal is not None and auxiliar.personal is not None and estudiante.estudiante is not None
+
+    sec = repositorio.crear_seccion(
+        anio_lectivo_id=anio.id,
+        nivel="secundaria",
+        grado=3,
+        letra="C",
+        tutor_id=docente.personal.id,
+        auxiliar_id=auxiliar.personal.id,
+    )
+    asig = Asignatura(nombre="Matemática", nivel="secundaria")
+    sesion_bd.add(asig)
+    sesion_bd.flush()
+    repositorio.guardar_asignacion(
+        seccion_id=sec.id,
+        asignatura_id=asig.id,
+        titular_id=docente.personal.id,
+        suplente_id=None,
+    )
+    sesion_bd.add(
+        RegistroAsistencia(
+            estudianteId=estudiante.estudiante.id,
+            seccionId=sec.id,
+            fecha=date(2026, 4, 15),
+            codigo="p",
+            registradoPorId=auxiliar.personal.id,
+        )
+    )
+    sesion_bd.flush()
+
+    with pytest.raises(SeccionConHistorialError) as error:
+        repositorio.eliminar_seccion(sec.id)
+    assert error.value.estado_http == 409
+
+    # La sesión sigue usable tras el savepoint y tanto la sección como su plana docente siguen intactas.
+    assert repositorio.obtener_seccion(sec.id) is not None
+    assert len(repositorio.listar_asignaciones_seccion(sec.id)) == 1
