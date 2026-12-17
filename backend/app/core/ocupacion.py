@@ -8,6 +8,7 @@ pero no puede importar `matriculas` (Nivel 3) porque `matriculas` ya depende de 
 
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Protocol
 
 from sqlalchemy.orm import Session
@@ -19,6 +20,9 @@ class ContextoEstudiante:
 
     grado_seccion: str
     tutor: str
+    seccion_id: uuid.UUID | None = None
+    estado_matricula: str = "activo"
+    fecha_cambio_estado: datetime | None = None
 
 
 class OcupacionSecciones(Protocol):

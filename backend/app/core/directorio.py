@@ -39,6 +39,8 @@ class PersonalActivo:
     persona_id: uuid.UUID
     nombre_completo: str
     cargo: str
+    documento: str = ""
+    estado_cuenta: str = "activa"
 
 
 @dataclass(frozen=True)
