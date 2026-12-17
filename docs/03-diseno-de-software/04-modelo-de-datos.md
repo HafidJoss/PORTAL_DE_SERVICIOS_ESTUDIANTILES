@@ -114,14 +114,16 @@ Columnas comunes que no se repiten en las tablas siguientes:
 
 | Tabla | Columnas | Restricciones e índices |
 |---|---|---|
-| `anioLectivo` | `anio`, `fechaInicio`, `fechaFin`, `vigente` | `uqAnioLectivoAnio`, `ckAnioLectivoAnioRango` |
+| `anioLectivo` | `anio`, `fechaInicio`, `fechaFin`, `vigente` | `uqAnioLectivoAnio`, `ckAnioLectivoAnioRango`, `ixAnioLectivoVigente` (único parcial `WHERE "vigente"`: un solo año vigente) |
 | `trimestre` | `anioLectivoId`, `numero` 1–3, `nombre`, `fechaInicio`, `fechaFin`, `estado` `enumEstadoTrimestre` = `aperturado`, `libretaPublicada`, `libretaPublicadaEn?`, `reabierto`, `motivoReapertura?`, `documentoUgel?`, **`version`** = 1 | `uqTrimestreAnioLectivoIdNumero`, `ckTrimestreNumeroRango` |
 | `seccion` | `anioLectivoId`, `nivel` `enumNivelEducativo`, `grado`, `letra` A–P, `tutorId?` y `auxiliarId?` → `personal` | `uqSeccionAnioLectivoIdNivelGradoLetra`, `ckSeccionLetraValida`, `ckSeccionGradoSegunNivel` (primaria 1–6, secundaria 1–5) |
-| `asignatura` | `nombre`, `nivel` | `uqAsignaturaNombreNivel` |
-| `competencia` | `asignaturaId?`, `codigo`, `nombre`, `esTransversal`, `orden` | `ckCompetenciaAsignaturaSegunTipo` (las transversales no tienen asignatura) |
-| `capacidad` | `competenciaId`, `nombre`, `orden` | `ixCapacidadCompetenciaId` |
+| `asignatura` | `nombre`, `nivel`, `activa` = true (un área inactiva no se ofrece en la plana docente) | `uqAsignaturaNombreNivel` |
+| `competencia` | `asignaturaId?`, `codigo` (`C<n>`, número oficial del CNEB), `nombre`, `esTransversal`, `orden` | `ckCompetenciaAsignaturaSegunTipo` (las transversales no tienen asignatura), `uqCompetenciaAsignaturaIdCodigo`, `ixCompetenciaTransversalCodigo` (único parcial `WHERE "esTransversal"`) |
+| `capacidad` | `competenciaId`, `nombre`, `orden` | `ixCapacidadCompetenciaId`, `uqCapacidadCompetenciaIdNombre` |
 | `asignacionDocente` | `seccionId`, `asignaturaId`, `titularId?`, `suplenteId?` → `personal` | `uqAsignacionDocenteSeccionIdAsignaturaId` |
 | `solicitudOperativa` | `tipo` `enumTipoSolicitud`, `remitenteId?`, `remitenteNombre`, `asunto`, `detalle`, `rutaDestino?`, `leida`, `atendida`, `atendidaEn?`, `atendidaPorId?` | `ixSolicitudAtendidaCreadoEn` (RF31) |
+
+El catálogo CNEB oficial (áreas, competencias y capacidades) es un dato de referencia que carga la migración `0004_datos_catalogo_cneb` desde `backend/migrations/datos/cneb_2016.py`, de forma idempotente y sin cambiar los `id` existentes. El Administrador no lo edita; solo activa o desactiva áreas (RF03).
 
 ### 3.4 `matriculas`
 
