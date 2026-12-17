@@ -6,7 +6,10 @@ from datetime import datetime, timedelta, timezone
 from .exceptions import (
     CuentaDuplicadaError,
     DatosCuentaInvalidosError,
+    DatosVinculoInvalidosError,
+    FichaEstudianteConflictoError,
     OperacionCuentaProtegidaError,
+    VinculoConflictoError,
 )
 
 ROLES_PERMITIDOS: tuple[str, ...] = (
@@ -100,3 +103,46 @@ def formatear_ultimo_acceso(momento: datetime | None, *, ahora: datetime) -> str
     if local.date() == hoy - timedelta(days=1):
         return f"Ayer, {local:%H:%M}"
     return f"{local.day} {_MESES[local.month - 1]}"
+
+
+# --- Reglas de ficha de estudiante y vínculos apoderado-estudiante (RF04, RF21) ------------------
+
+_ROLES_APODERADO = frozenset({"Apoderado", "apoderado"})
+_ROLES_ESTUDIANTE = frozenset({"Estudiante", "estudiante"})
+
+
+def validar_ficha(
+    *,
+    ficha_existente: str | None,
+    codigo: str,
+    codigo_ocupado_por_otro: bool,
+) -> None:
+    """Valida unicidad e inmutabilidad del código SIAGIE de la ficha del estudiante (RF21)."""
+    if codigo_ocupado_por_otro:
+        raise FichaEstudianteConflictoError(
+            f"El código SIAGIE {codigo} ya pertenece a otro estudiante."
+        )
+    if ficha_existente is not None and ficha_existente != codigo:
+        raise FichaEstudianteConflictoError(
+            f"El estudiante ya tiene ficha registrada con el código SIAGIE {ficha_existente}."
+        )
+
+
+def validar_vinculo(
+    *,
+    rol_apoderado: str,
+    rol_estudiante: str,
+    tiene_ficha: bool,
+    ya_vinculado: bool,
+) -> None:
+    """Verifica roles, existencia de ficha y unicidad antes de crear un vínculo (RF04)."""
+    if rol_apoderado not in _ROLES_APODERADO:
+        raise DatosVinculoInvalidosError("La cuenta seleccionada no tiene el rol Apoderado.")
+    if rol_estudiante not in _ROLES_ESTUDIANTE:
+        raise DatosVinculoInvalidosError("La cuenta destino no tiene el rol Estudiante.")
+    if not tiene_ficha:
+        raise VinculoConflictoError(
+            "El estudiante aún no tiene ficha registrada. Primero registra su matrícula del año."
+        )
+    if ya_vinculado:
+        raise VinculoConflictoError("El apoderado ya se encuentra vinculado con este estudiante.")

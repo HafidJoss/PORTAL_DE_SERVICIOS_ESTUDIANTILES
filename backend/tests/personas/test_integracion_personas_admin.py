@@ -2,6 +2,8 @@
 # Spec: personas · Requirement: Restablecimiento de contraseña y bloqueo o desbloqueo de cuentas (RF14, RF18, AC04)
 """Integración de la gestión de cuentas con PostgreSQL 16 real, sesión por cookie y auditoría."""
 
+from datetime import date
+
 import pytest
 from sqlalchemy import select
 
@@ -9,6 +11,7 @@ from app.core.errores import ErrorAplicacion
 from app.core.ocupacion import ContextoEstudiante, registrar_contexto_escolar
 from app.modules.auditoria.models import EventoAuditoria
 from app.modules.identidad.service import ServicioIdentidad
+from app.modules.institucion.models import AnioLectivo
 from tests.conftest import crear_cliente, iniciar_sesion
 from tests.fabricas import CONTRASENA_PRUEBA, crear_cuenta
 
@@ -208,3 +211,145 @@ def test_sin_sesion_el_header_de_rol_no_concede_acceso(app_bd, directorio):
     respuesta = crear_cliente(app_bd).get(CUENTAS, headers={"X-Rol-Usuario": "Administrador"})
 
     assert respuesta.status_code == 401
+
+
+def test_vinculos_alta_principal_baja_pertenencia_y_auditoria(app_bd, sesion_bd, directorio):
+    pedro = crear_cuenta(
+        sesion_bd, rol="apoderado", documento="40871301", nombres="Pedro", apellidos="Apoderado Uno"
+    )
+    maria = crear_cuenta(
+        sesion_bd, rol="apoderado", documento="40871302", nombres="María", apellidos="Apoderada Dos"
+    )
+    ana = crear_cuenta(
+        sesion_bd,
+        rol="estudiante",
+        documento="72458301",
+        nombres="Ana",
+        apellidos="Alumna Uno",
+        codigo_siagie="05123487210301",
+    )
+    auxiliar = crear_cuenta(sesion_bd, rol="auxiliar", documento="20045671", nombres="Héctor", apellidos="Palomino")
+
+    admin = _cliente_de(app_bd, "10456723")
+    sin_ficha_resp = admin.post(
+        CUENTAS, json={"nombre": "Berta Sin Ficha", "dni": "72458302", "rol": "Estudiante"}
+    )
+    sin_ficha_id = sin_ficha_resp.json()["cuenta"]["id"]
+
+    pedro_id = str(pedro.persona.id)
+    maria_id = str(maria.persona.id)
+    ana_persona_id = str(ana.persona.id)
+    ana_est_id = str(ana.estudiante.id)
+
+    # Estudiante sin ficha -> 409; rol incorrecto -> 422
+    assert (
+        admin.post(
+            f"{CUENTAS}/{pedro_id}/vinculos",
+            json={"estudiante_persona_id": sin_ficha_id, "parentesco": "Padre", "es_principal": True},
+        ).status_code
+        == 409
+    )
+    assert (
+        admin.post(
+            f"{CUENTAS}/{ana_persona_id}/vinculos",
+            json={"estudiante_persona_id": ana_persona_id, "parentesco": "Otro", "es_principal": False},
+        ).status_code
+        == 422
+    )
+
+    # Alta visible en GET vinculos y en hijos_vinculados de la sesión del apoderado
+    r_alta = admin.post(
+        f"{CUENTAS}/{pedro_id}/vinculos",
+        json={"estudiante_persona_id": ana_persona_id, "parentesco": "Padre", "es_principal": True},
+        headers=IP,
+    )
+    assert r_alta.status_code == 201
+    assert len(r_alta.json()["vinculos"]) == 1
+    assert r_alta.json()["vinculos"][0]["es_principal"] is True
+
+    # Duplicado -> 409
+    assert (
+        admin.post(
+            f"{CUENTAS}/{pedro_id}/vinculos",
+            json={"estudiante_persona_id": ana_persona_id, "parentesco": "Padre", "es_principal": False},
+        ).status_code
+        == 409
+    )
+
+    cli_pedro = _cliente_de(app_bd, "40871301")
+    sesion_pedro = cli_pedro.get("/api/v1/identidad/sesion").json()
+    assert [h["estudiante_id"] for h in sesion_pedro["usuario"]["hijos_vinculados"]] == [ana_est_id]
+
+    # Cambio de principal con María
+    r_maria = admin.post(
+        f"{CUENTAS}/{maria_id}/vinculos",
+        json={"estudiante_persona_id": ana_persona_id, "parentesco": "Madre", "es_principal": True},
+    )
+    assert r_maria.status_code == 201
+    assert admin.get(f"{CUENTAS}/{pedro_id}/vinculos").json()["vinculos"][0]["es_principal"] is False
+    assert admin.get(f"{CUENTAS}/{maria_id}/vinculos").json()["vinculos"][0]["es_principal"] is True
+
+    # Baja retira al menor de la sesión y provoca 403 al consultar cursos del menor
+    r_baja = admin.delete(f"{CUENTAS}/{pedro_id}/vinculos/{ana_persona_id}", headers=IP)
+    assert r_baja.status_code == 200
+    assert r_baja.json()["vinculos"] == []
+
+    sesion_tras_baja = cli_pedro.get("/api/v1/identidad/sesion").json()
+    assert sesion_tras_baja["usuario"]["hijos_vinculados"] == []
+    resp_cursos = cli_pedro.get(
+        f"/api/v1/seguimiento/estudiantes/{ana_est_id}/cursos", params={"apoderado_id": pedro_id}
+    )
+    assert resp_cursos.status_code == 403
+
+    # Auditoría de alta y baja (tarea 4.6)
+    eventos = list(
+        sesion_bd.scalars(
+            select(EventoAuditoria).where(
+                EventoAuditoria.tipo == "Cuenta",
+                EventoAuditoria.entidad == "Vínculo Pedro Apoderado Uno – Ana Alumna Uno",
+            )
+        )
+    )
+    assert len(eventos) == 2
+    cambios = {(e.valorAnterior["texto"], e.valorNuevo["texto"]) for e in eventos}
+    assert cambios == {
+        ("—", "Vinculado (Padre, principal)"),
+        ("Vinculado", "Desvinculado"),
+    }
+    assert all(str(e.ipOrigen) == "181.65.22.14" for e in eventos)
+
+    # 403 para docente, auxiliar, apoderado y estudiante
+    for doc_no in ("41257836", auxiliar.documento, "40871301", "72458301"):
+        cli_no = _cliente_de(app_bd, doc_no)
+        assert cli_no.get(f"{CUENTAS}/{maria_id}/vinculos").status_code == 403
+        assert (
+            cli_no.post(
+                f"{CUENTAS}/{maria_id}/vinculos",
+                json={"estudiante_persona_id": ana_persona_id, "parentesco": "Tío", "es_principal": False},
+            ).status_code
+            == 403
+        )
+        assert cli_no.delete(f"{CUENTAS}/{maria_id}/vinculos/{ana_persona_id}").status_code == 403
+
+
+def test_listado_cuentas_muestra_codigo_siagie_y_sin_seccion_para_estudiante_matriculado(app_bd, sesion_bd, directorio):
+    sesion_bd.add(
+        AnioLectivo(anio=2026, fechaInicio=date(2026, 3, 2), fechaFin=date(2026, 12, 18), vigente=True)
+    )
+    sesion_bd.flush()
+
+    admin = _cliente_de(app_bd, "10456723")
+    creada = admin.post(CUENTAS, json={"nombre": "Ana Alumna Uno", "dni": "72458399", "rol": "Estudiante"})
+    assert creada.status_code == 201
+    persona_id = creada.json()["cuenta"]["id"]
+
+    r_mat = admin.post(
+        "/api/v1/matriculas/matriculas",
+        json={"persona_id": persona_id, "codigo_siagie": "05123487210399", "nivel": "Secundaria", "grado": 1},
+    )
+    assert r_mat.status_code == 201
+
+    cuentas = admin.get(CUENTAS, params={"rol": "Estudiante", "q": "72458399"}).json()["cuentas"]
+    assert len(cuentas) == 1
+    assert cuentas[0]["codigo_siagie"] == "05123487210399"
+    assert "Sin sección · 1.° de Secundaria" in cuentas[0]["extra"]

@@ -50,3 +50,27 @@ class CuentaPersonaNoEncontradaError(PersonasError):
     estado_http = 404
     titulo = "Cuenta no encontrada"
     tipo = f"{_BASE_TIPO}/no-encontrado"
+
+
+class FichaEstudianteConflictoError(PersonasError):
+    """Código SIAGIE duplicado o distinto al de la ficha existente del estudiante (HTTP 409)."""
+
+    estado_http = 409
+    titulo = "Conflicto en la ficha del estudiante"
+    tipo = f"{_BASE_TIPO}/conflicto-estado"
+
+
+class DatosVinculoInvalidosError(PersonasError):
+    """Rol incompatible o parentesco inválido al gestionar un vínculo apoderado-estudiante (HTTP 422)."""
+
+    estado_http = 422
+    titulo = "Datos de vínculo inválidos"
+    tipo = f"{_BASE_TIPO}/validacion"
+
+
+class VinculoConflictoError(PersonasError):
+    """Estudiante sin ficha registrada o vínculo apoderado-estudiante ya existente (HTTP 409)."""
+
+    estado_http = 409
+    titulo = "No se puede registrar el vínculo"
+    tipo = f"{_BASE_TIPO}/conflicto-estado"

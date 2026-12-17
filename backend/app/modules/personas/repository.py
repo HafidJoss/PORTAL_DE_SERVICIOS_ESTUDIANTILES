@@ -3,9 +3,11 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .exceptions import FichaEstudianteConflictoError, VinculoConflictoError
 from .models import Estudiante, Persona, Personal, VinculoApoderado
 
 
@@ -56,6 +58,34 @@ class RepositorioPersonasBD:
 
     def estudiante_de_persona(self, persona_id: uuid.UUID) -> Estudiante | None:
         return self._sesion.scalar(select(Estudiante).where(Estudiante.personaId == persona_id))
+
+    def estudiante_por_persona(self, persona_id: uuid.UUID) -> Estudiante | None:
+        return self.estudiante_de_persona(persona_id)
+
+    def estudiante_por_codigo(self, codigo_siagie: str) -> Estudiante | None:
+        return self._sesion.scalar(select(Estudiante).where(Estudiante.codigoSiagie == codigo_siagie))
+
+    def crear_estudiante(self, persona_id: uuid.UUID, codigo_siagie: str) -> Estudiante:
+        estudiante = Estudiante(personaId=persona_id, codigoSiagie=codigo_siagie)
+        try:
+            with self._sesion.begin_nested():
+                self._sesion.add(estudiante)
+                self._sesion.flush()
+        except IntegrityError as error:
+            raise FichaEstudianteConflictoError(
+                f"No se pudo registrar la ficha con el código SIAGIE {codigo_siagie} por conflicto de unicidad."
+            ) from error
+        return estudiante
+
+    def listar_personas_estudiante(self) -> list[Persona]:
+        """Devuelve todas las personas con cuenta de usuario ordenadas alfabéticamente para filtrar por rol."""
+        return list(
+            self._sesion.scalars(
+                select(Persona)
+                .where(Persona.usuarioId.is_not(None))
+                .order_by(Persona.nombres, Persona.apellidos)
+            )
+        )
 
     def listar_personal_activo(self, cargos: tuple[str, ...] | None = None) -> list[tuple[Personal, Persona]]:
         """Lista el personal activo junto con sus datos personales, filtrado opcionalmente por cargo."""
@@ -154,3 +184,63 @@ class RepositorioPersonasBD:
         for apoderado_id, total in filas:
             conteos[apoderado_id] = int(total)
         return conteos
+
+    def obtener_vinculo(self, apoderado_id: uuid.UUID, estudiante_id: uuid.UUID) -> VinculoApoderado | None:
+        return self._sesion.scalar(
+            select(VinculoApoderado).where(
+                VinculoApoderado.apoderadoId == apoderado_id,
+                VinculoApoderado.estudianteId == estudiante_id,
+            )
+        )
+
+    def crear_vinculo(
+        self,
+        apoderado_id: uuid.UUID,
+        estudiante_id: uuid.UUID,
+        *,
+        parentesco: str,
+        es_principal: bool,
+    ) -> VinculoApoderado:
+        vinculo = VinculoApoderado(
+            apoderadoId=apoderado_id,
+            estudianteId=estudiante_id,
+            parentesco=parentesco,
+            esPrincipal=es_principal,
+        )
+        try:
+            with self._sesion.begin_nested():
+                self._sesion.add(vinculo)
+                self._sesion.flush()
+        except IntegrityError as error:
+            raise VinculoConflictoError("El apoderado ya se encuentra vinculado con este estudiante.") from error
+        return vinculo
+
+    def eliminar_vinculo(self, apoderado_id: uuid.UUID, estudiante_id: uuid.UUID) -> bool:
+        resultado = self._sesion.execute(
+            delete(VinculoApoderado).where(
+                VinculoApoderado.apoderadoId == apoderado_id,
+                VinculoApoderado.estudianteId == estudiante_id,
+            )
+        )
+        self._sesion.flush()
+        return (resultado.rowcount or 0) > 0
+
+    def desmarcar_principales(self, estudiante_id: uuid.UUID) -> None:
+        self._sesion.execute(
+            update(VinculoApoderado)
+            .where(VinculoApoderado.estudianteId == estudiante_id, VinculoApoderado.esPrincipal.is_(True))
+            .values(esPrincipal=False)
+        )
+        self._sesion.flush()
+
+    def listar_vinculos_de_apoderado(
+        self, apoderado_id: uuid.UUID
+    ) -> list[tuple[VinculoApoderado, Estudiante, Persona]]:
+        filas = self._sesion.execute(
+            select(VinculoApoderado, Estudiante, Persona)
+            .join(Estudiante, Estudiante.id == VinculoApoderado.estudianteId)
+            .join(Persona, Persona.id == Estudiante.personaId)
+            .where(VinculoApoderado.apoderadoId == apoderado_id)
+            .order_by(Persona.apellidos, Persona.nombres)
+        )
+        return [(vinculo, estudiante, persona) for vinculo, estudiante, persona in filas]

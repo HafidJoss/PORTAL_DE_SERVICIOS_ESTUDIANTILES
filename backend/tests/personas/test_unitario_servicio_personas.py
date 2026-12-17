@@ -14,10 +14,13 @@ from app.modules.personas.exceptions import (
     CuentaDuplicadaError,
     CuentaPersonaNoEncontradaError,
     DatosCuentaInvalidosError,
+    DatosVinculoInvalidosError,
+    FichaEstudianteConflictoError,
     OperacionCuentaProtegidaError,
     PermisoCuentaDenegadoError,
+    VinculoConflictoError,
 )
-from app.modules.personas.service import InfoEstudiante, ServicioPersonas
+from app.modules.personas.service import EstudianteBasico, InfoEstudiante, ServicioPersonas
 
 AHORA = datetime(2026, 11, 20, 15, 0, tzinfo=UTC)
 IP = "181.65.22.14"
@@ -40,6 +43,15 @@ class EstudianteFalso:
     id: uuid.UUID = field(default_factory=uuid.uuid4)
 
 
+@dataclass
+class VinculoFalso:
+    apoderadoId: uuid.UUID
+    estudianteId: uuid.UUID
+    parentesco: str | None = None
+    esPrincipal: bool = False
+    id: uuid.UUID = field(default_factory=uuid.uuid4)
+
+
 class RepositorioFalso:
     def __init__(self) -> None:
         self.personas: dict[uuid.UUID, PersonaFalsa] = {}
@@ -47,6 +59,7 @@ class RepositorioFalso:
         self.menores: dict[uuid.UUID, int] = {}
         self.estudiantes: dict[uuid.UUID, EstudianteFalso] = {}
         self.apoderados_principales: dict[uuid.UUID, str] = {}
+        self.vinculos: list[VinculoFalso] = []
 
     def listar_cuentas(self):
         return [p for p in self.personas.values() if p.usuarioId is not None]
@@ -102,6 +115,66 @@ class RepositorioFalso:
             apoderado = self.apoderados_principales.get(est.id, "Sin apoderado vinculado")
             resultado.append((est, persona, apoderado))
         return resultado
+
+    def estudiante_por_persona(self, persona_id: uuid.UUID) -> EstudianteFalso | None:
+        return self.estudiantes.get(persona_id)
+
+    def estudiante_por_codigo(self, codigo_siagie: str) -> EstudianteFalso | None:
+        return next((e for e in self.estudiantes.values() if e.codigoSiagie == codigo_siagie), None)
+
+    def crear_estudiante(self, persona_id: uuid.UUID, codigo_siagie: str) -> EstudianteFalso:
+        if any(e.codigoSiagie == codigo_siagie for e in self.estudiantes.values()):
+            raise FichaEstudianteConflictoError(f"El código SIAGIE {codigo_siagie} ya pertenece a otro estudiante.")
+        est = EstudianteFalso(personaId=persona_id, codigoSiagie=codigo_siagie)
+        self.estudiantes[persona_id] = est
+        return est
+
+    def listar_personas_estudiante(self) -> list[PersonaFalsa]:
+        return [p for p in self.personas.values() if p.usuarioId is not None]
+
+    def obtener_vinculo(self, apoderado_id: uuid.UUID, estudiante_id: uuid.UUID) -> VinculoFalso | None:
+        return next(
+            (v for v in self.vinculos if v.apoderadoId == apoderado_id and v.estudianteId == estudiante_id),
+            None,
+        )
+
+    def crear_vinculo(
+        self, apoderado_id: uuid.UUID, estudiante_id: uuid.UUID, *, parentesco: str, es_principal: bool
+    ) -> VinculoFalso:
+        if self.obtener_vinculo(apoderado_id, estudiante_id) is not None:
+            raise VinculoConflictoError("Vínculo duplicado.")
+        vinculo = VinculoFalso(
+            apoderadoId=apoderado_id,
+            estudianteId=estudiante_id,
+            parentesco=parentesco,
+            esPrincipal=es_principal,
+        )
+        self.vinculos.append(vinculo)
+        return vinculo
+
+    def eliminar_vinculo(self, apoderado_id: uuid.UUID, estudiante_id: uuid.UUID) -> bool:
+        antes = len(self.vinculos)
+        self.vinculos = [
+            v for v in self.vinculos if not (v.apoderadoId == apoderado_id and v.estudianteId == estudiante_id)
+        ]
+        return len(self.vinculos) < antes
+
+    def desmarcar_principales(self, estudiante_id: uuid.UUID) -> None:
+        for v in self.vinculos:
+            if v.estudianteId == estudiante_id:
+                v.esPrincipal = False
+
+    def listar_vinculos_de_apoderado(
+        self, apoderado_id: uuid.UUID
+    ) -> list[tuple[VinculoFalso, EstudianteFalso, PersonaFalsa]]:
+        por_est_id = {e.id: e for e in self.estudiantes.values()}
+        filas = [
+            (v, por_est_id[v.estudianteId], self.personas[por_est_id[v.estudianteId].personaId])
+            for v in self.vinculos
+            if v.apoderadoId == apoderado_id and v.estudianteId in por_est_id
+        ]
+        filas.sort(key=lambda item: (item[2].apellidos, item[2].nombres))
+        return filas
 
 
 class IdentidadFalsa:
@@ -429,3 +502,251 @@ def test_datos_estudiantes_devuelve_ficha_y_apoderado_principal(entorno):
         apoderado_principal="Rosa Huamán Ccori",
     )
     assert datos[est2.id].apoderado_principal == "Sin apoderado vinculado"
+
+
+# --- Ficha de estudiante y listado básico (tareas 2.1 - 2.2) ------------------------------------
+
+
+def test_asegurar_ficha_estudiante_crea_reutiliza_y_rechaza_conflictos(entorno):
+    servicio, repositorio, identidad, _ = entorno
+    ana, _ = _cuenta(
+        repositorio, identidad, rol="estudiante", documento="72458191", nombres="Ana", apellidos="Alumna Uno"
+    )
+    otra, _ = _cuenta(
+        repositorio, identidad, rol="estudiante", documento="72458192", nombres="Berta", apellidos="Alumna Dos"
+    )
+    apoderado, _ = _cuenta(
+        repositorio, identidad, rol="apoderado", documento="40871256", nombres="Pedro", apellidos="Apoderado Uno"
+    )
+
+    creada = servicio.asegurar_ficha_estudiante(ana.id, "05123487210301")
+    assert creada.persona_id == ana.id
+    assert creada.codigo_siagie == "05123487210301"
+
+    # Reutiliza la misma ficha con el mismo código
+    reutilizada = servicio.asegurar_ficha_estudiante(ana.id, "05123487210301")
+    assert reutilizada.estudiante_id == creada.estudiante_id
+
+    # Código distinto para la misma ficha -> 409
+    with pytest.raises(FichaEstudianteConflictoError):
+        servicio.asegurar_ficha_estudiante(ana.id, "05123487210999")
+
+    # Código ya ocupado por otra persona -> 409
+    with pytest.raises(FichaEstudianteConflictoError):
+        servicio.asegurar_ficha_estudiante(otra.id, "05123487210301")
+
+    # Cuenta de otro rol -> 422
+    with pytest.raises(DatosCuentaInvalidosError):
+        servicio.asegurar_ficha_estudiante(apoderado.id, "05123487210302")
+
+
+def test_listar_estudiantes_basicos_incluye_con_y_sin_ficha(entorno):
+    servicio, repositorio, identidad, _ = entorno
+    ana, _ = _cuenta(
+        repositorio, identidad, rol="estudiante", documento="72458191", nombres="Ana", apellidos="Alumna Uno"
+    )
+    carlos, _ = _cuenta(
+        repositorio, identidad, rol="estudiante", documento="72458192", nombres="Carlos", apellidos="Zapata Ruiz"
+    )
+    _cuenta(repositorio, identidad, rol="docente", documento="41257836", nombres="Julio", apellidos="Gamboa Rojas")
+    ficha_carlos = repositorio.registrar_estudiante(carlos.id, "05123487210201")
+
+    basicos = servicio.listar_estudiantes_basicos()
+    assert basicos == [
+        EstudianteBasico(
+            persona_id=ana.id,
+            nombre_completo="Ana Alumna Uno",
+            documento="72458191",
+            estudiante_id=None,
+            codigo_siagie=None,
+        ),
+        EstudianteBasico(
+            persona_id=carlos.id,
+            nombre_completo="Carlos Zapata Ruiz",
+            documento="72458192",
+            estudiante_id=ficha_carlos.id,
+            codigo_siagie="05123487210201",
+        ),
+    ]
+
+
+# --- Vínculos apoderado-estudiante (tareas 2.3 - 2.4) -------------------------------------------
+
+
+def test_vincular_desvincular_y_cambiar_principal_con_auditoria(entorno):
+    servicio, repositorio, identidad, auditor = entorno
+    admin = _actor(repositorio, identidad, rol="administrador", documento="10456723")
+    pedro, _ = _cuenta(
+        repositorio, identidad, rol="apoderado", documento="40871256", nombres="Pedro", apellidos="Apoderado Uno"
+    )
+    rosa, _ = _cuenta(
+        repositorio, identidad, rol="apoderado", documento="40871257", nombres="Rosa", apellidos="Madre Dos"
+    )
+    ana, _ = _cuenta(
+        repositorio, identidad, rol="estudiante", documento="72458191", nombres="Ana", apellidos="Alumna Uno"
+    )
+    repositorio.registrar_estudiante(ana.id, "05123487210301")
+
+    # Alta principal
+    salida = servicio.vincular(
+        admin, pedro.id, estudiante_persona_id=ana.id, parentesco="Padre", es_principal=True, ip=IP
+    )
+    assert len(salida.vinculos) == 1
+    assert salida.vinculos[0].parentesco == "Padre"
+    assert salida.vinculos[0].es_principal is True
+    assert auditor.eventos[-1] == {
+        "tipo": "Cuenta",
+        "entidad": "Vínculo Pedro Apoderado Uno – Ana Alumna Uno",
+        "antes": "—",
+        "despues": "Vinculado (Padre, principal)",
+        "usuario": "Marco Ayala Sulca",
+        "rol": "Administrador",
+        "ip": IP,
+        "usuario_id": admin.id,
+        "entidad_id": pedro.id,
+    }
+
+    # Segundo apoderado marcado como principal desmarca al primero sin eliminarlo
+    servicio.vincular(
+        admin, rosa.id, estudiante_persona_id=ana.id, parentesco="Madre", es_principal=True, ip=IP
+    )
+    vinculos_pedro = servicio.listar_vinculos(admin, pedro.id)
+    vinculos_rosa = servicio.listar_vinculos(admin, rosa.id)
+    assert len(vinculos_pedro.vinculos) == 1 and vinculos_pedro.vinculos[0].es_principal is False
+    assert len(vinculos_rosa.vinculos) == 1 and vinculos_rosa.vinculos[0].es_principal is True
+
+    # Baja con auditoría
+    tras_baja = servicio.desvincular(admin, pedro.id, ana.id, ip=IP)
+    assert tras_baja.vinculos == []
+    assert auditor.eventos[-1]["entidad"] == "Vínculo Pedro Apoderado Uno – Ana Alumna Uno"
+    assert auditor.eventos[-1]["antes"] == "Vinculado"
+    assert auditor.eventos[-1]["despues"] == "Desvinculado"
+
+
+def test_vincular_rechaza_duplicado_sin_ficha_rol_incorrecto_y_permisos(entorno):
+    servicio, repositorio, identidad, auditor = entorno
+    admin = _actor(repositorio, identidad, rol="administrador", documento="10456723")
+    direccion = _actor(repositorio, identidad, rol="direccion", documento="09871245")
+    secretaria = _actor(repositorio, identidad, rol="secretariaAcademica", documento="40128833")
+    docente = _actor(repositorio, identidad, rol="docente", documento="41257836")
+    pedro, _ = _cuenta(
+        repositorio, identidad, rol="apoderado", documento="40871256", nombres="Pedro", apellidos="Apoderado Uno"
+    )
+    ana_sin_ficha, _ = _cuenta(
+        repositorio, identidad, rol="estudiante", documento="72458191", nombres="Ana", apellidos="Sin Ficha"
+    )
+    luis_con_ficha, _ = _cuenta(
+        repositorio, identidad, rol="estudiante", documento="72458192", nombres="Luis", apellidos="Con Ficha"
+    )
+    repositorio.registrar_estudiante(luis_con_ficha.id, "05123487210301")
+
+    # Sin ficha -> 409
+    with pytest.raises(VinculoConflictoError, match="matrícula"):
+        servicio.vincular(
+            admin, pedro.id, estudiante_persona_id=ana_sin_ficha.id, parentesco="Padre", es_principal=True, ip=IP
+        )
+
+    # Cuenta que no es Apoderado -> 422
+    with pytest.raises(DatosVinculoInvalidosError):
+        servicio.vincular(
+            admin,
+            luis_con_ficha.id,
+            estudiante_persona_id=luis_con_ficha.id,
+            parentesco="Otro",
+            es_principal=False,
+            ip=IP,
+        )
+
+    # Dirección y Secretaría sí pueden listar/vincular
+    servicio.vincular(
+        secretaria, pedro.id, estudiante_persona_id=luis_con_ficha.id, parentesco="Padre", es_principal=False, ip=IP
+    )
+    assert len(servicio.listar_vinculos(direccion, pedro.id).vinculos) == 1
+
+    # Duplicado -> 409
+    with pytest.raises(VinculoConflictoError):
+        servicio.vincular(
+            admin, pedro.id, estudiante_persona_id=luis_con_ficha.id, parentesco="Padre", es_principal=False, ip=IP
+        )
+
+    # Roles no autorizados -> 403
+    for rol_no in ("docente", "auxiliar", "apoderado", "estudiante"):
+        usuario_no = _actor(repositorio, identidad, rol=rol_no, documento=f"9900000{len(rol_no)}")
+        with pytest.raises(PermisoCuentaDenegadoError):
+            servicio.listar_vinculos(usuario_no, pedro.id)
+        with pytest.raises(PermisoCuentaDenegadoError):
+            servicio.vincular(
+                usuario_no,
+                pedro.id,
+                estudiante_persona_id=luis_con_ficha.id,
+                parentesco="Padre",
+                es_principal=False,
+                ip=IP,
+            )
+        with pytest.raises(PermisoCuentaDenegadoError):
+            servicio.desvincular(usuario_no, pedro.id, luis_con_ficha.id, ip=IP)
+    assert len(auditor.eventos) == 1  # solo el alta exitosa de secretaría
+    assert docente is not None
+
+
+# --- Directorio de personal activo con estado de cuenta y documento -----------------------------
+
+
+def test_directorio_listar_personal_activo_incluye_estado_cuenta_y_documento_sin_n_mas_1(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.modules.personas.service import DirectorioPersonasBD
+
+    u_act = uuid.uuid4()
+    u_pen = uuid.uuid4()
+    u_blq = uuid.uuid4()
+    filas = [
+        (
+            SimpleNamespace(id=uuid.uuid4(), cargo="docente"),
+            SimpleNamespace(
+                id=uuid.uuid4(), usuarioId=u_act, documento="41257836", nombres="Julio", apellidos="Gamboa"
+            ),
+        ),
+        (
+            SimpleNamespace(id=uuid.uuid4(), cargo="docente"),
+            SimpleNamespace(
+                id=uuid.uuid4(), usuarioId=u_pen, documento="45876102", nombres="Lucía", apellidos="Tineo"
+            ),
+        ),
+        (
+            SimpleNamespace(id=uuid.uuid4(), cargo="auxiliar"),
+            SimpleNamespace(
+                id=uuid.uuid4(), usuarioId=u_blq, documento="40112233", nombres="Héctor", apellidos="Palomino"
+            ),
+        ),
+    ]
+
+    class _RepoStub:
+        def __init__(self, _sesion):
+            pass
+
+        def listar_personal_activo(self, cargos=None):
+            return filas
+
+    llamadas_resumen: list[list[uuid.UUID]] = []
+
+    class _IdentidadStub:
+        def resumen_cuentas(self, usuario_ids):
+            llamadas_resumen.append(list(usuario_ids))
+            return {
+                u_act: ResumenCuenta(u_act, "41257836", "docente", "activa", None),
+                u_pen: ResumenCuenta(u_pen, "45876102", "docente", "pendiente", None),
+                u_blq: ResumenCuenta(u_blq, "40112233", "auxiliar", "bloqueada", None),
+            }
+
+    monkeypatch.setattr("app.modules.personas.repository.RepositorioPersonasBD", _RepoStub)
+
+    directorio = DirectorioPersonasBD(proveedor_identidad=lambda _s: _IdentidadStub())  # type: ignore[arg-type]
+    personal = directorio.listar_personal_activo(object())  # type: ignore[arg-type]
+
+    assert len(llamadas_resumen) == 1
+    assert [(p.nombre_completo, p.cargo, p.documento, p.estado_cuenta) for p in personal] == [
+        ("Julio Gamboa", "docente", "41257836", "activa"),
+        ("Lucía Tineo", "docente", "45876102", "pendiente"),
+        ("Héctor Palomino", "auxiliar", "40112233", "bloqueada"),
+    ]

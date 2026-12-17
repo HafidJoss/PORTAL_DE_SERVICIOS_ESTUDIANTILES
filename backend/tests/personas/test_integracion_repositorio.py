@@ -7,6 +7,7 @@ import pytest
 from app.core.directorio import PerfilPersona, PersonalActivo, ResumenCuentasDirectorio
 from app.modules.identidad.repository import RepositorioIdentidadBD
 from app.modules.identidad.service import ServicioIdentidad
+from app.modules.personas.exceptions import FichaEstudianteConflictoError, VinculoConflictoError
 from app.modules.personas.models import VinculoApoderado
 from app.modules.personas.repository import RepositorioPersonasBD
 from app.modules.personas.service import DirectorioPersonasBD, crear_servicio_personas_lectura
@@ -120,12 +121,16 @@ def test_listar_personal_activo_filtra_por_cargo_y_excluye_inactivos(repositorio
             persona_id=docente_a.persona.id,
             nombre_completo="Ana Alarcón",
             cargo="docente",
+            documento="41257837",
+            estado_cuenta="activa",
         ),
         PersonalActivo(
             personal_id=docente_z.personal.id,
             persona_id=docente_z.persona.id,
             nombre_completo="Carlos Zúñiga",
             cargo="docente",
+            documento="41257836",
+            estado_cuenta="activa",
         ),
     ]
 
@@ -211,3 +216,36 @@ def test_crear_servicio_personas_lectura_consulta_datos_estudiantes(sesion_bd):
     assert datos[hijo.estudiante.id].nombre_completo == "Luis Ángel Quispe Huamán"
     assert datos[hijo.estudiante.id].documento == "72458193"
     assert datos[hijo.estudiante.id].apoderado_principal == "Rosa Huamán Ccori"
+
+
+def test_repositorio_rechaza_codigo_siagie_y_vinculo_duplicados_y_refleja_alta_baja(repositorio, sesion_bd):
+    apoderado = crear_cuenta(
+        sesion_bd, rol="apoderado", documento="40871290", nombres="Pedro", apellidos="Apoderado Uno"
+    )
+    p_a = repositorio.crear_persona(None, "72458201", "Ana", "Alumna Uno")
+    p_b = repositorio.crear_persona(None, "72458202", "Berta", "Alumna Dos")
+
+    ficha_a = repositorio.crear_estudiante(p_a.id, "05123487210301")
+    assert repositorio.estudiante_por_persona(p_a.id).id == ficha_a.id
+    assert repositorio.estudiante_por_codigo("05123487210301").id == ficha_a.id
+
+    # Código SIAGIE duplicado rechazado por PostgreSQL y traducido a 409
+    with pytest.raises(FichaEstudianteConflictoError):
+        repositorio.crear_estudiante(p_b.id, "05123487210301")
+
+    # Alta de vínculo y reflejo inmediato en estudiantes_de_apoderado
+    repositorio.crear_vinculo(apoderado.persona.id, ficha_a.id, parentesco="Padre", es_principal=True)
+    assert ficha_a.id in repositorio.estudiantes_de_apoderado(apoderado.persona.id)
+    assert len(repositorio.listar_vinculos_de_apoderado(apoderado.persona.id)) == 1
+
+    # Vínculo duplicado rechazado por ixVinculoApoderado y traducido a 409
+    with pytest.raises(VinculoConflictoError):
+        repositorio.crear_vinculo(apoderado.persona.id, ficha_a.id, parentesco="Padre", es_principal=False)
+
+    # Desmarcar principal
+    repositorio.desmarcar_principales(ficha_a.id)
+    assert repositorio.obtener_vinculo(apoderado.persona.id, ficha_a.id).esPrincipal is False
+
+    # Baja de vínculo y reflejo inmediato en estudiantes_de_apoderado
+    assert repositorio.eliminar_vinculo(apoderado.persona.id, ficha_a.id) is True
+    assert ficha_a.id not in repositorio.estudiantes_de_apoderado(apoderado.persona.id)

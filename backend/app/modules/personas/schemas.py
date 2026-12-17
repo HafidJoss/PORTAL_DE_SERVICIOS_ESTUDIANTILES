@@ -21,6 +21,7 @@ class CuentaPersonaOut(BaseModel):
     ultimo_acceso: str
     extra: str = ""
     codigo_activacion: str | None = None
+    codigo_siagie: str | None = None
 
 
 class ListaCuentasPersonasOut(BaseModel):
@@ -61,3 +62,31 @@ class CambiarEstadoCuentaIn(BaseModel):
     """Solicitud para bloquear o desbloquear una cuenta."""
 
     estado: Literal["activa", "bloqueada"]
+
+
+class VinculoCreateIn(BaseModel):
+    """Solicitud para vincular un apoderado con un estudiante que ya tiene ficha (RF04)."""
+
+    estudiante_persona_id: str = Field(..., min_length=1)
+    parentesco: str = Field(..., min_length=1, max_length=40)
+    es_principal: bool = False
+
+
+class VinculoHijoOut(BaseModel):
+    """Estudiante vinculado a una cuenta de apoderado."""
+
+    estudiante_persona_id: str
+    estudiante_id: str
+    nombre: str
+    dni: str
+    codigo_siagie: str
+    parentesco: str
+    es_principal: bool
+
+
+class VinculosApoderadoOut(BaseModel):
+    """Listado de hijos vinculados a una cuenta de apoderado (RF04, DA05)."""
+
+    apoderado_persona_id: str
+    apoderado_nombre: str
+    vinculos: list[VinculoHijoOut]

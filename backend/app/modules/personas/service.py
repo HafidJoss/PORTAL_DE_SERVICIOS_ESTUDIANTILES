@@ -20,9 +20,17 @@ from app.modules.identidad.service import ResumenCuenta, UsuarioAutenticado
 from . import reglas
 from .exceptions import (
     CuentaPersonaNoEncontradaError,
+    DatosCuentaInvalidosError,
+    DatosVinculoInvalidosError,
     PermisoCuentaDenegadoError,
 )
-from .schemas import CuentaCodigoGeneradoOut, CuentaPersonaOut, ListaCuentasPersonasOut
+from .schemas import (
+    CuentaCodigoGeneradoOut,
+    CuentaPersonaOut,
+    ListaCuentasPersonasOut,
+    VinculoHijoOut,
+    VinculosApoderadoOut,
+)
 
 _ETIQUETA_ESTADO = {
     "activa": "Activa",
@@ -43,6 +51,17 @@ class RepositorioPersonas(Protocol):
     def contar_menores(self, persona_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]: ...
     def obtener_estudiantes_de_personas(self, persona_ids: list[uuid.UUID]) -> dict[uuid.UUID, Any]: ...
     def obtener_datos_estudiantes(self, estudiante_ids: list[uuid.UUID]) -> list[tuple[Any, Any, str]]: ...
+    def estudiante_por_persona(self, persona_id: uuid.UUID) -> Any | None: ...
+    def estudiante_por_codigo(self, codigo_siagie: str) -> Any | None: ...
+    def crear_estudiante(self, persona_id: uuid.UUID, codigo_siagie: str) -> Any: ...
+    def listar_personas_estudiante(self) -> list[Any]: ...
+    def obtener_vinculo(self, apoderado_id: uuid.UUID, estudiante_id: uuid.UUID) -> Any | None: ...
+    def crear_vinculo(
+        self, apoderado_id: uuid.UUID, estudiante_id: uuid.UUID, *, parentesco: str, es_principal: bool
+    ) -> Any: ...
+    def eliminar_vinculo(self, apoderado_id: uuid.UUID, estudiante_id: uuid.UUID) -> bool: ...
+    def desmarcar_principales(self, estudiante_id: uuid.UUID) -> None: ...
+    def listar_vinculos_de_apoderado(self, apoderado_id: uuid.UUID) -> list[tuple[Any, Any, Any]]: ...
 
 
 class RegistradorAuditoria(Protocol):
@@ -73,6 +92,17 @@ class InfoEstudiante:
     documento: str
     codigo_siagie: str
     apoderado_principal: str
+
+
+@dataclass(frozen=True)
+class EstudianteBasico:
+    """Cuenta con rol Estudiante (con o sin ficha registrada) para cruce de matrículas."""
+
+    persona_id: uuid.UUID
+    nombre_completo: str
+    documento: str
+    estudiante_id: uuid.UUID | None
+    codigo_siagie: str | None
 
 
 class _AuditoriaNula:
@@ -135,13 +165,17 @@ class ServicioPersonas:
         resumenes = self._identidad.resumen_cuentas([p.usuarioId for p in personas])
         menores = self._repo.contar_menores([p.id for p in personas])
         estudiantes = [p for p in personas if p.usuarioId in resumenes and resumenes[p.usuarioId].rol == "estudiante"]
-        contextos = self._contextos_estudiantes(estudiantes)
+        fichas_estudiantes = self._repo.obtener_estudiantes_de_personas([p.id for p in estudiantes])
+        contextos = self._contextos_estudiantes(estudiantes, fichas=fichas_estudiantes)
         cuentas = [
             self._presentar(
                 persona,
                 resumenes[persona.usuarioId],
                 menores.get(persona.id, 0),
                 contexto=contextos.get(persona.id),
+                codigo_siagie=(
+                    fichas_estudiantes[persona.id].codigoSiagie if persona.id in fichas_estudiantes else None
+                ),
             )
             for persona in sorted(personas, key=lambda p: (-p.creadoEn.timestamp(), p.apellidos))
             if persona.usuarioId in resumenes
@@ -177,6 +211,154 @@ class ServicioPersonas:
             )
             for estudiante, persona, apoderado_principal in self._repo.obtener_datos_estudiantes(estudiante_ids)
         }
+
+    # --- Ficha del estudiante y vínculos apoderado-estudiante (RF04, RF21) ----------------------
+
+    def asegurar_ficha_estudiante(self, persona_id: uuid.UUID, codigo_siagie: str) -> InfoEstudiante:
+        """Crea o reutiliza la ficha del estudiante verificando rol y código SIAGIE único (RF21)."""
+        persona, resumen = self._cuenta(persona_id)
+        if resumen.rol != "estudiante":
+            raise DatosCuentaInvalidosError(
+                "Solo se puede registrar ficha de estudiante en cuentas con rol Estudiante."
+            )
+        ficha_actual = self._repo.estudiante_por_persona(persona_id)
+        ficha_por_codigo = self._repo.estudiante_por_codigo(codigo_siagie)
+        reglas.validar_ficha(
+            ficha_existente=ficha_actual.codigoSiagie if ficha_actual is not None else None,
+            codigo=codigo_siagie,
+            codigo_ocupado_por_otro=(ficha_por_codigo is not None and ficha_por_codigo.personaId != persona_id),
+        )
+        ficha = ficha_actual if ficha_actual is not None else self._repo.crear_estudiante(persona_id, codigo_siagie)
+        datos = self.datos_estudiantes([ficha.id]).get(ficha.id)
+        apoderado_principal = datos.apoderado_principal if datos is not None else "Sin apoderado vinculado"
+        return InfoEstudiante(
+            estudiante_id=ficha.id,
+            persona_id=persona.id,
+            nombre_completo=_nombre(persona),
+            documento=persona.documento,
+            codigo_siagie=ficha.codigoSiagie,
+            apoderado_principal=apoderado_principal,
+        )
+
+    def listar_estudiantes_basicos(self) -> list[EstudianteBasico]:
+        """Devuelve todas las cuentas con rol Estudiante (con o sin ficha) ordenadas por nombre."""
+        personas = self._repo.listar_personas_estudiante()
+        resumenes = self._identidad.resumen_cuentas([p.usuarioId for p in personas if p.usuarioId is not None])
+        estudiantes = [
+            p for p in personas if p.usuarioId in resumenes and resumenes[p.usuarioId].rol == "estudiante"
+        ]
+        fichas = self._repo.obtener_estudiantes_de_personas([p.id for p in estudiantes])
+        resultado = [
+            EstudianteBasico(
+                persona_id=p.id,
+                nombre_completo=_nombre(p),
+                documento=p.documento,
+                estudiante_id=fichas[p.id].id if p.id in fichas else None,
+                codigo_siagie=fichas[p.id].codigoSiagie if p.id in fichas else None,
+            )
+            for p in estudiantes
+        ]
+        resultado.sort(key=lambda item: item.nombre_completo.casefold())
+        return resultado
+
+    def listar_vinculos(self, actor: UsuarioAutenticado, apoderado_persona_id: uuid.UUID) -> VinculosApoderadoOut:
+        """Lista los estudiantes vinculados a una cuenta de apoderado (RF04, AC04)."""
+        self._exigir_gestor(actor)
+        apoderado, resumen = self._cuenta(apoderado_persona_id)
+        if resumen.rol != "apoderado":
+            raise DatosVinculoInvalidosError("La cuenta seleccionada no tiene el rol Apoderado.")
+        filas = self._repo.listar_vinculos_de_apoderado(apoderado.id)
+        return VinculosApoderadoOut(
+            apoderado_persona_id=str(apoderado.id),
+            apoderado_nombre=_nombre(apoderado),
+            vinculos=[
+                VinculoHijoOut(
+                    estudiante_persona_id=str(persona_est.id),
+                    estudiante_id=str(est.id),
+                    nombre=_nombre(persona_est),
+                    dni=persona_est.documento,
+                    codigo_siagie=est.codigoSiagie,
+                    parentesco=vinculo.parentesco or "",
+                    es_principal=bool(vinculo.esPrincipal),
+                )
+                for vinculo, est, persona_est in filas
+            ],
+        )
+
+    def vincular(
+        self,
+        actor: UsuarioAutenticado,
+        apoderado_persona_id: uuid.UUID,
+        *,
+        estudiante_persona_id: uuid.UUID,
+        parentesco: str,
+        es_principal: bool,
+        ip: str,
+    ) -> VinculosApoderadoOut:
+        """Vincula un apoderado con un estudiante con ficha y registra auditoría (RF04, RF18)."""
+        self._exigir_gestor(actor)
+        apoderado, res_apo = self._cuenta(apoderado_persona_id)
+        est_persona, res_est = self._cuenta(estudiante_persona_id)
+        parentesco_limpio = parentesco.strip()
+        if not parentesco_limpio or len(parentesco_limpio) > 40:
+            raise DatosVinculoInvalidosError("Indica un parentesco válido (entre 1 y 40 caracteres).")
+
+        ficha = self._repo.estudiante_por_persona(est_persona.id)
+        ya_vinculado = ficha is not None and self._repo.obtener_vinculo(apoderado.id, ficha.id) is not None
+        reglas.validar_vinculo(
+            rol_apoderado=etiqueta_rol(res_apo.rol),
+            rol_estudiante=etiqueta_rol(res_est.rol),
+            tiene_ficha=ficha is not None,
+            ya_vinculado=ya_vinculado,
+        )
+        assert ficha is not None
+        if es_principal:
+            self._repo.desmarcar_principales(ficha.id)
+        self._repo.crear_vinculo(
+            apoderado.id,
+            ficha.id,
+            parentesco=parentesco_limpio,
+            es_principal=es_principal,
+        )
+        detalle_despues = (
+            f"Vinculado ({parentesco_limpio}, principal)" if es_principal else f"Vinculado ({parentesco_limpio})"
+        )
+        self._auditar(
+            actor,
+            entidad=f"Vínculo {_nombre(apoderado)} – {_nombre(est_persona)}",
+            antes="—",
+            despues=detalle_despues,
+            ip=ip,
+            entidad_id=apoderado.id,
+        )
+        return self.listar_vinculos(actor, apoderado.id)
+
+    def desvincular(
+        self,
+        actor: UsuarioAutenticado,
+        apoderado_persona_id: uuid.UUID,
+        estudiante_persona_id: uuid.UUID,
+        *,
+        ip: str,
+    ) -> VinculosApoderadoOut:
+        """Elimina un vínculo apoderado-estudiante existente y registra auditoría (RF04, RF18)."""
+        self._exigir_gestor(actor)
+        apoderado, res_apo = self._cuenta(apoderado_persona_id)
+        est_persona, _ = self._cuenta(estudiante_persona_id)
+        if res_apo.rol != "apoderado":
+            raise DatosVinculoInvalidosError("La cuenta seleccionada no tiene el rol Apoderado.")
+        ficha = self._repo.estudiante_por_persona(est_persona.id)
+        if ficha is None or not self._repo.eliminar_vinculo(apoderado.id, ficha.id):
+            raise CuentaPersonaNoEncontradaError("No existe un vínculo activo entre el apoderado y el estudiante.")
+        self._auditar(
+            actor,
+            entidad=f"Vínculo {_nombre(apoderado)} – {_nombre(est_persona)}",
+            antes="Vinculado",
+            despues="Desvinculado",
+            ip=ip,
+            entidad_id=apoderado.id,
+        )
+        return self.listar_vinculos(actor, apoderado.id)
 
     # --- Alta y edición -------------------------------------------------------------------------
 
@@ -330,10 +512,16 @@ class ServicioPersonas:
             return [dni]
         return []
 
-    def _contextos_estudiantes(self, personas_estudiantes: list[Any]) -> dict[uuid.UUID, ContextoEstudiante]:
+    def _contextos_estudiantes(
+        self, personas_estudiantes: list[Any], *, fichas: dict[uuid.UUID, Any] | None = None
+    ) -> dict[uuid.UUID, ContextoEstudiante]:
         if self._sesion is None or not personas_estudiantes:
             return {}
-        estudiantes_por_persona = self._repo.obtener_estudiantes_de_personas([p.id for p in personas_estudiantes])
+        estudiantes_por_persona = (
+            fichas
+            if fichas is not None
+            else self._repo.obtener_estudiantes_de_personas([p.id for p in personas_estudiantes])
+        )
         if not estudiantes_por_persona:
             return {}
         contextos = obtener_contexto_escolar().contexto_estudiantes(
@@ -349,8 +537,18 @@ class ServicioPersonas:
     def _presentar_por_id(self, persona_id: uuid.UUID, codigo: str | None = None) -> CuentaPersonaOut:
         persona, resumen = self._cuenta(persona_id)
         menores = self._repo.contar_menores([persona.id]).get(persona.id, 0)
-        contexto = self._contextos_estudiantes([persona] if resumen.rol == "estudiante" else []).get(persona.id)
-        return self._presentar(persona, resumen, menores, contexto=contexto, codigo=codigo)
+        fichas = self._repo.obtener_estudiantes_de_personas([persona.id]) if resumen.rol == "estudiante" else {}
+        contexto = self._contextos_estudiantes([persona] if resumen.rol == "estudiante" else [], fichas=fichas).get(
+            persona.id
+        )
+        return self._presentar(
+            persona,
+            resumen,
+            menores,
+            contexto=contexto,
+            codigo=codigo,
+            codigo_siagie=fichas[persona.id].codigoSiagie if persona.id in fichas else None,
+        )
 
     def _presentar(
         self,
@@ -360,6 +558,7 @@ class ServicioPersonas:
         *,
         contexto: ContextoEstudiante | None = None,
         codigo: str | None = None,
+        codigo_siagie: str | None = None,
     ) -> CuentaPersonaOut:
         extra = ""
         if resumen.rol == "apoderado" and menores:
@@ -375,6 +574,7 @@ class ServicioPersonas:
             ultimo_acceso=reglas.formatear_ultimo_acceso(resumen.ultimo_acceso, ahora=self._reloj()),
             extra=extra,
             codigo_activacion=codigo,
+            codigo_siagie=codigo_siagie,
         )
 
     def _auditar(
@@ -423,11 +623,13 @@ class _IdentidadNula:
         return False
 
 
-def crear_servicio_personas_lectura(sesion: Session) -> ServicioPersonas:
-    """Construye `ServicioPersonas` para consultas entre módulos sin exponer `personas.repository`."""
+def crear_servicio_personas_lectura(
+    sesion: Session, *, identidad: OperacionesIdentidad | None = None
+) -> ServicioPersonas:
+    """Construye `ServicioPersonas` para consumo entre módulos sin exponer `personas.repository`."""
     from .repository import RepositorioPersonasBD
 
-    return ServicioPersonas(RepositorioPersonasBD(sesion), _IdentidadNula(), sesion=sesion)
+    return ServicioPersonas(RepositorioPersonasBD(sesion), identidad or _IdentidadNula(), sesion=sesion)
 
 
 class DirectorioPersonasBD:
@@ -470,14 +672,27 @@ class DirectorioPersonasBD:
     ) -> list[PersonalActivo]:
         from .repository import RepositorioPersonasBD
 
+        filas = RepositorioPersonasBD(sesion).listar_personal_activo(cargos)
+        usuario_ids = [persona.usuarioId for _, persona in filas if persona.usuarioId is not None]
+        resumenes = (
+            self._proveedor_identidad(sesion).resumen_cuentas(usuario_ids)
+            if usuario_ids and self._proveedor_identidad is not None
+            else {}
+        )
         return [
             PersonalActivo(
                 personal_id=personal.id,
                 persona_id=persona.id,
                 nombre_completo=_nombre(persona),
                 cargo=personal.cargo,
+                documento=persona.documento or "",
+                estado_cuenta=(
+                    resumenes[persona.usuarioId].estado
+                    if persona.usuarioId in resumenes
+                    else "activa"
+                ),
             )
-            for personal, persona in RepositorioPersonasBD(sesion).listar_personal_activo(cargos)
+            for personal, persona in filas
         ]
 
     def resumen_estados_cuentas(self, sesion: Session) -> ResumenCuentasDirectorio:
