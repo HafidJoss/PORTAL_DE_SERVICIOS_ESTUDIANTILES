@@ -6,4 +6,4 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type SeccionUpdateInTutor = string | null;
+export type TrimestreAdminOutFechaFin = string | null;

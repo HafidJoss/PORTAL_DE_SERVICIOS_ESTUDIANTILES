@@ -27,6 +27,9 @@ import type {
 import type {
   AsignarDesdePoolIn,
   CambiarEstadoEstudianteIn,
+  EstudianteSinSeccionOut,
+  EstudiantesSinMatriculaOut,
+  MatriculaCreateIn,
   MoverEstudianteIn,
   MoverEstudianteOut,
   NominaSeccionOut,
@@ -177,6 +180,257 @@ export function useListarEstudiantesSinSeccionApiV1MatriculasSinSeccionGet<TData
 
 
 /**
+ * Lista las cuentas Estudiante sin matrícula en el año lectivo vigente (RF21, HU13).
+ * @summary Listar Estudiantes Sin Matricula
+ */
+export type listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetResponse200 = {
+  data: EstudiantesSinMatriculaOut
+  status: 200
+}
+
+export type listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetResponse409 = {
+  data: ProblemDetail
+  status: 409
+}
+
+export type listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+    
+export type listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetResponseSuccess = (listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetResponse200) & {
+  headers: Headers;
+};
+export type listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetResponseError = (listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetResponse401 | listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetResponse403 | listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetResponse404 | listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetResponse409 | listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetResponse422) & {
+  headers: Headers;
+};
+
+export type listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetResponse = (listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetResponseSuccess | listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetResponseError)
+
+export const getListarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetUrl = () => {
+
+
+  
+
+  return `/api/v1/matriculas/sin-matricula`
+}
+
+export const listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet = async ( options?: RequestInit): Promise<listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetResponse> => {
+  
+  return customFetch<listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetResponse>(getListarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetQueryKey = () => {
+    return [
+    `/api/v1/matriculas/sin-matricula`
+    ] as const;
+    }
+
+    
+export const getListarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetQueryOptions = <TData = Awaited<ReturnType<typeof listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet>>, TError = ProblemDetail>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet>>> = ({ signal }) => listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet({ signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetQueryResult = NonNullable<Awaited<ReturnType<typeof listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet>>>
+export type ListarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetQueryError = ProblemDetail
+
+
+export function useListarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet<TData = Awaited<ReturnType<typeof listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet>>, TError = ProblemDetail>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet>>,
+          TError,
+          Awaited<ReturnType<typeof listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet<TData = Awaited<ReturnType<typeof listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet>>, TError = ProblemDetail>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet>>,
+          TError,
+          Awaited<ReturnType<typeof listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet<TData = Awaited<ReturnType<typeof listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet>>, TError = ProblemDetail>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Listar Estudiantes Sin Matricula
+ */
+
+export function useListarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet<TData = Awaited<ReturnType<typeof listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet>>, TError = ProblemDetail>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Asegura la ficha SIAGIE y registra la matrícula del año vigente en el pool Sin sección (RF21).
+ * @summary Registrar Matricula Anio
+ */
+export type registrarMatriculaAnioApiV1MatriculasMatriculasPostResponse201 = {
+  data: EstudianteSinSeccionOut
+  status: 201
+}
+
+export type registrarMatriculaAnioApiV1MatriculasMatriculasPostResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type registrarMatriculaAnioApiV1MatriculasMatriculasPostResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type registrarMatriculaAnioApiV1MatriculasMatriculasPostResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type registrarMatriculaAnioApiV1MatriculasMatriculasPostResponse409 = {
+  data: ProblemDetail
+  status: 409
+}
+
+export type registrarMatriculaAnioApiV1MatriculasMatriculasPostResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+    
+export type registrarMatriculaAnioApiV1MatriculasMatriculasPostResponseSuccess = (registrarMatriculaAnioApiV1MatriculasMatriculasPostResponse201) & {
+  headers: Headers;
+};
+export type registrarMatriculaAnioApiV1MatriculasMatriculasPostResponseError = (registrarMatriculaAnioApiV1MatriculasMatriculasPostResponse401 | registrarMatriculaAnioApiV1MatriculasMatriculasPostResponse403 | registrarMatriculaAnioApiV1MatriculasMatriculasPostResponse404 | registrarMatriculaAnioApiV1MatriculasMatriculasPostResponse409 | registrarMatriculaAnioApiV1MatriculasMatriculasPostResponse422) & {
+  headers: Headers;
+};
+
+export type registrarMatriculaAnioApiV1MatriculasMatriculasPostResponse = (registrarMatriculaAnioApiV1MatriculasMatriculasPostResponseSuccess | registrarMatriculaAnioApiV1MatriculasMatriculasPostResponseError)
+
+export const getRegistrarMatriculaAnioApiV1MatriculasMatriculasPostUrl = () => {
+
+
+  
+
+  return `/api/v1/matriculas/matriculas`
+}
+
+export const registrarMatriculaAnioApiV1MatriculasMatriculasPost = async (matriculaCreateIn: MatriculaCreateIn, options?: RequestInit): Promise<registrarMatriculaAnioApiV1MatriculasMatriculasPostResponse> => {
+  
+  return customFetch<registrarMatriculaAnioApiV1MatriculasMatriculasPostResponse>(getRegistrarMatriculaAnioApiV1MatriculasMatriculasPostUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      matriculaCreateIn,)
+  }
+);}
+
+
+
+
+export const getRegistrarMatriculaAnioApiV1MatriculasMatriculasPostMutationOptions = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registrarMatriculaAnioApiV1MatriculasMatriculasPost>>, TError,{data: MatriculaCreateIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof registrarMatriculaAnioApiV1MatriculasMatriculasPost>>, TError,{data: MatriculaCreateIn}, TContext> => {
+
+const mutationKey = ['registrarMatriculaAnioApiV1MatriculasMatriculasPost'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof registrarMatriculaAnioApiV1MatriculasMatriculasPost>>, {data: MatriculaCreateIn}> = (props) => {
+          const {data} = props ?? {};
+
+          return  registrarMatriculaAnioApiV1MatriculasMatriculasPost(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegistrarMatriculaAnioApiV1MatriculasMatriculasPostMutationResult = NonNullable<Awaited<ReturnType<typeof registrarMatriculaAnioApiV1MatriculasMatriculasPost>>>
+    export type RegistrarMatriculaAnioApiV1MatriculasMatriculasPostMutationBody = MatriculaCreateIn
+    export type RegistrarMatriculaAnioApiV1MatriculasMatriculasPostMutationError = ProblemDetail
+
+    /**
+ * @summary Registrar Matricula Anio
+ */
+export const useRegistrarMatriculaAnioApiV1MatriculasMatriculasPost = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registrarMatriculaAnioApiV1MatriculasMatriculasPost>>, TError,{data: MatriculaCreateIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof registrarMatriculaAnioApiV1MatriculasMatriculasPost>>,
+        TError,
+        {data: MatriculaCreateIn},
+        TContext
+      > => {
+
+      const mutationOptions = getRegistrarMatriculaAnioApiV1MatriculasMatriculasPostMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Devuelve la nómina ordenada alfabéticamente de una sección y sus destinos de traslado.
  * @summary Listar Estudiantes Seccion
  */

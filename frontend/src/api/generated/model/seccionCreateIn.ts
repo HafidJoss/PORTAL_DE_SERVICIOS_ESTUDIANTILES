@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { SeccionCreateInNivel } from './seccionCreateInNivel';
+import type { SeccionCreateInTutorId } from './seccionCreateInTutorId';
+import type { SeccionCreateInAuxiliarId } from './seccionCreateInAuxiliarId';
 
 /**
  * Solicitud para crear una nueva sección en una letra disponible A–P.
@@ -22,14 +24,6 @@ export interface SeccionCreateIn {
    * @maxLength 1
    */
   letra: string;
-  /**
-   * @minLength 2
-   * @maxLength 120
-   */
-  tutor: string;
-  /**
-   * @minLength 2
-   * @maxLength 120
-   */
-  auxiliar: string;
+  tutor_id?: SeccionCreateInTutorId;
+  auxiliar_id?: SeccionCreateInAuxiliarId;
 }

@@ -67,7 +67,12 @@ def test_openapi_expone_las_18_rutas_base_de_estudiante_v2():
         "/api/v1/institucion/secciones/{seccion_id}",
         "/api/v1/institucion/asignaturas",
         "/api/v1/institucion/asignaciones",
+        "/api/v1/institucion/anios-lectivos",
+        "/api/v1/institucion/trimestres/{trimestre_id}/fechas",
+        "/api/v1/institucion/asignaturas/{asignatura_id}/activa",
         "/api/v1/matriculas/sin-seccion",
+        "/api/v1/matriculas/sin-matricula",
+        "/api/v1/matriculas/matriculas",
         "/api/v1/matriculas/secciones/{seccion_id}/estudiantes",
         "/api/v1/matriculas/asignar",
         "/api/v1/matriculas/estudiantes/{estudiante_id}/mover",
@@ -76,6 +81,8 @@ def test_openapi_expone_las_18_rutas_base_de_estudiante_v2():
         "/api/v1/personas/cuentas/{cuenta_id}",
         "/api/v1/personas/cuentas/{cuenta_id}/restablecer-codigo",
         "/api/v1/personas/cuentas/{cuenta_id}/estado",
+        "/api/v1/personas/cuentas/{cuenta_id}/vinculos",
+        "/api/v1/personas/cuentas/{cuenta_id}/vinculos/{estudiante_persona_id}",
         "/api/v1/auditoria/eventos",
         "/api/v1/auditoria/eventos/exportar",
         "/api/v1/seguimiento/estudiantes/{estudiante_id}/inicio",
@@ -124,7 +131,7 @@ def test_openapi_expone_las_18_rutas_base_de_estudiante_v2():
         "/api/v1/seguimiento/secciones/{seccion_id}/avance",
     }
     assert rutas_esperadas.issubset(paths)
-    assert len(paths) == 71
+    assert len(paths) == 78
 
 
 def test_respuestas_api_incluyen_cache_control_no_store():
@@ -138,3 +145,52 @@ def test_respuestas_api_incluyen_cache_control_no_store():
     assert inexistente.status_code == 404
     assert inexistente.headers.get("cache-control") == "private, no-store"
 
+
+
+def test_openapi_expone_apertura_del_anio_fechas_y_estado_de_areas():
+    client = crear_cliente(crear_app_prueba())
+
+    esquema = client.get("/openapi.json").json()
+
+    rutas = esquema["paths"]
+    assert "post" in rutas["/api/v1/institucion/anios-lectivos"]
+    assert "patch" in rutas["/api/v1/institucion/trimestres/{trimestre_id}/fechas"]
+    assert "patch" in rutas["/api/v1/institucion/asignaturas/{asignatura_id}/activa"]
+    componentes = esquema["components"]["schemas"]
+    assert {"id", "activa"} <= set(componentes["AsignaturaCatalogoOut"]["properties"])
+
+    # Contrato por identificador en secciones y plana docente (sin campos de nombre en entradas)
+    assert {"tutor_id", "auxiliar_id"} <= set(componentes["SeccionCreateIn"]["properties"])
+    assert not ({"tutor", "auxiliar"} & set(componentes["SeccionCreateIn"]["properties"]))
+    assert {"tutor_id", "auxiliar_id"} <= set(componentes["SeccionUpdateIn"]["properties"])
+    assert not ({"tutor", "auxiliar"} & set(componentes["SeccionUpdateIn"]["properties"]))
+    assert {"titular_id", "suplente_id"} <= set(componentes["AsignacionDocenteUpdateIn"]["properties"])
+    assert not ({"titular", "suplente"} & set(componentes["AsignacionDocenteUpdateIn"]["properties"]))
+    assert {"id", "nombre", "documento_enmascarado", "estado"} <= set(
+        componentes["PersonalDisponibleOut"]["properties"]
+    )
+    assert {"fecha_inicio", "fecha_fin"} <= set(componentes["TrimestreAdminOut"]["properties"])
+    assert {"anio", "trimestres"} <= set(componentes["AnioLectivoCreateIn"]["properties"])
+
+
+def test_openapi_expone_matricula_del_anio_y_vinculos_de_apoderado():
+    client = crear_cliente(crear_app_prueba())
+
+    esquema = client.get("/openapi.json").json()
+
+    rutas = esquema["paths"]
+    operaciones = [
+        rutas["/api/v1/matriculas/matriculas"]["post"],
+        rutas["/api/v1/matriculas/sin-matricula"]["get"],
+        rutas["/api/v1/personas/cuentas/{cuenta_id}/vinculos"]["get"],
+        rutas["/api/v1/personas/cuentas/{cuenta_id}/vinculos"]["post"],
+        rutas["/api/v1/personas/cuentas/{cuenta_id}/vinculos/{estudiante_persona_id}"]["delete"],
+    ]
+    for op in operaciones:
+        for codigo in ("403", "404", "409", "422"):
+            assert codigo in op["responses"]
+    componentes = esquema["components"]["schemas"]
+    assert {"persona_id", "codigo_siagie", "nivel", "grado"} <= set(componentes["MatriculaCreateIn"]["properties"])
+    assert {"total", "estudiantes"} <= set(componentes["EstudiantesSinMatriculaOut"]["properties"])
+    assert {"estudiante_persona_id", "parentesco", "es_principal"} <= set(componentes["VinculoCreateIn"]["properties"])
+    assert {"apoderado_persona_id", "vinculos"} <= set(componentes["VinculosApoderadoOut"]["properties"])

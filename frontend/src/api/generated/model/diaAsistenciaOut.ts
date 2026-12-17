@@ -15,4 +15,5 @@ export interface DiaAsistenciaOut {
   dia?: DiaAsistenciaOutDia;
   codigo: DiaAsistenciaOutCodigo;
   nombre_estado: string;
+  seccion?: string;
 }

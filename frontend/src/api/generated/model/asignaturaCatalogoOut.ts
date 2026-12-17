@@ -5,6 +5,7 @@
  * API REST del Portal de Servicios Estudiantiles (I.E. Mariscal Cáceres)
  * OpenAPI spec version: 0.1.0
  */
+import type { AsignaturaCatalogoOutId } from './asignaturaCatalogoOutId';
 import type { AsignaturaCatalogoOutNivel } from './asignaturaCatalogoOutNivel';
 import type { CompetenciaAreaCnebOut } from './competenciaAreaCnebOut';
 
@@ -12,6 +13,8 @@ import type { CompetenciaAreaCnebOut } from './competenciaAreaCnebOut';
  * Área curricular con sus competencias oficiales CNEB.
  */
 export interface AsignaturaCatalogoOut {
+  id?: AsignaturaCatalogoOutId;
+  activa?: boolean;
   nombre: string;
   nivel: AsignaturaCatalogoOutNivel;
   competencias: CompetenciaAreaCnebOut[];

@@ -25,10 +25,14 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AnioLectivoCreateIn,
   AsignacionDocenteOut,
   AsignacionDocenteUpdateIn,
+  AsignaturaCatalogoOut,
   CatalogoAsignaturasOut,
   EliminacionSeccionOut,
+  EstadoAsignaturaIn,
+  FechasTrimestreIn,
   ListaAsignacionesOut,
   ListaSeccionesOut,
   ListaTrimestresOut,
@@ -429,6 +433,219 @@ export function useListarTrimestresAdminApiV1InstitucionTrimestresGet<TData = Aw
 
 
 /**
+ * Abre el año lectivo con sus tres trimestres Aperturado (RF05, HU09).
+ * @summary Abrir Anio Lectivo
+ */
+export type abrirAnioLectivoApiV1InstitucionAniosLectivosPostResponse201 = {
+  data: ListaTrimestresOut
+  status: 201
+}
+
+export type abrirAnioLectivoApiV1InstitucionAniosLectivosPostResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type abrirAnioLectivoApiV1InstitucionAniosLectivosPostResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type abrirAnioLectivoApiV1InstitucionAniosLectivosPostResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type abrirAnioLectivoApiV1InstitucionAniosLectivosPostResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+    
+export type abrirAnioLectivoApiV1InstitucionAniosLectivosPostResponseSuccess = (abrirAnioLectivoApiV1InstitucionAniosLectivosPostResponse201) & {
+  headers: Headers;
+};
+export type abrirAnioLectivoApiV1InstitucionAniosLectivosPostResponseError = (abrirAnioLectivoApiV1InstitucionAniosLectivosPostResponse401 | abrirAnioLectivoApiV1InstitucionAniosLectivosPostResponse403 | abrirAnioLectivoApiV1InstitucionAniosLectivosPostResponse404 | abrirAnioLectivoApiV1InstitucionAniosLectivosPostResponse422) & {
+  headers: Headers;
+};
+
+export type abrirAnioLectivoApiV1InstitucionAniosLectivosPostResponse = (abrirAnioLectivoApiV1InstitucionAniosLectivosPostResponseSuccess | abrirAnioLectivoApiV1InstitucionAniosLectivosPostResponseError)
+
+export const getAbrirAnioLectivoApiV1InstitucionAniosLectivosPostUrl = () => {
+
+
+  
+
+  return `/api/v1/institucion/anios-lectivos`
+}
+
+export const abrirAnioLectivoApiV1InstitucionAniosLectivosPost = async (anioLectivoCreateIn: AnioLectivoCreateIn, options?: RequestInit): Promise<abrirAnioLectivoApiV1InstitucionAniosLectivosPostResponse> => {
+  
+  return customFetch<abrirAnioLectivoApiV1InstitucionAniosLectivosPostResponse>(getAbrirAnioLectivoApiV1InstitucionAniosLectivosPostUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      anioLectivoCreateIn,)
+  }
+);}
+
+
+
+
+export const getAbrirAnioLectivoApiV1InstitucionAniosLectivosPostMutationOptions = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof abrirAnioLectivoApiV1InstitucionAniosLectivosPost>>, TError,{data: AnioLectivoCreateIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof abrirAnioLectivoApiV1InstitucionAniosLectivosPost>>, TError,{data: AnioLectivoCreateIn}, TContext> => {
+
+const mutationKey = ['abrirAnioLectivoApiV1InstitucionAniosLectivosPost'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof abrirAnioLectivoApiV1InstitucionAniosLectivosPost>>, {data: AnioLectivoCreateIn}> = (props) => {
+          const {data} = props ?? {};
+
+          return  abrirAnioLectivoApiV1InstitucionAniosLectivosPost(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AbrirAnioLectivoApiV1InstitucionAniosLectivosPostMutationResult = NonNullable<Awaited<ReturnType<typeof abrirAnioLectivoApiV1InstitucionAniosLectivosPost>>>
+    export type AbrirAnioLectivoApiV1InstitucionAniosLectivosPostMutationBody = AnioLectivoCreateIn
+    export type AbrirAnioLectivoApiV1InstitucionAniosLectivosPostMutationError = ProblemDetail
+
+    /**
+ * @summary Abrir Anio Lectivo
+ */
+export const useAbrirAnioLectivoApiV1InstitucionAniosLectivosPost = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof abrirAnioLectivoApiV1InstitucionAniosLectivosPost>>, TError,{data: AnioLectivoCreateIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof abrirAnioLectivoApiV1InstitucionAniosLectivosPost>>,
+        TError,
+        {data: AnioLectivoCreateIn},
+        TContext
+      > => {
+
+      const mutationOptions = getAbrirAnioLectivoApiV1InstitucionAniosLectivosPostMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Corrige las fechas de un trimestre Aperturado con bloqueo optimista (RF05).
+ * @summary Actualizar Fechas Trimestre
+ */
+export type actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchResponse200 = {
+  data: TrimestreAdminOut
+  status: 200
+}
+
+export type actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+    
+export type actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchResponseSuccess = (actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchResponse200) & {
+  headers: Headers;
+};
+export type actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchResponseError = (actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchResponse401 | actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchResponse403 | actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchResponse404 | actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchResponse422) & {
+  headers: Headers;
+};
+
+export type actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchResponse = (actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchResponseSuccess | actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchResponseError)
+
+export const getActualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchUrl = (trimestreId: number,) => {
+
+
+  
+
+  return `/api/v1/institucion/trimestres/${trimestreId}/fechas`
+}
+
+export const actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatch = async (trimestreId: number,
+    fechasTrimestreIn: FechasTrimestreIn, options?: RequestInit): Promise<actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchResponse> => {
+  
+  return customFetch<actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchResponse>(getActualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchUrl(trimestreId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      fechasTrimestreIn,)
+  }
+);}
+
+
+
+
+export const getActualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchMutationOptions = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatch>>, TError,{trimestreId: number;data: FechasTrimestreIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatch>>, TError,{trimestreId: number;data: FechasTrimestreIn}, TContext> => {
+
+const mutationKey = ['actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatch'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatch>>, {trimestreId: number;data: FechasTrimestreIn}> = (props) => {
+          const {trimestreId,data} = props ?? {};
+
+          return  actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatch(trimestreId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ActualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchMutationResult = NonNullable<Awaited<ReturnType<typeof actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatch>>>
+    export type ActualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchMutationBody = FechasTrimestreIn
+    export type ActualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchMutationError = ProblemDetail
+
+    /**
+ * @summary Actualizar Fechas Trimestre
+ */
+export const useActualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatch = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatch>>, TError,{trimestreId: number;data: FechasTrimestreIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof actualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatch>>,
+        TError,
+        {trimestreId: number;data: FechasTrimestreIn},
+        TContext
+      > => {
+
+      const mutationOptions = getActualizarFechasTrimestreApiV1InstitucionTrimestresTrimestreIdFechasPatchMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Avanza o reabre un trimestre aplicando reglas por rol, versión optimista y auditoría.
  * @summary Ejecutar Transicion Trimestre
  */
@@ -1245,6 +1462,113 @@ export function useListarAsignaturasCnebApiV1InstitucionAsignaturasGet<TData = A
 
 
 /**
+ * Activa o desactiva un área del catálogo oficial CNEB (RF03).
+ * @summary Cambiar Estado Asignatura
+ */
+export type cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchResponse200 = {
+  data: AsignaturaCatalogoOut
+  status: 200
+}
+
+export type cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+    
+export type cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchResponseSuccess = (cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchResponse200) & {
+  headers: Headers;
+};
+export type cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchResponseError = (cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchResponse401 | cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchResponse403 | cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchResponse404 | cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchResponse422) & {
+  headers: Headers;
+};
+
+export type cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchResponse = (cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchResponseSuccess | cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchResponseError)
+
+export const getCambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchUrl = (asignaturaId: string,) => {
+
+
+  
+
+  return `/api/v1/institucion/asignaturas/${asignaturaId}/activa`
+}
+
+export const cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatch = async (asignaturaId: string,
+    estadoAsignaturaIn: EstadoAsignaturaIn, options?: RequestInit): Promise<cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchResponse> => {
+  
+  return customFetch<cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchResponse>(getCambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchUrl(asignaturaId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      estadoAsignaturaIn,)
+  }
+);}
+
+
+
+
+export const getCambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchMutationOptions = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatch>>, TError,{asignaturaId: string;data: EstadoAsignaturaIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatch>>, TError,{asignaturaId: string;data: EstadoAsignaturaIn}, TContext> => {
+
+const mutationKey = ['cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatch'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatch>>, {asignaturaId: string;data: EstadoAsignaturaIn}> = (props) => {
+          const {asignaturaId,data} = props ?? {};
+
+          return  cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatch(asignaturaId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchMutationResult = NonNullable<Awaited<ReturnType<typeof cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatch>>>
+    export type CambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchMutationBody = EstadoAsignaturaIn
+    export type CambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchMutationError = ProblemDetail
+
+    /**
+ * @summary Cambiar Estado Asignatura
+ */
+export const useCambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatch = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatch>>, TError,{asignaturaId: string;data: EstadoAsignaturaIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatch>>,
+        TError,
+        {asignaturaId: string;data: EstadoAsignaturaIn},
+        TContext
+      > => {
+
+      const mutationOptions = getCambiarEstadoAsignaturaApiV1InstitucionAsignaturasAsignaturaIdActivaPatchMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Lista la plana docente titular y suplente por asignatura de una sección.
  * @summary Listar Asignaciones Docentes
  */

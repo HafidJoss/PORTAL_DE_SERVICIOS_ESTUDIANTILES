@@ -7,6 +7,7 @@
  */
 import type { ListaSeccionesOutNivel } from './listaSeccionesOutNivel';
 import type { SeccionAdminOut } from './seccionAdminOut';
+import type { PersonalDisponibleOut } from './personalDisponibleOut';
 
 /**
  * Respuesta del listado de secciones filtrado por nivel y grado.
@@ -17,6 +18,6 @@ export interface ListaSeccionesOut {
   total_en_nivel: number;
   secciones: SeccionAdminOut[];
   letras_disponibles: string[];
-  docentes_disponibles: string[];
-  auxiliares_disponibles: string[];
+  docentes_disponibles: PersonalDisponibleOut[];
+  auxiliares_disponibles: PersonalDisponibleOut[];
 }

@@ -5,13 +5,13 @@
  * API REST del Portal de Servicios Estudiantiles (I.E. Mariscal Cáceres)
  * OpenAPI spec version: 0.1.0
  */
-import type { SeccionUpdateInTutor } from './seccionUpdateInTutor';
-import type { SeccionUpdateInAuxiliar } from './seccionUpdateInAuxiliar';
+import type { SeccionUpdateInTutorId } from './seccionUpdateInTutorId';
+import type { SeccionUpdateInAuxiliarId } from './seccionUpdateInAuxiliarId';
 
 /**
- * Actualización del tutor y/o auxiliar de una sección.
+ * Actualización del tutor y/o auxiliar de una sección por identificador.
  */
 export interface SeccionUpdateIn {
-  tutor?: SeccionUpdateInTutor;
-  auxiliar?: SeccionUpdateInAuxiliar;
+  tutor_id?: SeccionUpdateInTutorId;
+  auxiliar_id?: SeccionUpdateInAuxiliarId;
 }

@@ -5,6 +5,7 @@
  * API REST del Portal de Servicios Estudiantiles (I.E. Mariscal Cáceres)
  * OpenAPI spec version: 0.1.0
  */
+import type { ListaCursosOutEstadoEscolar } from './listaCursosOutEstadoEscolar';
 import type { CursoResumenOut } from './cursoResumenOut';
 
 /**
@@ -12,6 +13,7 @@ import type { CursoResumenOut } from './cursoResumenOut';
  */
 export interface ListaCursosOut {
   grado_seccion: string;
+  estado_escolar?: ListaCursosOutEstadoEscolar;
   total_pendientes: number;
   cursos: CursoResumenOut[];
 }

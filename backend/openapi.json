@@ -687,6 +687,161 @@
         }
       }
     },
+    "/api/v1/institucion/anios-lectivos": {
+      "post": {
+        "tags": [
+          "institucion"
+        ],
+        "summary": "Abrir Anio Lectivo",
+        "description": "Abre el año lectivo con sus tres trimestres Aperturado (RF05, HU09).",
+        "operationId": "abrir_anio_lectivo_api_v1_institucion_anios_lectivos_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnioLectivoCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaTrimestresOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acceso denegado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error de validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/institucion/trimestres/{trimestre_id}/fechas": {
+      "patch": {
+        "tags": [
+          "institucion"
+        ],
+        "summary": "Actualizar Fechas Trimestre",
+        "description": "Corrige las fechas de un trimestre Aperturado con bloqueo optimista (RF05).",
+        "operationId": "actualizar_fechas_trimestre_api_v1_institucion_trimestres__trimestre_id__fechas_patch",
+        "parameters": [
+          {
+            "name": "trimestre_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Trimestre Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FechasTrimestreIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrimestreAdminOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acceso denegado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error de validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/institucion/trimestres/{trimestre_id}/transicion": {
       "post": {
         "tags": [
@@ -1253,6 +1408,89 @@
         }
       }
     },
+    "/api/v1/institucion/asignaturas/{asignatura_id}/activa": {
+      "patch": {
+        "tags": [
+          "institucion"
+        ],
+        "summary": "Cambiar Estado Asignatura",
+        "description": "Activa o desactiva un área del catálogo oficial CNEB (RF03).",
+        "operationId": "cambiar_estado_asignatura_api_v1_institucion_asignaturas__asignatura_id__activa_patch",
+        "parameters": [
+          {
+            "name": "asignatura_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Asignatura Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstadoAsignaturaIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AsignaturaCatalogoOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acceso denegado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso no encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error de validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/institucion/asignaciones": {
       "get": {
         "tags": [
@@ -1448,6 +1686,160 @@
           },
           "422": {
             "description": "Error de validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/matriculas/sin-matricula": {
+      "get": {
+        "tags": [
+          "matriculas"
+        ],
+        "summary": "Listar Estudiantes Sin Matricula",
+        "description": "Lista las cuentas Estudiante sin matrícula en el año lectivo vigente (RF21, HU13).",
+        "operationId": "listar_estudiantes_sin_matricula_api_v1_matriculas_sin_matricula_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstudiantesSinMatriculaOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/matriculas/matriculas": {
+      "post": {
+        "tags": [
+          "matriculas"
+        ],
+        "summary": "Registrar Matricula Anio",
+        "description": "Asegura la ficha SIAGIE y registra la matrícula del año vigente en el pool Sin sección (RF21).",
+        "operationId": "registrar_matricula_anio_api_v1_matriculas_matriculas_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatriculaCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstudianteSinSeccionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -2175,6 +2567,272 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/personas/cuentas/{cuenta_id}/vinculos": {
+      "get": {
+        "tags": [
+          "personas"
+        ],
+        "summary": "Listar Vinculos Apoderado",
+        "description": "Lista los estudiantes vinculados a una cuenta de apoderado (RF04, DA05).",
+        "operationId": "listar_vinculos_apoderado_api_v1_personas_cuentas__cuenta_id__vinculos_get",
+        "parameters": [
+          {
+            "name": "cuenta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cuenta Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VinculosApoderadoOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "personas"
+        ],
+        "summary": "Crear Vinculo Apoderado",
+        "description": "Vincula un apoderado con un estudiante que ya cuenta con ficha SIAGIE (RF04, RF18).",
+        "operationId": "crear_vinculo_apoderado_api_v1_personas_cuentas__cuenta_id__vinculos_post",
+        "parameters": [
+          {
+            "name": "cuenta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cuenta Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VinculoCreateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VinculosApoderadoOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/personas/cuentas/{cuenta_id}/vinculos/{estudiante_persona_id}": {
+      "delete": {
+        "tags": [
+          "personas"
+        ],
+        "summary": "Eliminar Vinculo Apoderado",
+        "description": "Desvincula un apoderado de un estudiante registrando auditoría (RF04, RF18).",
+        "operationId": "eliminar_vinculo_apoderado_api_v1_personas_cuentas__cuenta_id__vinculos__estudiante_persona_id__delete",
+        "parameters": [
+          {
+            "name": "cuenta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cuenta Id"
+            }
+          },
+          {
+            "name": "estudiante_persona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Estudiante Persona Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VinculosApoderadoOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
           }
         }
       }
@@ -6453,6 +7111,18 @@
             "type": "string",
             "title": "Comentario",
             "default": ""
+          },
+          "publicada_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publicada En"
           }
         },
         "type": "object",
@@ -6577,6 +7247,28 @@
         "title": "AlertaDocenteOut",
         "description": "Alerta prioritaria de atención para el docente."
       },
+      "AnioLectivoCreateIn": {
+        "properties": {
+          "anio": {
+            "type": "integer",
+            "title": "Anio"
+          },
+          "trimestres": {
+            "items": {
+              "$ref": "#/components/schemas/TrimestreAperturaIn"
+            },
+            "type": "array",
+            "title": "Trimestres"
+          }
+        },
+        "type": "object",
+        "required": [
+          "anio",
+          "trimestres"
+        ],
+        "title": "AnioLectivoCreateIn",
+        "description": "Apertura del año lectivo con sus tres trimestres (RF05, HU09)."
+      },
       "AnuncioSeccionCreateIn": {
         "properties": {
           "tipo": {
@@ -6635,9 +7327,31 @@
             "type": "string",
             "title": "Asignatura"
           },
+          "titular_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Titular Id"
+          },
           "titular": {
             "type": "string",
             "title": "Titular"
+          },
+          "suplente_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suplente Id"
           },
           "suplente": {
             "type": "string",
@@ -6677,27 +7391,29 @@
             "minLength": 2,
             "title": "Asignatura"
           },
-          "titular": {
+          "titular_id": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 64
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Titular"
+            "title": "Titular Id"
           },
-          "suplente": {
+          "suplente_id": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 64
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Suplente"
+            "title": "Suplente Id"
           }
         },
         "type": "object",
@@ -6731,6 +7447,22 @@
       },
       "AsignaturaCatalogoOut": {
         "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "activa": {
+            "type": "boolean",
+            "title": "Activa",
+            "default": true
+          },
           "nombre": {
             "type": "string",
             "title": "Nombre"
@@ -7572,6 +8304,17 @@
               }
             ],
             "title": "Codigo Activacion"
+          },
+          "codigo_siagie": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codigo Siagie"
           }
         },
         "type": "object",
@@ -8015,6 +8758,11 @@
           "nombre_estado": {
             "type": "string",
             "title": "Nombre Estado"
+          },
+          "seccion": {
+            "type": "string",
+            "title": "Seccion",
+            "default": ""
           }
         },
         "type": "object",
@@ -8169,6 +8917,20 @@
         "title": "EntregaProximaOut",
         "description": "Actividad pendiente próxima a vencer."
       },
+      "EstadoAsignaturaIn": {
+        "properties": {
+          "activa": {
+            "type": "boolean",
+            "title": "Activa"
+          }
+        },
+        "type": "object",
+        "required": [
+          "activa"
+        ],
+        "title": "EstadoAsignaturaIn",
+        "description": "Activa o desactiva un área curricular del catálogo oficial (RF03)."
+      },
       "EstudianteNominaSeccionOut": {
         "properties": {
           "id": {
@@ -8241,6 +9003,41 @@
         "title": "EstudianteSeccionOut",
         "description": "Estudiante matriculado en una sección asignada al docente."
       },
+      "EstudianteSinMatriculaOut": {
+        "properties": {
+          "persona_id": {
+            "type": "string",
+            "title": "Persona Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "dni": {
+            "type": "string",
+            "title": "Dni"
+          },
+          "codigo_siagie": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codigo Siagie"
+          }
+        },
+        "type": "object",
+        "required": [
+          "persona_id",
+          "nombre",
+          "dni"
+        ],
+        "title": "EstudianteSinMatriculaOut",
+        "description": "Cuenta con rol Estudiante aún sin matrícula en el año lectivo vigente."
+      },
       "EstudianteSinSeccionOut": {
         "properties": {
           "id": {
@@ -8279,6 +9076,33 @@
         ],
         "title": "EstudianteSinSeccionOut",
         "description": "Estudiante de la nómina SIAGIE pendiente de asignación a sección."
+      },
+      "EstudiantesSinMatriculaOut": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "anio": {
+            "type": "integer",
+            "title": "Anio"
+          },
+          "estudiantes": {
+            "items": {
+              "$ref": "#/components/schemas/EstudianteSinMatriculaOut"
+            },
+            "type": "array",
+            "title": "Estudiantes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "anio",
+          "estudiantes"
+        ],
+        "title": "EstudiantesSinMatriculaOut",
+        "description": "Listado de cuentas Estudiante pendientes de matrícula en el año vigente (RF21)."
       },
       "EtapaTrimestreOut": {
         "properties": {
@@ -8391,6 +9215,32 @@
         ],
         "title": "EventoAuditoriaOut",
         "description": "Registro inmutable de un evento crítico del portal."
+      },
+      "FechasTrimestreIn": {
+        "properties": {
+          "fecha_inicio": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha Inicio"
+          },
+          "fecha_fin": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha Fin"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fecha_inicio",
+          "fecha_fin",
+          "version"
+        ],
+        "title": "FechasTrimestreIn",
+        "description": "Corrección de las fechas de un trimestre Aperturado con bloqueo optimista (RF05)."
       },
       "FilaAsistenciaDiariaOut": {
         "properties": {
@@ -8594,6 +9444,11 @@
             "type": "string",
             "title": "Detalle"
           },
+          "seccion": {
+            "type": "string",
+            "title": "Seccion",
+            "default": ""
+          },
           "puede_justificar": {
             "type": "boolean",
             "title": "Puede Justificar",
@@ -8632,6 +9487,16 @@
           "grado_seccion": {
             "type": "string",
             "title": "Grado Seccion"
+          },
+          "estado_escolar": {
+            "type": "string",
+            "enum": [
+              "Activo",
+              "Retirado",
+              "Trasladado"
+            ],
+            "title": "Estado Escolar",
+            "default": "Activo"
           },
           "sin_leer": {
             "type": "integer",
@@ -8758,6 +9623,21 @@
           "estudiante_id": {
             "type": "string",
             "title": "Estudiante Id"
+          },
+          "grado_seccion": {
+            "type": "string",
+            "title": "Grado Seccion",
+            "default": ""
+          },
+          "estado_escolar": {
+            "type": "string",
+            "enum": [
+              "Activo",
+              "Retirado",
+              "Trasladado"
+            ],
+            "title": "Estado Escolar",
+            "default": "Activo"
           },
           "ultima_visita": {
             "type": "string",
@@ -9204,13 +10084,46 @@
             "type": "integer",
             "title": "Grado"
           },
+          "tutor_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tutor Id"
+          },
           "tutor": {
             "type": "string",
             "title": "Tutor"
           },
+          "auxiliar_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auxiliar Id"
+          },
           "auxiliar": {
             "type": "string",
             "title": "Auxiliar"
+          },
+          "alerta_seccion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alerta Seccion"
           },
           "alertas_pendientes": {
             "type": "integer",
@@ -9225,7 +10138,7 @@
           },
           "docentes_disponibles": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/PersonalDisponibleOut"
             },
             "type": "array",
             "title": "Docentes Disponibles"
@@ -9315,6 +10228,16 @@
           "grado_seccion": {
             "type": "string",
             "title": "Grado Seccion"
+          },
+          "estado_escolar": {
+            "type": "string",
+            "enum": [
+              "Activo",
+              "Retirado",
+              "Trasladado"
+            ],
+            "title": "Estado Escolar",
+            "default": "Activo"
           },
           "total_pendientes": {
             "type": "integer",
@@ -9484,14 +10407,14 @@
           },
           "docentes_disponibles": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/PersonalDisponibleOut"
             },
             "type": "array",
             "title": "Docentes Disponibles"
           },
           "auxiliares_disponibles": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/PersonalDisponibleOut"
             },
             "type": "array",
             "title": "Auxiliares Disponibles"
@@ -9589,6 +10512,40 @@
         ],
         "title": "LoteLibretasTareaIn",
         "description": "Payload del worker interno para generar libretas PDF de una sección (ADR-003, ADR-009)."
+      },
+      "MatriculaCreateIn": {
+        "properties": {
+          "persona_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Persona Id"
+          },
+          "codigo_siagie": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Codigo Siagie"
+          },
+          "nivel": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Nivel"
+          },
+          "grado": {
+            "type": "integer",
+            "title": "Grado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "persona_id",
+          "codigo_siagie",
+          "nivel",
+          "grado"
+        ],
+        "title": "MatriculaCreateIn",
+        "description": "Solicitud para registrar la matrícula del año vigente y ficha de un estudiante (RF21)."
       },
       "MensajeBandejaApoderadoOut": {
         "properties": {
@@ -10625,6 +11582,39 @@
         "title": "PendienteSeccionOut",
         "description": "Resumen breve de una sesión pendiente dentro de la tarjeta de sección."
       },
+      "PersonalDisponibleOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "documento_enmascarado": {
+            "type": "string",
+            "title": "Documento Enmascarado"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "activa",
+              "pendiente"
+            ],
+            "title": "Estado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "documento_enmascarado",
+          "estado"
+        ],
+        "title": "PersonalDisponibleOut",
+        "description": "Miembro del personal institucional disponible para asignar (activo o pendiente)."
+      },
       "PoolSinSeccionOut": {
         "properties": {
           "total": {
@@ -11255,9 +12245,31 @@
             "type": "string",
             "title": "Nombre"
           },
+          "tutor_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tutor Id"
+          },
           "tutor": {
             "type": "string",
             "title": "Tutor"
+          },
+          "auxiliar_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auxiliar Id"
           },
           "auxiliar": {
             "type": "string",
@@ -11266,6 +12278,17 @@
           "cantidad_estudiantes": {
             "type": "integer",
             "title": "Cantidad Estudiantes"
+          },
+          "alerta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alerta"
           }
         },
         "type": "object",
@@ -11304,26 +12327,36 @@
             "minLength": 1,
             "title": "Letra"
           },
-          "tutor": {
-            "type": "string",
-            "maxLength": 120,
-            "minLength": 2,
-            "title": "Tutor"
+          "tutor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tutor Id"
           },
-          "auxiliar": {
-            "type": "string",
-            "maxLength": 120,
-            "minLength": 2,
-            "title": "Auxiliar"
+          "auxiliar_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auxiliar Id"
           }
         },
         "type": "object",
         "required": [
           "nivel",
           "grado",
-          "letra",
-          "tutor",
-          "auxiliar"
+          "letra"
         ],
         "title": "SeccionCreateIn",
         "description": "Solicitud para crear una nueva sección en una letra disponible A–P."
@@ -11480,36 +12513,34 @@
       },
       "SeccionUpdateIn": {
         "properties": {
-          "tutor": {
+          "tutor_id": {
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 120,
-                "minLength": 2
+                "maxLength": 64
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Tutor"
+            "title": "Tutor Id"
           },
-          "auxiliar": {
+          "auxiliar_id": {
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 120,
-                "minLength": 2
+                "maxLength": 64
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Auxiliar"
+            "title": "Auxiliar Id"
           }
         },
         "type": "object",
         "title": "SeccionUpdateIn",
-        "description": "Actualización del tutor y/o auxiliar de una sección."
+        "description": "Actualización del tutor y/o auxiliar de una sección por identificador."
       },
       "SesionClaseCreateIn": {
         "properties": {
@@ -11973,6 +13004,30 @@
             "type": "string",
             "title": "Fechas"
           },
+          "fecha_inicio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Inicio"
+          },
+          "fecha_fin": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Fin"
+          },
           "estado": {
             "type": "string",
             "enum": [
@@ -12019,6 +13074,32 @@
         ],
         "title": "TrimestreAdminOut",
         "description": "Estado de un trimestre del año lectivo (RF05, RF27, RF30)."
+      },
+      "TrimestreAperturaIn": {
+        "properties": {
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "fecha_inicio": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha Inicio"
+          },
+          "fecha_fin": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha Fin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "numero",
+          "fecha_inicio",
+          "fecha_fin"
+        ],
+        "title": "TrimestreAperturaIn",
+        "description": "Fechas de un trimestre al abrir el año lectivo (RF05)."
       },
       "TrimestreLibretaOut": {
         "properties": {
@@ -12303,6 +13384,104 @@
         ],
         "title": "UsuarioSesionOut",
         "description": "Resumen público del usuario autenticado."
+      },
+      "VinculoCreateIn": {
+        "properties": {
+          "estudiante_persona_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Estudiante Persona Id"
+          },
+          "parentesco": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Parentesco"
+          },
+          "es_principal": {
+            "type": "boolean",
+            "title": "Es Principal",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "estudiante_persona_id",
+          "parentesco"
+        ],
+        "title": "VinculoCreateIn",
+        "description": "Solicitud para vincular un apoderado con un estudiante que ya tiene ficha (RF04)."
+      },
+      "VinculoHijoOut": {
+        "properties": {
+          "estudiante_persona_id": {
+            "type": "string",
+            "title": "Estudiante Persona Id"
+          },
+          "estudiante_id": {
+            "type": "string",
+            "title": "Estudiante Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "dni": {
+            "type": "string",
+            "title": "Dni"
+          },
+          "codigo_siagie": {
+            "type": "string",
+            "title": "Codigo Siagie"
+          },
+          "parentesco": {
+            "type": "string",
+            "title": "Parentesco"
+          },
+          "es_principal": {
+            "type": "boolean",
+            "title": "Es Principal"
+          }
+        },
+        "type": "object",
+        "required": [
+          "estudiante_persona_id",
+          "estudiante_id",
+          "nombre",
+          "dni",
+          "codigo_siagie",
+          "parentesco",
+          "es_principal"
+        ],
+        "title": "VinculoHijoOut",
+        "description": "Estudiante vinculado a una cuenta de apoderado."
+      },
+      "VinculosApoderadoOut": {
+        "properties": {
+          "apoderado_persona_id": {
+            "type": "string",
+            "title": "Apoderado Persona Id"
+          },
+          "apoderado_nombre": {
+            "type": "string",
+            "title": "Apoderado Nombre"
+          },
+          "vinculos": {
+            "items": {
+              "$ref": "#/components/schemas/VinculoHijoOut"
+            },
+            "type": "array",
+            "title": "Vinculos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "apoderado_persona_id",
+          "apoderado_nombre",
+          "vinculos"
+        ],
+        "title": "VinculosApoderadoOut",
+        "description": "Listado de hijos vinculados a una cuenta de apoderado (RF04, DA05)."
       },
       "app__modules__evaluacion__schemas__SituacionFinalOut": {
         "properties": {

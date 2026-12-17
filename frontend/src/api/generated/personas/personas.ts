@@ -32,7 +32,9 @@ import type {
   CuentaPersonaUpdateIn,
   ListaCuentasPersonasOut,
   ListarCuentasPersonasApiV1PersonasCuentasGetParams,
-  ProblemDetail
+  ProblemDetail,
+  VinculoCreateIn,
+  VinculosApoderadoOut
 } from '.././model';
 
 import { customFetch } from '../../clienteHttp';
@@ -606,6 +608,370 @@ export const useCambiarEstadoCuentaPersonaApiV1PersonasCuentasCuentaIdEstadoPatc
       > => {
 
       const mutationOptions = getCambiarEstadoCuentaPersonaApiV1PersonasCuentasCuentaIdEstadoPatchMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Lista los estudiantes vinculados a una cuenta de apoderado (RF04, DA05).
+ * @summary Listar Vinculos Apoderado
+ */
+export type listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetResponse200 = {
+  data: VinculosApoderadoOut
+  status: 200
+}
+
+export type listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetResponse409 = {
+  data: ProblemDetail
+  status: 409
+}
+
+export type listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+    
+export type listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetResponseSuccess = (listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetResponse200) & {
+  headers: Headers;
+};
+export type listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetResponseError = (listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetResponse401 | listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetResponse403 | listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetResponse404 | listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetResponse409 | listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetResponse422) & {
+  headers: Headers;
+};
+
+export type listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetResponse = (listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetResponseSuccess | listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetResponseError)
+
+export const getListarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetUrl = (cuentaId: string,) => {
+
+
+  
+
+  return `/api/v1/personas/cuentas/${cuentaId}/vinculos`
+}
+
+export const listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet = async (cuentaId: string, options?: RequestInit): Promise<listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetResponse> => {
+  
+  return customFetch<listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetResponse>(getListarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetUrl(cuentaId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetQueryKey = (cuentaId?: string,) => {
+    return [
+    `/api/v1/personas/cuentas/${cuentaId}/vinculos`
+    ] as const;
+    }
+
+    
+export const getListarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetQueryOptions = <TData = Awaited<ReturnType<typeof listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet>>, TError = ProblemDetail>(cuentaId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetQueryKey(cuentaId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet>>> = ({ signal }) => listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet(cuentaId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(cuentaId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetQueryResult = NonNullable<Awaited<ReturnType<typeof listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet>>>
+export type ListarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetQueryError = ProblemDetail
+
+
+export function useListarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet<TData = Awaited<ReturnType<typeof listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet>>, TError = ProblemDetail>(
+ cuentaId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet>>,
+          TError,
+          Awaited<ReturnType<typeof listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet<TData = Awaited<ReturnType<typeof listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet>>, TError = ProblemDetail>(
+ cuentaId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet>>,
+          TError,
+          Awaited<ReturnType<typeof listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet<TData = Awaited<ReturnType<typeof listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet>>, TError = ProblemDetail>(
+ cuentaId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Listar Vinculos Apoderado
+ */
+
+export function useListarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet<TData = Awaited<ReturnType<typeof listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet>>, TError = ProblemDetail>(
+ cuentaId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGet>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListarVinculosApoderadoApiV1PersonasCuentasCuentaIdVinculosGetQueryOptions(cuentaId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
+ * Vincula un apoderado con un estudiante que ya cuenta con ficha SIAGIE (RF04, RF18).
+ * @summary Crear Vinculo Apoderado
+ */
+export type crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostResponse201 = {
+  data: VinculosApoderadoOut
+  status: 201
+}
+
+export type crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostResponse409 = {
+  data: ProblemDetail
+  status: 409
+}
+
+export type crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+    
+export type crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostResponseSuccess = (crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostResponse201) & {
+  headers: Headers;
+};
+export type crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostResponseError = (crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostResponse401 | crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostResponse403 | crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostResponse404 | crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostResponse409 | crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostResponse422) & {
+  headers: Headers;
+};
+
+export type crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostResponse = (crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostResponseSuccess | crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostResponseError)
+
+export const getCrearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostUrl = (cuentaId: string,) => {
+
+
+  
+
+  return `/api/v1/personas/cuentas/${cuentaId}/vinculos`
+}
+
+export const crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPost = async (cuentaId: string,
+    vinculoCreateIn: VinculoCreateIn, options?: RequestInit): Promise<crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostResponse> => {
+  
+  return customFetch<crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostResponse>(getCrearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostUrl(cuentaId),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      vinculoCreateIn,)
+  }
+);}
+
+
+
+
+export const getCrearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostMutationOptions = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPost>>, TError,{cuentaId: string;data: VinculoCreateIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPost>>, TError,{cuentaId: string;data: VinculoCreateIn}, TContext> => {
+
+const mutationKey = ['crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPost'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPost>>, {cuentaId: string;data: VinculoCreateIn}> = (props) => {
+          const {cuentaId,data} = props ?? {};
+
+          return  crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPost(cuentaId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CrearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostMutationResult = NonNullable<Awaited<ReturnType<typeof crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPost>>>
+    export type CrearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostMutationBody = VinculoCreateIn
+    export type CrearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostMutationError = ProblemDetail
+
+    /**
+ * @summary Crear Vinculo Apoderado
+ */
+export const useCrearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPost = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPost>>, TError,{cuentaId: string;data: VinculoCreateIn}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof crearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPost>>,
+        TError,
+        {cuentaId: string;data: VinculoCreateIn},
+        TContext
+      > => {
+
+      const mutationOptions = getCrearVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosPostMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Desvincula un apoderado de un estudiante registrando auditoría (RF04, RF18).
+ * @summary Eliminar Vinculo Apoderado
+ */
+export type eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteResponse200 = {
+  data: VinculosApoderadoOut
+  status: 200
+}
+
+export type eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteResponse401 = {
+  data: ProblemDetail
+  status: 401
+}
+
+export type eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteResponse403 = {
+  data: ProblemDetail
+  status: 403
+}
+
+export type eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteResponse404 = {
+  data: ProblemDetail
+  status: 404
+}
+
+export type eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteResponse409 = {
+  data: ProblemDetail
+  status: 409
+}
+
+export type eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteResponse422 = {
+  data: ProblemDetail
+  status: 422
+}
+    
+export type eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteResponseSuccess = (eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteResponse200) & {
+  headers: Headers;
+};
+export type eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteResponseError = (eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteResponse401 | eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteResponse403 | eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteResponse404 | eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteResponse409 | eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteResponse422) & {
+  headers: Headers;
+};
+
+export type eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteResponse = (eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteResponseSuccess | eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteResponseError)
+
+export const getEliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteUrl = (cuentaId: string,
+    estudiantePersonaId: string,) => {
+
+
+  
+
+  return `/api/v1/personas/cuentas/${cuentaId}/vinculos/${estudiantePersonaId}`
+}
+
+export const eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDelete = async (cuentaId: string,
+    estudiantePersonaId: string, options?: RequestInit): Promise<eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteResponse> => {
+  
+  return customFetch<eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteResponse>(getEliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteUrl(cuentaId,estudiantePersonaId),
+  {      
+    ...options,
+    method: 'DELETE'
+    
+    
+  }
+);}
+
+
+
+
+export const getEliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteMutationOptions = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDelete>>, TError,{cuentaId: string;estudiantePersonaId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDelete>>, TError,{cuentaId: string;estudiantePersonaId: string}, TContext> => {
+
+const mutationKey = ['eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDelete'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDelete>>, {cuentaId: string;estudiantePersonaId: string}> = (props) => {
+          const {cuentaId,estudiantePersonaId} = props ?? {};
+
+          return  eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDelete(cuentaId,estudiantePersonaId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteMutationResult = NonNullable<Awaited<ReturnType<typeof eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDelete>>>
+    
+    export type EliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteMutationError = ProblemDetail
+
+    /**
+ * @summary Eliminar Vinculo Apoderado
+ */
+export const useEliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDelete = <TError = ProblemDetail,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDelete>>, TError,{cuentaId: string;estudiantePersonaId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof eliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDelete>>,
+        TError,
+        {cuentaId: string;estudiantePersonaId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getEliminarVinculoApoderadoApiV1PersonasCuentasCuentaIdVinculosEstudiantePersonaIdDeleteMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

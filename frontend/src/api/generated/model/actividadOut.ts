@@ -9,6 +9,7 @@ import type { ActividadOutTipo } from './actividadOutTipo';
 import type { ActividadOutFechaEntrega } from './actividadOutFechaEntrega';
 import type { ActividadOutEstado } from './actividadOutEstado';
 import type { ActividadOutNivel } from './actividadOutNivel';
+import type { ActividadOutPublicadaEn } from './actividadOutPublicadaEn';
 
 /**
  * Trabajo o sesión de clase visible en Trabajos y pendientes.
@@ -27,4 +28,5 @@ export interface ActividadOut {
   descripcion?: string;
   nivel?: ActividadOutNivel;
   comentario?: string;
+  publicada_en?: ActividadOutPublicadaEn;
 }

@@ -8,6 +8,7 @@
 import type { CuentaPersonaOutRol } from './cuentaPersonaOutRol';
 import type { CuentaPersonaOutEstado } from './cuentaPersonaOutEstado';
 import type { CuentaPersonaOutCodigoActivacion } from './cuentaPersonaOutCodigoActivacion';
+import type { CuentaPersonaOutCodigoSiagie } from './cuentaPersonaOutCodigoSiagie';
 
 /**
  * Resumen público de una cuenta del directorio administrativo.
@@ -21,4 +22,5 @@ export interface CuentaPersonaOut {
   ultimo_acceso: string;
   extra?: string;
   codigo_activacion?: CuentaPersonaOutCodigoActivacion;
+  codigo_siagie?: CuentaPersonaOutCodigoSiagie;
 }

@@ -5,6 +5,7 @@
  * API REST del Portal de Servicios Estudiantiles (I.E. Mariscal Cáceres)
  * OpenAPI spec version: 0.1.0
  */
+import type { InicioEstudianteOutEstadoEscolar } from './inicioEstudianteOutEstadoEscolar';
 import type { NovedadItemOut } from './novedadItemOut';
 import type { InicioEstudianteOutSiguienteCursor } from './inicioEstudianteOutSiguienteCursor';
 import type { KpiInicioOut } from './kpiInicioOut';
@@ -17,6 +18,8 @@ import type { EntregaProximaOut } from './entregaProximaOut';
  */
 export interface InicioEstudianteOut {
   estudiante_id: string;
+  grado_seccion?: string;
+  estado_escolar?: InicioEstudianteOutEstadoEscolar;
   ultima_visita: string;
   novedades_sin_ver: number;
   novedades: NovedadItemOut[];

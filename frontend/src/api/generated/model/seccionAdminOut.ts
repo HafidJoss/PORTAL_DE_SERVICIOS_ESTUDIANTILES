@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { SeccionAdminOutNivel } from './seccionAdminOutNivel';
+import type { SeccionAdminOutTutorId } from './seccionAdminOutTutorId';
+import type { SeccionAdminOutAuxiliarId } from './seccionAdminOutAuxiliarId';
+import type { SeccionAdminOutAlerta } from './seccionAdminOutAlerta';
 
 /**
  * Resumen de una sección escolar con su tutor, auxiliar y cantidad de estudiantes.
@@ -16,7 +19,10 @@ export interface SeccionAdminOut {
   grado: number;
   letra: string;
   nombre: string;
+  tutor_id?: SeccionAdminOutTutorId;
   tutor: string;
+  auxiliar_id?: SeccionAdminOutAuxiliarId;
   auxiliar: string;
   cantidad_estudiantes: number;
+  alerta?: SeccionAdminOutAlerta;
 }

@@ -5,6 +5,8 @@
  * API REST del Portal de Servicios Estudiantiles (I.E. Mariscal Cáceres)
  * OpenAPI spec version: 0.1.0
  */
+import type { TrimestreAdminOutFechaInicio } from './trimestreAdminOutFechaInicio';
+import type { TrimestreAdminOutFechaFin } from './trimestreAdminOutFechaFin';
 import type { TrimestreAdminOutEstado } from './trimestreAdminOutEstado';
 
 /**
@@ -15,6 +17,8 @@ export interface TrimestreAdminOut {
   nombre: string;
   nombre_corto: string;
   fechas: string;
+  fecha_inicio?: TrimestreAdminOutFechaInicio;
+  fecha_fin?: TrimestreAdminOutFechaFin;
   estado: TrimestreAdminOutEstado;
   libreta_publicada: boolean;
   reabierto?: boolean;

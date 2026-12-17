@@ -5,6 +5,8 @@
  * API REST del Portal de Servicios Estudiantiles (I.E. Mariscal Cáceres)
  * OpenAPI spec version: 0.1.0
  */
+import type { AsignacionDocenteOutTitularId } from './asignacionDocenteOutTitularId';
+import type { AsignacionDocenteOutSuplenteId } from './asignacionDocenteOutSuplenteId';
 import type { AsignacionDocenteOutAlerta } from './asignacionDocenteOutAlerta';
 
 /**
@@ -13,7 +15,9 @@ import type { AsignacionDocenteOutAlerta } from './asignacionDocenteOutAlerta';
 export interface AsignacionDocenteOut {
   seccion_id: string;
   asignatura: string;
+  titular_id?: AsignacionDocenteOutTitularId;
   titular: string;
+  suplente_id?: AsignacionDocenteOutSuplenteId;
   suplente: string;
   alerta?: AsignacionDocenteOutAlerta;
 }

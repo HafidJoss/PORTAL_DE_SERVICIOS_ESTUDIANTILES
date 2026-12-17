@@ -16,6 +16,7 @@ export interface IncidenciaAsistenciaOut {
   codigo: IncidenciaAsistenciaOutCodigo;
   nombre_estado: string;
   detalle: string;
+  seccion?: string;
   puede_justificar?: boolean;
   justificacion_enviada?: boolean;
 }

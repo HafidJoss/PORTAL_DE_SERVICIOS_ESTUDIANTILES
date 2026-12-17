@@ -6,7 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ListaAsignacionesOutNivel } from './listaAsignacionesOutNivel';
+import type { ListaAsignacionesOutTutorId } from './listaAsignacionesOutTutorId';
+import type { ListaAsignacionesOutAuxiliarId } from './listaAsignacionesOutAuxiliarId';
+import type { ListaAsignacionesOutAlertaSeccion } from './listaAsignacionesOutAlertaSeccion';
 import type { AsignacionDocenteOut } from './asignacionDocenteOut';
+import type { PersonalDisponibleOut } from './personalDisponibleOut';
 
 /**
  * Plana docente de una sección seleccionada.
@@ -16,9 +20,12 @@ export interface ListaAsignacionesOut {
   seccion_nombre: string;
   nivel: ListaAsignacionesOutNivel;
   grado: number;
+  tutor_id?: ListaAsignacionesOutTutorId;
   tutor: string;
+  auxiliar_id?: ListaAsignacionesOutAuxiliarId;
   auxiliar: string;
+  alerta_seccion?: ListaAsignacionesOutAlertaSeccion;
   alertas_pendientes: number;
   asignaciones: AsignacionDocenteOut[];
-  docentes_disponibles: string[];
+  docentes_disponibles: PersonalDisponibleOut[];
 }
