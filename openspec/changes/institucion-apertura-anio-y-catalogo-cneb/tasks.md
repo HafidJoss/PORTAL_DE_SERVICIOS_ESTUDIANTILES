@@ -9,7 +9,7 @@
   - transversales `C28` y `C29`.
 
   Agregar `backend/tests/core/test_unitario_datos_cneb.py`, que verifica que no haya áreas, códigos por área ni capacidades por competencia duplicados, y que toda competencia no transversal tenga área. Verificación: la prueba pasa.
-- [ ] 1.2 **[Bloqueante, usuario]** El usuario revisa `cneb_2016.py` contra el documento oficial del CNEB (MINEDU) y confirma o corrige áreas, códigos, competencias y capacidades. Verificación: confirmación escrita del usuario en la conversación o en la PR. No aplicar la migración del grupo 3 en staging sin este paso.
+- [x] 1.2 **[Bloqueante, usuario]** El usuario revisa `cneb_2016.py` contra el documento oficial del CNEB (MINEDU) y confirma o corrige áreas, códigos, competencias y capacidades. Verificación: confirmación escrita del usuario en la conversación o en la PR. No aplicar la migración del grupo 3 en staging sin este paso.
 
 ## 2. Reglas puras de institución
 
