@@ -35,7 +35,6 @@ from app.modules.institucion.models import (
     AnioLectivo,
     AsignacionDocente,
     Asignatura,
-    Capacidad,
     Competencia,
     Seccion,
     SolicitudOperativa,
@@ -71,20 +70,6 @@ CUENTAS_DEMO: tuple[CuentaDemo, ...] = (
     CuentaDemo("45876102", "docente", "Lucía", "Tineo Prado", estado="pendiente"),
 )
 VINCULOS_DEMO: tuple[tuple[str, str], ...] = (("40871256", "72458193"), ("40871256", "78120046"))
-
-
-@dataclass(frozen=True)
-class AreaCnebDemo:
-    nombre: str
-    nivel: str
-    competencias: tuple[tuple[str, str, tuple[str, ...]], ...]
-
-
-@dataclass(frozen=True)
-class CompetenciaTransversalDemo:
-    codigo: str
-    nombre: str
-    capacidades: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -125,53 +110,11 @@ class EventoAuditoriaDemo:
     valor_nuevo: str
 
 
-AREAS_CNEB_DEMO: tuple[AreaCnebDemo, ...] = (
-    AreaCnebDemo(
-        nombre="Matemática",
-        nivel="secundaria",
-        competencias=(
-            (
-                "M1",
-                "Resuelve problemas de cantidad",
-                ("Traduce cantidades a expresiones numéricas", "Usa estrategias de estimación y cálculo"),
-            ),
-            (
-                "M2",
-                "Resuelve problemas de regularidad, equivalencia y cambio",
-                ("Modela datos con funciones algebraicas",),
-            ),
-        ),
-    ),
-    AreaCnebDemo(
-        nombre="Comunicación",
-        nivel="secundaria",
-        competencias=(
-            ("C1", "Se comunica oralmente en su lengua materna", ("Infiere e interpreta información del texto oral",)),
-            (
-                "C2",
-                "Lee diversos tipos de textos escritos en su lengua materna",
-                ("Obtiene información del texto escrito",),
-            ),
-        ),
-    ),
-    AreaCnebDemo(
-        nombre="Personal Social",
-        nivel="primaria",
-        competencias=(("PS1", "Construye su identidad", ("Se valora a sí mismo", "Autorregula sus emociones")),),
-    ),
-)
-
-COMPETENCIAS_TRANSVERSALES_DEMO: tuple[CompetenciaTransversalDemo, ...] = (
-    CompetenciaTransversalDemo(
-        codigo="CT1",
-        nombre="Se desenvuelve en entornos virtuales generados por las TIC",
-        capacidades=("Gestiona información del entorno virtual",),
-    ),
-    CompetenciaTransversalDemo(
-        codigo="CT2",
-        nombre="Gestiona su aprendizaje de manera autónoma",
-        capacidades=("Define metas de aprendizaje",),
-    ),
+# Áreas del catálogo oficial (migración 0004) que usan las asignaciones y la evaluación de demostración.
+AREAS_SEMILLA: tuple[tuple[str, str], ...] = (
+    ("secundaria", "Matemática"),
+    ("secundaria", "Comunicación"),
+    ("primaria", "Personal Social"),
 )
 
 SECCIONES_DEMO: tuple[SeccionDemo, ...] = (
@@ -355,62 +298,17 @@ def _asegurar_anio_y_trimestres(sesion: Session) -> AnioLectivo:
     return anio
 
 
-def _asegurar_capacidades(sesion: Session, competencia_id, capacidades: tuple[str, ...]) -> None:
-    existentes = {
-        c.nombre for c in sesion.scalars(select(Capacidad).where(Capacidad.competenciaId == competencia_id))
-    }
-    for orden, nombre in enumerate(capacidades, start=1):
-        if nombre not in existentes:
-            sesion.add(Capacidad(competenciaId=competencia_id, nombre=nombre, orden=orden))
-
-
-def _asegurar_catalogo_cneb(sesion: Session) -> dict[tuple[str, str], Asignatura]:
+def _buscar_areas_cneb(sesion: Session) -> dict[tuple[str, str], Asignatura]:
+    """Busca por nombre las áreas oficiales que carga la migración `0004_datos_catalogo_cneb`."""
     asignaturas: dict[tuple[str, str], Asignatura] = {}
-    for area_def in AREAS_CNEB_DEMO:
-        asignatura = sesion.scalar(
-            select(Asignatura).where(Asignatura.nombre == area_def.nombre, Asignatura.nivel == area_def.nivel)
-        )
+    for nivel, nombre in AREAS_SEMILLA:
+        asignatura = sesion.scalar(select(Asignatura).where(Asignatura.nombre == nombre, Asignatura.nivel == nivel))
         if asignatura is None:
-            asignatura = Asignatura(nombre=area_def.nombre, nivel=area_def.nivel)
-            sesion.add(asignatura)
-            sesion.flush()
-        asignaturas[(area_def.nivel, area_def.nombre)] = asignatura
-
-        comp_existentes = {
-            c.codigo: c for c in sesion.scalars(select(Competencia).where(Competencia.asignaturaId == asignatura.id))
-        }
-        for orden, (codigo, nombre, capacidades) in enumerate(area_def.competencias, start=1):
-            comp = comp_existentes.get(codigo)
-            if comp is None:
-                comp = Competencia(
-                    asignaturaId=asignatura.id,
-                    codigo=codigo,
-                    nombre=nombre,
-                    esTransversal=False,
-                    orden=orden,
-                )
-                sesion.add(comp)
-                sesion.flush()
-            _asegurar_capacidades(sesion, comp.id, capacidades)
-
-    transversales_existentes = {
-        c.codigo: c for c in sesion.scalars(select(Competencia).where(Competencia.esTransversal.is_(True)))
-    }
-    for orden, comp_t in enumerate(COMPETENCIAS_TRANSVERSALES_DEMO, start=1):
-        comp = transversales_existentes.get(comp_t.codigo)
-        if comp is None:
-            comp = Competencia(
-                asignaturaId=None,
-                codigo=comp_t.codigo,
-                nombre=comp_t.nombre,
-                esTransversal=True,
-                orden=orden,
+            raise RuntimeError(
+                f"Falta el área oficial «{nombre}» ({nivel}) del catálogo CNEB. "
+                "Ejecuta `alembic upgrade head` antes de sembrar."
             )
-            sesion.add(comp)
-            sesion.flush()
-        _asegurar_capacidades(sesion, comp.id, comp_t.capacidades)
-
-    sesion.flush()
+        asignaturas[(nivel, nombre)] = asignatura
     return asignaturas
 
 
@@ -554,6 +452,7 @@ def _asegurar_auditoria_inicial(sesion: Session) -> None:
 def sembrar(sesion: Session, *, contrasena: str) -> ResumenSemilla:
     """Crea lo que falte; las entidades existentes no se sobrescriben ni duplican."""
     resumen = ResumenSemilla()
+    asignaturas = _buscar_areas_cneb(sesion)
     _asegurar_aviso(sesion)
     hash_contrasena = hashear_contrasena(contrasena)
     existentes = set(sesion.scalars(select(Usuario.documento)))
@@ -562,7 +461,6 @@ def sembrar(sesion: Session, *, contrasena: str) -> ResumenSemilla:
             _crear_cuenta(sesion, cuenta, hash_contrasena, resumen)
     _asegurar_vinculos(sesion)
     anio = _asegurar_anio_y_trimestres(sesion)
-    asignaturas = _asegurar_catalogo_cneb(sesion)
     secciones = _asegurar_secciones(sesion, anio.id)
     _asegurar_asignaciones(sesion, secciones, asignaturas)
     _asegurar_matriculas(sesion, anio.id, secciones)

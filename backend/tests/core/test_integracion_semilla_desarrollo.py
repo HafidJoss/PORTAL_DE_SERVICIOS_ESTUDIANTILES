@@ -27,9 +27,9 @@ from app.modules.institucion.models import (
 )
 from app.modules.matriculas.models import Matricula
 from app.modules.personas.models import VinculoApoderado
+from migrations.datos.cneb_2016 import AREAS_CNEB, COMPETENCIAS_TRANSVERSALES
 from scripts.semilla_desarrollo import (
-    AREAS_CNEB_DEMO,
-    COMPETENCIAS_TRANSVERSALES_DEMO,
+    AREAS_SEMILLA,
     CUENTAS_DEMO,
     EVENTOS_AUDITORIA_DEMO,
     MATRICULAS_DEMO,
@@ -53,15 +53,18 @@ def test_definiciones_semilla_son_consistentes_con_reglas():
         assert cuentas_por_doc[m.documento_estudiante].rol == "estudiante"
     for sec in SECCIONES_DEMO:
         assert "A" <= sec.letra <= "P"
-    assert len(AREAS_CNEB_DEMO) >= 2
-    assert len(COMPETENCIAS_TRANSVERSALES_DEMO) >= 1
+    catalogo = {(area.nivel, area.nombre) for area in AREAS_CNEB}
+    assert set(AREAS_SEMILLA) <= catalogo
+    for sec in SECCIONES_DEMO:
+        assert any(nivel == sec.nivel for nivel, _ in AREAS_SEMILLA)
     assert len(SOLICITUDES_DEMO) >= 2
     assert len(EVENTOS_AUDITORIA_DEMO) >= 1
     assert all(ev.tipo in TIPOS_EVENTO_AUDITORIA and ev.tipo != "Todos" for ev in EVENTOS_AUDITORIA_DEMO)
 
 
 @pytest.mark.integracion
-def test_sembrar_crea_cuentas_vinculos_y_aviso(sesion_bd):
+def test_sembrar_crea_cuentas_vinculos_y_aviso(sesion_bd_con_catalogo):
+    sesion_bd = sesion_bd_con_catalogo
     resumen = sembrar(sesion_bd, contrasena="Portal2026!")
 
     usuarios = {u.documento: u for u in sesion_bd.scalars(select(Usuario))}
@@ -83,13 +86,14 @@ def test_sembrar_crea_cuentas_vinculos_y_aviso(sesion_bd):
         (2, "cerrado", True),
         (3, "enEvaluacion", False),
     ]
-    assert sesion_bd.scalar(select(func.count()).select_from(Asignatura)) == len(AREAS_CNEB_DEMO)
+    # La semilla usa el catálogo oficial que carga la migración y no le agrega áreas ni competencias.
+    assert sesion_bd.scalar(select(func.count()).select_from(Asignatura)) == len(AREAS_CNEB)
     assert sesion_bd.scalar(
         select(func.count())
         .select_from(Competencia)
         .where(Competencia.esTransversal.is_(True), Competencia.asignaturaId.is_(None))
-    ) == len(COMPETENCIAS_TRANSVERSALES_DEMO)
-    assert sesion_bd.scalar(select(func.count()).select_from(Capacidad)) >= len(AREAS_CNEB_DEMO)
+    ) == len(COMPETENCIAS_TRANSVERSALES)
+    assert sesion_bd.scalar(select(func.count()).select_from(Capacidad)) >= len(AREAS_CNEB)
     assert sesion_bd.scalar(select(func.count()).select_from(Seccion)) == len(SECCIONES_DEMO)
     assert sesion_bd.scalar(select(func.count()).select_from(AsignacionDocente)) >= 1
     assert sesion_bd.scalar(select(func.count()).select_from(Matricula)) == len(MATRICULAS_DEMO)
@@ -104,7 +108,8 @@ def test_sembrar_crea_cuentas_vinculos_y_aviso(sesion_bd):
 
 
 @pytest.mark.integracion
-def test_sembrar_dos_veces_no_duplica(sesion_bd):
+def test_sembrar_dos_veces_no_duplica(sesion_bd_con_catalogo):
+    sesion_bd = sesion_bd_con_catalogo
     sembrar(sesion_bd, contrasena="Portal2026!")
     segundo = sembrar(sesion_bd, contrasena="Portal2026!")
 
@@ -112,7 +117,7 @@ def test_sembrar_dos_veces_no_duplica(sesion_bd):
     assert sesion_bd.scalar(select(func.count()).select_from(VinculoApoderado)) == 2
     assert sesion_bd.scalar(select(func.count()).select_from(AnioLectivo)) == 1
     assert sesion_bd.scalar(select(func.count()).select_from(Trimestre)) == 3
-    assert sesion_bd.scalar(select(func.count()).select_from(Asignatura)) == len(AREAS_CNEB_DEMO)
+    assert sesion_bd.scalar(select(func.count()).select_from(Asignatura)) == len(AREAS_CNEB)
     assert sesion_bd.scalar(select(func.count()).select_from(Seccion)) == len(SECCIONES_DEMO)
     assert sesion_bd.scalar(select(func.count()).select_from(Matricula)) == len(MATRICULAS_DEMO)
     assert sesion_bd.scalar(select(func.count()).select_from(SolicitudOperativa)) == len(SOLICITUDES_DEMO)
@@ -124,6 +129,12 @@ def test_sembrar_dos_veces_no_duplica(sesion_bd):
     assert sesion_bd.scalar(select(func.count()).select_from(Mensaje)) == 1
     assert segundo.creadas == 0
     assert segundo.codigos_pendientes == {}
+
+
+@pytest.mark.integracion
+def test_sembrar_sin_catalogo_migrado_falla_con_mensaje_claro(sesion_bd):
+    with pytest.raises(RuntimeError, match="alembic upgrade head"):
+        sembrar(sesion_bd, contrasena="Portal2026!")
 
 
 @pytest.mark.parametrize(

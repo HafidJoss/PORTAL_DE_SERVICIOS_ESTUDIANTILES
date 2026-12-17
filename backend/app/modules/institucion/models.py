@@ -32,7 +32,11 @@ ENUM_TIPO_SOLICITUD = Enum("cuenta", "asignacion", "reapertura", "catalogo", nam
 
 class AnioLectivo(ConId, ConMarcasTiempo, Base):
     __tablename__ = "anioLectivo"
-    __table_args__ = (CheckConstraint('"anio" BETWEEN 2020 AND 2100', name="AnioRango"),)
+    __table_args__ = (
+        CheckConstraint('"anio" BETWEEN 2020 AND 2100', name="AnioRango"),
+        # Un solo año vigente a la vez, aunque dos aperturas lleguen juntas.
+        Index("ixAnioLectivoVigente", "vigente", unique=True, postgresql_where=text('"vigente"')),
+    )
 
     anio: Mapped[int] = mapped_column(SmallInteger, unique=True)
     fechaInicio: Mapped[date] = mapped_column(Date)
@@ -89,6 +93,7 @@ class Asignatura(ConId, ConMarcasTiempo, Base):
 
     nombre: Mapped[str] = mapped_column(String(80))
     nivel: Mapped[str] = mapped_column(ENUM_NIVEL_EDUCATIVO)
+    activa: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
 
 
 class Competencia(ConId, ConMarcasTiempo, Base):
@@ -100,6 +105,8 @@ class Competencia(ConId, ConMarcasTiempo, Base):
             '("esTransversal" AND "asignaturaId" IS NULL) OR (NOT "esTransversal" AND "asignaturaId" IS NOT NULL)',
             name="AsignaturaSegunTipo",
         ),
+        UniqueConstraint("asignaturaId", "codigo"),
+        Index("ixCompetenciaTransversalCodigo", "codigo", unique=True, postgresql_where=text('"esTransversal"')),
     )
 
     asignaturaId: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("asignatura.id"), index=True)
@@ -111,6 +118,7 @@ class Competencia(ConId, ConMarcasTiempo, Base):
 
 class Capacidad(ConId, ConMarcasTiempo, Base):
     __tablename__ = "capacidad"
+    __table_args__ = (UniqueConstraint("competenciaId", "nombre"),)
 
     competenciaId: Mapped[uuid.UUID] = mapped_column(ForeignKey("competencia.id"), index=True)
     nombre: Mapped[str] = mapped_column(String(255))

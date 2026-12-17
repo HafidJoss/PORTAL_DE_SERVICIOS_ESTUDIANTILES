@@ -194,10 +194,25 @@ def sesion_bd(motor_pruebas: sa.Engine) -> Iterator[Session]:
     """Sesión dentro de una transacción externa que se revierte al final de cada prueba.
 
     Los commit del código bajo prueba solo liberan savepoints, de modo que cada prueba
-    empieza con la base vacía.
+    empieza con la base vacía. El catálogo CNEB que carga la migración `0004` también se
+    vacía dentro de esa transacción; su carga se prueba en `test_integracion_migracion_cneb.py`.
+    Para leerlo tal como queda tras migrar, usar `sesion_bd_con_catalogo`.
     """
+    yield from _sesion_en_transaccion(motor_pruebas, vaciar_catalogo=True)
+
+
+@pytest.fixture
+def sesion_bd_con_catalogo(motor_pruebas: sa.Engine) -> Iterator[Session]:
+    """Como `sesion_bd`, pero conserva el catálogo CNEB oficial que deja la migración."""
+    yield from _sesion_en_transaccion(motor_pruebas, vaciar_catalogo=False)
+
+
+def _sesion_en_transaccion(motor_pruebas: sa.Engine, *, vaciar_catalogo: bool) -> Iterator[Session]:
     conexion = motor_pruebas.connect()
     transaccion = conexion.begin()
+    if vaciar_catalogo:
+        for tabla in ("capacidad", "competencia", "asignatura"):
+            conexion.execute(sa.text(f"DELETE FROM {tabla}"))
     sesion = Session(bind=conexion, join_transaction_mode="create_savepoint", expire_on_commit=False)
     try:
         yield sesion
@@ -210,6 +225,16 @@ def sesion_bd(motor_pruebas: sa.Engine) -> Iterator[Session]:
 @pytest.fixture
 def app_bd(sesion_bd: Session) -> FastAPI:
     """App FastAPI cuya sesión por petición es `sesion_bd` (mismo Unit of Work que producción)."""
+    return _app_con_sesion(sesion_bd)
+
+
+@pytest.fixture
+def app_bd_con_catalogo(sesion_bd_con_catalogo: Session) -> FastAPI:
+    """Como `app_bd`, pero sobre la base con el catálogo CNEB oficial que deja la migración."""
+    return _app_con_sesion(sesion_bd_con_catalogo)
+
+
+def _app_con_sesion(sesion_bd: Session) -> FastAPI:
     from app.core.database import obtener_sesion_bd
     from app.main import crear_app
 
