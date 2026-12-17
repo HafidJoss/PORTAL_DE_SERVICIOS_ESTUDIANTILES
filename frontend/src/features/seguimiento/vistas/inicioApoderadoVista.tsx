@@ -169,6 +169,25 @@ export function InicioApoderadoVista({
       <BannerPortada
         titulo={`Hola, ${primerNombre}`}
         subtitulo={`${datos.estudiante_nombre} · ${datos.grado_seccion}`}
+        acciones={
+          datos.estado_escolar && datos.estado_escolar !== "Activo" ? (
+            <span
+              role="status"
+              style={{
+                padding: "4px 12px",
+                borderRadius: "var(--radius-pill)",
+                backgroundColor: "rgba(251, 191, 36, 0.22)",
+                color: "#FEF3C7",
+                border: "1px solid rgba(251, 191, 36, 0.45)",
+                fontFamily: "var(--font-button)",
+                fontWeight: 600,
+                fontSize: 12,
+              }}
+            >
+              {datos.estado_escolar}
+            </span>
+          ) : null
+        }
       />
 
       <section

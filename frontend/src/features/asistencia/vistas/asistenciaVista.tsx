@@ -229,6 +229,7 @@ export function AsistenciaVista({ usuario, hijoActivoId }: AsistenciaVistaProps)
             <CalendarioAsistencia
               tituloMes={`${metaMes.nombreLargo} ${datos.anio}`}
               celdas={celdas}
+              seccionVigente={datos.seccion}
             />
 
             <Tarjeta>

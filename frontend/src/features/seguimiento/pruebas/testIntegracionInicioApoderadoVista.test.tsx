@@ -298,4 +298,22 @@ describe("InicioApoderadoVista", () => {
       expect(screen.getByText(/No hay comunicados en esta vista/i)).toBeInTheDocument();
     });
   });
+
+  it("muestra insignia de estado escolar cuando el menor está Trasladado o Retirado", async () => {
+    server.use(
+      http.get("*/api/v1/seguimiento/apoderados/apo-demo-1/hijos/est-demo-1/inicio", () =>
+        HttpResponse.json({
+          ...INICIO_LUIS,
+          grado_seccion: "3.° C",
+          estado_escolar: "Trasladado",
+          pendientes_total: 0,
+          proximas_entregas: [],
+        }),
+      ),
+    );
+
+    renderVista("est-demo-1");
+
+    expect(await screen.findByText("Trasladado")).toBeInTheDocument();
+  });
 });

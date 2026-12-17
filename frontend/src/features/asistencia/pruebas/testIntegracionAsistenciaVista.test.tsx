@@ -355,4 +355,26 @@ describe("AsistenciaVista", () => {
     });
     expect(screen.getByText("Ingreso 07:54 a primera hora.")).toBeInTheDocument();
   });
+
+  it("muestra la sección de origen en los días que difieren de la sección vigente tras un traslado", async () => {
+    server.use(
+      http.get("*/api/v1/asistencia/estudiantes/est-1", () =>
+        HttpResponse.json({
+          ...ASISTENCIA_NOV,
+          seccion: "3.° B",
+          dias: [
+            { dia: 2, codigo: "P", nombre_estado: "Presente", seccion: "3.° C" },
+            { dia: 4, codigo: "P", nombre_estado: "Presente", seccion: "3.° B" },
+          ],
+          incidencias: [],
+        }),
+      ),
+    );
+
+    renderAsistencia();
+
+    expect(await screen.findByText(/Sección 3\.° B/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Día 2: Presente · 3\.° C/i)).toBeInTheDocument();
+    expect(screen.getByText("3.° C")).toBeInTheDocument();
+  });
 });

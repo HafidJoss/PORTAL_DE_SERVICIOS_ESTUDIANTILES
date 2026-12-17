@@ -8,12 +8,17 @@ import {
 interface CalendarioAsistenciaProps {
   tituloMes: string;
   celdas: CeldaCalendarioAsistencia[];
+  seccionVigente?: string;
 }
 
 const CABECERA_DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie"];
 
 /** Calendario semanal lunes a viernes de asistencia con leyenda de códigos. */
-export function CalendarioAsistencia({ tituloMes, celdas }: CalendarioAsistenciaProps) {
+export function CalendarioAsistencia({
+  tituloMes,
+  celdas,
+  seccionVigente,
+}: CalendarioAsistenciaProps) {
   return (
     <Tarjeta>
       <h2
@@ -61,11 +66,18 @@ export function CalendarioAsistencia({ tituloMes, celdas }: CalendarioAsistencia
             return <div key={`hueco-${indice}`} aria-hidden="true" style={{ minHeight: 54 }} />;
           }
           const estilo = ESTILO_CODIGO_ASISTENCIA[celda.codigo];
+          const seccionOrigen =
+            celda.codigo &&
+            celda.seccion &&
+            seccionVigente &&
+            celda.seccion !== seccionVigente
+              ? celda.seccion
+              : "";
           return (
             <div
               key={`dia-${celda.dia}`}
               role="gridcell"
-              aria-label={`Día ${celda.dia}: ${celda.nombreEstado}`}
+              aria-label={`Día ${celda.dia}: ${celda.nombreEstado}${seccionOrigen ? ` · ${seccionOrigen}` : ""}`}
               style={{
                 minHeight: 54,
                 borderRadius: "var(--radius-md)",
@@ -89,6 +101,11 @@ export function CalendarioAsistencia({ tituloMes, celdas }: CalendarioAsistencia
               >
                 {celda.codigo || "—"}
               </span>
+              {seccionOrigen ? (
+                <span style={{ fontSize: 10, fontWeight: 600, opacity: 0.9 }}>
+                  {seccionOrigen}
+                </span>
+              ) : null}
             </div>
           );
         })}

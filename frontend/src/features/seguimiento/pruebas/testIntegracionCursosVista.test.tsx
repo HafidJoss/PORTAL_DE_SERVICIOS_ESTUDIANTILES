@@ -98,6 +98,24 @@ describe("CursosVista", () => {
     expect(enlacesTrabajos[0]).toHaveAttribute("href", "/cursos/mat?tab=trabajos");
   });
 
+  it("muestra insignia de estado escolar cuando el estudiante está Retirado o Trasladado", async () => {
+    server.use(
+      http.get("*/api/v1/seguimiento/estudiantes/est-1/cursos", () =>
+        HttpResponse.json({
+          ...CURSOS_DEMO,
+          grado_seccion: "3.° C",
+          estado_escolar: "Retirado",
+          total_pendientes: 0,
+        }),
+      ),
+    );
+
+    renderCursos();
+
+    expect(await screen.findByText("Retirado")).toBeInTheDocument();
+    expect(screen.getByText(/3\.° C/)).toBeInTheDocument();
+  });
+
   it("maneja lista vacia, error con reintento y restriccion de perfil", async () => {
     const user = userEvent.setup();
     let fallo = true;

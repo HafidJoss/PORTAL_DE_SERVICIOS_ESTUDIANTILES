@@ -58,7 +58,24 @@ export function CursosVista({ usuario, hijoActivoId }: CursosVistaProps) {
         subtitulo={subtituloBanner}
         acciones={
           datos ? (
-            <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: 20, flexWrap: "wrap", alignItems: "center" }}>
+              {datos.estado_escolar && datos.estado_escolar !== "Activo" ? (
+                <span
+                  role="status"
+                  style={{
+                    padding: "4px 12px",
+                    borderRadius: "var(--radius-pill)",
+                    backgroundColor: "rgba(251, 191, 36, 0.22)",
+                    color: "#FEF3C7",
+                    border: "1px solid rgba(251, 191, 36, 0.45)",
+                    fontFamily: "var(--font-button)",
+                    fontWeight: 600,
+                    fontSize: 12,
+                  }}
+                >
+                  {datos.estado_escolar}
+                </span>
+              ) : null}
               <div>
                 <div style={{ fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: 24 }}>
                   {datos.cursos.length}

@@ -7,6 +7,7 @@ export interface CeldaCalendarioAsistencia {
   dia: number | null;
   codigo: DiaAsistenciaOutCodigo;
   nombreEstado: string;
+  seccion?: string;
 }
 
 export interface ItemLeyendaAsistencia {
@@ -82,6 +83,7 @@ export function construirGrillaLaboral(
       dia,
       codigo: registro?.codigo ?? "",
       nombreEstado: registro?.nombre_estado ?? "Sin registro",
+      seccion: registro?.seccion ?? "",
     });
   }
 

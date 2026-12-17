@@ -103,18 +103,37 @@ export function InicioVista({ usuario }: InicioVistaProps) {
         titulo={`¡Hola, ${primerNombre}!`}
         subtitulo={
           datos
-            ? `Última visita: ${datos.ultima_visita} · ${datos.novedades_sin_ver} novedades sin ver`
+            ? `${datos.grado_seccion ? `${datos.grado_seccion} · ` : ""}Última visita: ${datos.ultima_visita} · ${datos.novedades_sin_ver} novedades sin ver`
             : "Resumen de tu seguimiento diario"
         }
         acciones={
           datos ? (
-            <Boton
-              variant="secondary"
-              disabled={marcarVisto.isPending || datos.novedades_sin_ver === 0}
-              onClick={() => void manejarMarcarVisto()}
-            >
-              {marcarVisto.isPending ? "Marcando..." : "Marcar todo como visto"}
-            </Boton>
+            <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+              {datos.estado_escolar && datos.estado_escolar !== "Activo" ? (
+                <span
+                  role="status"
+                  style={{
+                    padding: "4px 12px",
+                    borderRadius: "var(--radius-pill)",
+                    backgroundColor: "rgba(251, 191, 36, 0.22)",
+                    color: "#FEF3C7",
+                    border: "1px solid rgba(251, 191, 36, 0.45)",
+                    fontFamily: "var(--font-button)",
+                    fontWeight: 600,
+                    fontSize: 12,
+                  }}
+                >
+                  {datos.estado_escolar}
+                </span>
+              ) : null}
+              <Boton
+                variant="secondary"
+                disabled={marcarVisto.isPending || datos.novedades_sin_ver === 0}
+                onClick={() => void manejarMarcarVisto()}
+              >
+                {marcarVisto.isPending ? "Marcando..." : "Marcar todo como visto"}
+              </Boton>
+            </div>
           ) : null
         }
       />
