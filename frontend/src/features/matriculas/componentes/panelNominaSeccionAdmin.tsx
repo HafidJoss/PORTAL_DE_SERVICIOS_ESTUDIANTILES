@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { IdCard, UserPlus, X } from "lucide-react";
+import { Link, useInRouterContext } from "react-router-dom";
 
 import {
   getListarEstudiantesSeccionApiV1MatriculasSeccionesSeccionIdEstudiantesGetQueryKey,
@@ -8,6 +9,7 @@ import {
   useAsignarEstudianteDesdePoolApiV1MatriculasAsignarPost,
   useCambiarEstadoEstudianteApiV1MatriculasEstudiantesEstudianteIdEstadoPatch,
   useListarEstudiantesSeccionApiV1MatriculasSeccionesSeccionIdEstudiantesGet,
+  useListarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet,
   useListarEstudiantesSinSeccionApiV1MatriculasSinSeccionGet,
   useMoverEstudianteSeccionApiV1MatriculasEstudiantesEstudianteIdMoverPatch,
 } from "../../../api/generated/matriculas/matriculas";
@@ -47,10 +49,14 @@ export function PanelNominaSeccionAdmin({
   onCambioNomina,
 }: PanelNominaSeccionAdminProps) {
   const queryClient = useQueryClient();
+  const enRouter = useInRouterContext();
   const [resumenAbiertoId, setResumenAbiertoId] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState("");
 
   const consultaPool = useListarEstudiantesSinSeccionApiV1MatriculasSinSeccionGet();
+  const consultaSinMatricula = useListarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet({
+    query: { retry: false },
+  });
   const consultaNomina =
     useListarEstudiantesSeccionApiV1MatriculasSeccionesSeccionIdEstudiantesGet(
       seccionId ?? "",
@@ -138,6 +144,8 @@ export function PanelNominaSeccionAdmin({
 
   const poolEstudiantes =
     consultaPool.data?.status === 200 ? consultaPool.data.data.estudiantes : [];
+  const totalSinMatricula =
+    consultaSinMatricula.data?.status === 200 ? consultaSinMatricula.data.data.total : 0;
   const nomina = consultaNomina.data?.status === 200 ? consultaNomina.data.data : null;
 
   return (
@@ -207,6 +215,43 @@ export function PanelNominaSeccionAdmin({
               <X size={18} />
             </button>
           </div>
+
+          {totalSinMatricula > 0 ? (
+            <div
+              style={{
+                padding: "10px 20px",
+                backgroundColor: "#FFFBEB",
+                borderBottom: "1px solid #FDE68A",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 10,
+                fontSize: 13,
+                color: "#92400E",
+                flexWrap: "wrap",
+              }}
+            >
+              <span>
+                {totalSinMatricula}{" "}
+                {totalSinMatricula === 1 ? "estudiante" : "estudiantes"} sin matrícula
+              </span>
+              {enRouter ? (
+                <Link
+                  to="/cuentas?filtro=sin-matricula"
+                  style={{ color: "#92400E", fontWeight: 600, textDecoration: "underline" }}
+                >
+                  Completar en Cuentas
+                </Link>
+              ) : (
+                <a
+                  href="/cuentas?filtro=sin-matricula"
+                  style={{ color: "#92400E", fontWeight: 600, textDecoration: "underline" }}
+                >
+                  Completar en Cuentas
+                </a>
+              )}
+            </div>
+          ) : null}
 
           {poolEstudiantes.length === 0 ? (
             <div style={{ padding: 20, fontSize: 14, color: "var(--text-muted)" }}>

@@ -1,7 +1,22 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { KeyRound, Lock, LockOpen, Pencil, Search, UserPlus } from "lucide-react";
+import {
+  GraduationCap,
+  KeyRound,
+  Lock,
+  LockOpen,
+  Pencil,
+  Search,
+  UserPlus,
+  Users,
+} from "lucide-react";
+import { useInRouterContext, useLocation } from "react-router-dom";
 
+import {
+  getListarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetQueryKey,
+  getListarEstudiantesSinSeccionApiV1MatriculasSinSeccionGetQueryKey,
+  useListarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet,
+} from "../../../api/generated/matriculas/matriculas";
 import {
   getListarCuentasPersonasApiV1PersonasCuentasGetQueryKey,
   useCambiarEstadoCuentaPersonaApiV1PersonasCuentasCuentaIdEstadoPatch,
@@ -17,6 +32,8 @@ import type {
 } from "../../../api/generated/model";
 import { ProblemDetailError } from "../../../api/clienteHttp";
 import { BannerPortada } from "../../../shared/componentes/bannerPortada";
+import { DialogoHijosVinculados } from "../componentes/dialogoHijosVinculados";
+import { DialogoMatricularEstudiante } from "../componentes/dialogoMatricularEstudiante";
 
 type PestanaEstado = "todas" | "activa" | "pendiente" | "bloqueada";
 
@@ -63,10 +80,25 @@ const TITULO_PESTANA: Record<PestanaEstado, string> = {
   bloqueada: "Cuentas bloqueadas",
 };
 
+function useSearchSeguro(): string {
+  const enRouter = useInRouterContext();
+  if (enRouter) {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    return useLocation().search;
+  }
+  return typeof window !== "undefined" ? window.location.search : "";
+}
+
 export function CuentasAdminVista() {
   const queryClient = useQueryClient();
+  const search = useSearchSeguro();
+  const filtroUrlSinMatricula = new URLSearchParams(search).get("filtro") === "sin-matricula";
+
   const [estadoFiltro, setEstadoFiltro] = useState<PestanaEstado>("todas");
-  const [rolFiltro, setRolFiltro] = useState<string>("Todos");
+  const [rolFiltro, setRolFiltro] = useState<string>(
+    filtroUrlSinMatricula ? "Estudiante" : "Todos",
+  );
+  const [soloSinMatricula, setSoloSinMatricula] = useState(filtroUrlSinMatricula);
   const [busqueda, setBusqueda] = useState("");
   const [formAbierto, setFormAbierto] = useState(false);
   const [editandoId, setEditandoId] = useState<string | null>(null);
@@ -75,12 +107,21 @@ export function CuentasAdminVista() {
   const [rolForm, setRolForm] = useState<CuentaPersonaOutRol>("Apoderado");
   const [errorForm, setErrorForm] = useState("");
   const [mensajeExito, setMensajeExito] = useState("");
+  const [matriculandoCuenta, setMatriculandoCuenta] = useState<CuentaPersonaOut | null>(null);
+  const [apoderadoVinculos, setApoderadoVinculos] = useState<CuentaPersonaOut | null>(null);
 
   const consulta = useListarCuentasPersonasApiV1PersonasCuentasGet({
     estado: estadoFiltro,
     rol: rolFiltro,
     q: busqueda,
   });
+  const consultaSinMatricula = useListarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGet({
+    query: { retry: false },
+  });
+  const consultaEstudiantesParaVinculo = useListarCuentasPersonasApiV1PersonasCuentasGet(
+    { estado: "todas", rol: "Estudiante", q: "" },
+    { query: { enabled: Boolean(apoderadoVinculos) } },
+  );
 
   const crearMutation = useCrearCuentaPersonaApiV1PersonasCuentasPost();
   const editarMutation = useEditarCuentaPersonaApiV1PersonasCuentasCuentaIdPatch();
@@ -89,15 +130,36 @@ export function CuentasAdminVista() {
   const estadoMutation = useCambiarEstadoCuentaPersonaApiV1PersonasCuentasCuentaIdEstadoPatch();
 
   const datos = consulta.data?.status === 200 ? consulta.data.data : null;
+  const datosSinMatricula =
+    consultaSinMatricula.data?.status === 200 ? consultaSinMatricula.data.data : null;
+  const mapaSinMatricula = new Map(
+    (datosSinMatricula?.estudiantes ?? []).map((e) => [e.persona_id, e]),
+  );
+  const anioVigente = datosSinMatricula?.anio ?? new Date().getFullYear();
+  const cuentasVisibles = (datos?.cuentas ?? []).filter(
+    (c) => !soloSinMatricula || mapaSinMatricula.has(c.id),
+  );
+  const estudiantesDisponibles =
+    consultaEstudiantesParaVinculo.data?.status === 200
+      ? consultaEstudiantesParaVinculo.data.data.cuentas
+      : (datos?.cuentas ?? []).filter((c) => c.rol === "Estudiante");
 
   async function refrescar() {
-    await queryClient.invalidateQueries({
-      queryKey: getListarCuentasPersonasApiV1PersonasCuentasGetQueryKey({
-        estado: estadoFiltro,
-        rol: rolFiltro,
-        q: busqueda,
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: getListarCuentasPersonasApiV1PersonasCuentasGetQueryKey({
+          estado: estadoFiltro,
+          rol: rolFiltro,
+          q: busqueda,
+        }),
       }),
-    });
+      queryClient.invalidateQueries({
+        queryKey: getListarEstudiantesSinMatriculaApiV1MatriculasSinMatriculaGetQueryKey(),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: getListarEstudiantesSinSeccionApiV1MatriculasSinSeccionGetQueryKey(),
+      }),
+    ]);
   }
 
   function abrirCrear() {
@@ -485,6 +547,76 @@ export function CuentasAdminVista() {
         </section>
       ) : null}
 
+      {matriculandoCuenta ? (
+        <DialogoMatricularEstudiante
+          cuenta={matriculandoCuenta}
+          anio={anioVigente}
+          codigoInicial={mapaSinMatricula.get(matriculandoCuenta.id)?.codigo_siagie}
+          onCerrar={() => setMatriculandoCuenta(null)}
+          onMatriculado={async (res) => {
+            setMatriculandoCuenta(null);
+            setMensajeExito(
+              `Matrícula de ${res.nombre} registrada en ${res.grado}.° de ${res.nivel}. Ya aparece en Sin sección.`,
+            );
+            await refrescar();
+          }}
+        />
+      ) : null}
+
+      {apoderadoVinculos ? (
+        <DialogoHijosVinculados
+          apoderado={apoderadoVinculos}
+          estudiantes={estudiantesDisponibles}
+          onCerrar={() => setApoderadoVinculos(null)}
+          onCambio={refrescar}
+        />
+      ) : null}
+
+      {(datosSinMatricula?.total ?? 0) > 0 ? (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 10,
+            padding: "10px 14px",
+            borderRadius: 12,
+            backgroundColor: "#FFFBEB",
+            border: "1px solid #FDE68A",
+            fontSize: 13,
+            color: "#92400E",
+            flexWrap: "wrap",
+          }}
+        >
+          <span>
+            Hay {datosSinMatricula!.total}{" "}
+            {datosSinMatricula!.total === 1 ? "estudiante" : "estudiantes"} sin matrícula{" "}
+            {anioVigente}.
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const siguiente = !soloSinMatricula;
+              setSoloSinMatricula(siguiente);
+              if (siguiente) setRolFiltro("Estudiante");
+            }}
+            style={{
+              height: 30,
+              padding: "0 12px",
+              border: "1px solid #D97706",
+              borderRadius: "var(--radius-pill)",
+              backgroundColor: soloSinMatricula ? "#D97706" : "#FFFFFF",
+              color: soloSinMatricula ? "#FFFFFF" : "#92400E",
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            {soloSinMatricula ? "Ver todas las cuentas" : "Filtrar sin matrícula"}
+          </button>
+        </div>
+      ) : null}
+
       <section
         style={{
           backgroundColor: "var(--bg-surface)",
@@ -504,16 +636,38 @@ export function CuentasAdminVista() {
             </tr>
           </thead>
           <tbody>
-            {datos?.cuentas.map((c) => {
+            {cuentasVisibles.map((c) => {
               const est = ESTILO_ESTADO[c.estado];
               const rolSt = ESTILO_ROL[c.rol];
               const protegida = c.rol === "Administrador";
+              const pendienteMatricula = c.rol === "Estudiante" && mapaSinMatricula.has(c.id);
               return (
                 <tr key={c.id} style={{ borderBottom: "1px solid var(--border-subtle)" }}>
                   <td style={{ padding: "10px 14px" }}>
-                    <div style={{ fontWeight: 500 }}>{c.nombre}</div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <span style={{ fontWeight: 500 }}>{c.nombre}</span>
+                      {pendienteMatricula ? (
+                        <span
+                          style={{
+                            height: 20,
+                            padding: "0 8px",
+                            borderRadius: "var(--radius-pill)",
+                            backgroundColor: "#FFFBEB",
+                            color: "#B45309",
+                            border: "1px solid #FDE68A",
+                            fontSize: 11,
+                            fontWeight: 600,
+                            display: "inline-flex",
+                            alignItems: "center",
+                          }}
+                        >
+                          Sin matrícula {anioVigente}
+                        </span>
+                      ) : null}
+                    </div>
                     <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
                       DNI {c.dni}
+                      {c.codigo_siagie ? ` · SIAGIE ${c.codigo_siagie}` : ""}
                       {c.extra}
                     </div>
                   </td>
@@ -570,7 +724,61 @@ export function CuentasAdminVista() {
                   </td>
                   <td style={{ padding: "10px 14px", textAlign: "right" }}>
                     {!protegida ? (
-                      <div style={{ display: "inline-flex", gap: 4 }}>
+                      <div style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
+                        {pendienteMatricula ? (
+                          <button
+                            type="button"
+                            aria-label={`Matricular a ${c.nombre}`}
+                            onClick={() => {
+                              setApoderadoVinculos(null);
+                              setFormAbierto(false);
+                              setMatriculandoCuenta(c);
+                            }}
+                            style={{
+                              height: 30,
+                              padding: "0 10px",
+                              border: "1px solid var(--color-primary)",
+                              borderRadius: "var(--radius-pill)",
+                              backgroundColor: "var(--color-primary-light)",
+                              color: "var(--color-primary)",
+                              fontSize: 12,
+                              fontWeight: 600,
+                              cursor: "pointer",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 4,
+                            }}
+                          >
+                            <GraduationCap size={14} /> Matricular
+                          </button>
+                        ) : null}
+                        {c.rol === "Apoderado" ? (
+                          <button
+                            type="button"
+                            aria-label={`Hijos vinculados de ${c.nombre}`}
+                            onClick={() => {
+                              setMatriculandoCuenta(null);
+                              setFormAbierto(false);
+                              setApoderadoVinculos(c);
+                            }}
+                            style={{
+                              height: 30,
+                              padding: "0 10px",
+                              border: "1px solid var(--border-subtle)",
+                              borderRadius: "var(--radius-pill)",
+                              backgroundColor: "var(--bg-surface)",
+                              color: "var(--text-main)",
+                              fontSize: 12,
+                              fontWeight: 600,
+                              cursor: "pointer",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 4,
+                            }}
+                          >
+                            <Users size={14} /> Hijos vinculados
+                          </button>
+                        ) : null}
                         <button
                           type="button"
                           aria-label={`Editar a ${c.nombre}`}
@@ -635,7 +843,7 @@ export function CuentasAdminVista() {
             })}
           </tbody>
         </table>
-        {datos && datos.cuentas.length === 0 ? (
+        {datos && cuentasVisibles.length === 0 ? (
           <div style={{ padding: 24, textAlign: "center", color: "var(--text-muted)" }}>
             Sin resultados.
           </div>

@@ -51,6 +51,16 @@ describe("PanelNominaSeccionAdmin", () => {
 
     server.use(
       http.get("*/api/v1/matriculas/sin-seccion", () => HttpResponse.json(pool)),
+      http.get("*/api/v1/matriculas/sin-matricula", () =>
+        HttpResponse.json({
+          total: 2,
+          anio: 2026,
+          estudiantes: [
+            { persona_id: "p1", nombre: "Ana Uno", dni: "75000001", codigo_siagie: null },
+            { persona_id: "p2", nombre: "Berta Dos", dni: "75000002", codigo_siagie: null },
+          ],
+        }),
+      ),
       http.get("*/api/v1/matriculas/secciones/S1P/estudiantes", () => HttpResponse.json(nomina)),
       http.post("*/api/v1/matriculas/asignar", async ({ request }) => {
         const body = (await request.json()) as { estudiante_id: string };
@@ -104,6 +114,11 @@ describe("PanelNominaSeccionAdmin", () => {
     );
 
     expect(await screen.findByText("Prado Infanzón, Thiago")).toBeInTheDocument();
+    expect(screen.getByText(/2 estudiantes sin matrícula/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Completar en Cuentas/i })).toHaveAttribute(
+      "href",
+      "/cuentas?filtro=sin-matricula",
+    );
     expect(screen.getByRole("button", { name: "Es de 4.° grado" })).toBeDisabled();
 
     await user.click(screen.getByRole("button", { name: /Asignar a 1.° P/i }));

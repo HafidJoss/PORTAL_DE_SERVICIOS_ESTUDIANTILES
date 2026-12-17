@@ -39,6 +39,9 @@ describe("CuentasAdminVista", () => {
     ];
 
     server.use(
+      http.get("*/api/v1/matriculas/sin-matricula", () =>
+        HttpResponse.json({ total: 0, anio: 2026, estudiantes: [] }),
+      ),
       http.get("*/api/v1/personas/cuentas", ({ request }) => {
         const url = new URL(request.url);
         const estado = url.searchParams.get("estado") ?? "todas";
