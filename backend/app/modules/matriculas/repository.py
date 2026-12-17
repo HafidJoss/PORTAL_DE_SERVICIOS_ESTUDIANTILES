@@ -3,8 +3,10 @@
 import uuid
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .exceptions import MatriculaDuplicadaError
 from .models import Matricula
 
 
@@ -55,6 +57,18 @@ class RepositorioMatriculasBD:
         )
         return list(self._sesion.scalars(consulta).all())
 
+    def obtener_por_estudiantes_y_anio(
+        self, estudiante_ids: list[uuid.UUID], anio_lectivo_id: uuid.UUID
+    ) -> list[Matricula]:
+        """Devuelve todas las matrículas (activas, retiradas o trasladadas) en el año lectivo."""
+        if not estudiante_ids:
+            return []
+        consulta = select(Matricula).where(
+            Matricula.estudianteId.in_(estudiante_ids),
+            Matricula.anioLectivoId == anio_lectivo_id,
+        )
+        return list(self._sesion.scalars(consulta).all())
+
     def contar_en_seccion(self, seccion_id: uuid.UUID) -> int:
         """Cuenta los estudiantes asignados a una sección (bloqueo de eliminación RF03)."""
         consulta = select(func.count()).select_from(Matricula).where(Matricula.seccionId == seccion_id)
@@ -80,3 +94,44 @@ class RepositorioMatriculasBD:
         self._sesion.add(matricula)
         self._sesion.flush()
         return matricula
+
+    def crear_matricula(
+        self,
+        *,
+        estudiante_id: uuid.UUID,
+        anio_lectivo_id: uuid.UUID,
+        nivel: str,
+        grado: int,
+        observacion: str | None = None,
+    ) -> Matricula:
+        """Crea una matrícula en el año vigente sin sección y en estado activo; traduce conflicto único a 409."""
+        matricula = Matricula(
+            estudianteId=estudiante_id,
+            anioLectivoId=anio_lectivo_id,
+            seccionId=None,
+            nivel=nivel,
+            grado=grado,
+            estado="activo",
+            observacion=observacion,
+        )
+        try:
+            with self._sesion.begin_nested():
+                self._sesion.add(matricula)
+                self._sesion.flush()
+        except IntegrityError as error:
+            raise MatriculaDuplicadaError(
+                "El estudiante ya cuenta con una matrícula registrada en el año lectivo vigente."
+            ) from error
+        return matricula
+
+    def estudiantes_matriculados_en_anio(
+        self, estudiante_ids: list[uuid.UUID], anio_lectivo_id: uuid.UUID
+    ) -> set[uuid.UUID]:
+        """Devuelve en una sola consulta qué `estudiante_id` tienen matrícula en el año lectivo indicado."""
+        if not estudiante_ids:
+            return set()
+        consulta = select(Matricula.estudianteId).where(
+            Matricula.estudianteId.in_(estudiante_ids),
+            Matricula.anioLectivoId == anio_lectivo_id,
+        )
+        return set(self._sesion.scalars(consulta).all())

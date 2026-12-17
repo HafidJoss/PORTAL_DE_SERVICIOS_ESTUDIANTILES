@@ -15,12 +15,14 @@ from app.core.roles import etiqueta_rol
 from app.modules.identidad.service import UsuarioAutenticado
 
 from . import reglas
-from .exceptions import MatriculaNoEncontradaError
+from .exceptions import MatriculaNoEncontradaError, MatriculaSinAnioLectivoError
 from .repository import RepositorioMatriculasBD
 from .schemas import (
     EstadoEstudianteSeccion,
     EstudianteNominaSeccionOut,
+    EstudianteSinMatriculaOut,
     EstudianteSinSeccionOut,
+    EstudiantesSinMatriculaOut,
     MoverEstudianteOut,
     NominaSeccionOut,
     OpcionSeccionDestinoOut,
@@ -56,12 +58,25 @@ class RepositorioMatriculas(Protocol):
     def contar_en_seccion(self, seccion_id: uuid.UUID) -> int: ...
     def contar_por_secciones(self, seccion_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]: ...
     def guardar(self, matricula: Any) -> Any: ...
+    def crear_matricula(
+        self,
+        *,
+        estudiante_id: uuid.UUID,
+        anio_lectivo_id: uuid.UUID,
+        nivel: str,
+        grado: int,
+        observacion: str | None = None,
+    ) -> Any: ...
+    def estudiantes_matriculados_en_anio(
+        self, estudiante_ids: list[uuid.UUID], anio_lectivo_id: uuid.UUID
+    ) -> set[uuid.UUID]: ...
 
 
 class InstitucionMatriculas(Protocol):
     """Contrato consumido desde `institucion.service`."""
 
     def obtener_anio_vigente(self) -> Any: ...
+    def buscar_anio_vigente(self) -> Any | None: ...
     def obtener_info_seccion(self, seccion_id: uuid.UUID) -> Any: ...
     def listar_info_secciones_grado(
         self, anio_lectivo_id: uuid.UUID, nivel_etiqueta: str, grado: int
@@ -74,6 +89,8 @@ class PersonasMatriculas(Protocol):
     """Contrato consumido desde `personas.service`."""
 
     def datos_estudiantes(self, estudiante_ids: list[uuid.UUID]) -> dict[uuid.UUID, Any]: ...
+    def asegurar_ficha_estudiante(self, persona_id: uuid.UUID, codigo_siagie: str) -> Any: ...
+    def listar_estudiantes_basicos(self) -> list[Any]: ...
 
 
 class AuditoriaMatriculas(Protocol):
@@ -142,6 +159,32 @@ class ServicioMatriculas:
         estudiantes.sort(key=lambda est: est.nombre.lower())
         return PoolSinSeccionOut(total=len(estudiantes), estudiantes=estudiantes)
 
+    def listar_sin_matricula(self, actor: UsuarioAutenticado) -> EstudiantesSinMatriculaOut:
+        """Lista cuentas Estudiante sin matrícula en el año vigente, ordenadas alfabéticamente (RF21)."""
+        reglas.validar_permiso_matriculas(actor.rol)
+        anio = self._anio_vigente_o_falla()
+        basicos = self._personas.listar_estudiantes_basicos()
+        ids_con_ficha = [b.estudiante_id for b in basicos if b.estudiante_id is not None]
+        matriculados = (
+            self._repo.estudiantes_matriculados_en_anio(ids_con_ficha, anio.id) if ids_con_ficha else set()
+        )
+        pendientes = [
+            EstudianteSinMatriculaOut(
+                persona_id=str(b.persona_id),
+                nombre=b.nombre_completo,
+                dni=b.documento,
+                codigo_siagie=b.codigo_siagie,
+            )
+            for b in basicos
+            if b.estudiante_id is None or b.estudiante_id not in matriculados
+        ]
+        pendientes.sort(key=lambda est: est.nombre.casefold())
+        return EstudiantesSinMatriculaOut(
+            total=len(pendientes),
+            anio=int(getattr(anio, "anio", 0)),
+            estudiantes=pendientes,
+        )
+
     def listar_nomina_seccion(self, actor: UsuarioAutenticado, seccion_id: uuid.UUID) -> NominaSeccionOut:
         """Devuelve la nómina ordenada alfabéticamente de una sección y sus destinos de traslado."""
         reglas.validar_permiso_matriculas(actor.rol)
@@ -150,6 +193,53 @@ class ServicioMatriculas:
         return self._construir_nomina_seccion(info_seccion, anio.id)
 
     # --- Mutaciones -----------------------------------------------------------------------------
+
+    def registrar_matricula(
+        self,
+        actor: UsuarioAutenticado,
+        *,
+        persona_id: uuid.UUID,
+        codigo_siagie: str,
+        nivel: str,
+        grado: int,
+        ip: str,
+    ) -> EstudianteSinSeccionOut:
+        """Asegura la ficha del estudiante y registra su matrícula del año vigente en el pool sin sección (RF21)."""
+        reglas.validar_permiso_matriculas(actor.rol)
+        anio = self._anio_vigente_o_falla()
+        codigo = reglas.validar_codigo_siagie(codigo_siagie)
+        nivel_bd = reglas.validar_grado_para_nivel(nivel, grado)
+        nivel_ui = _nivel_etiqueta(nivel_bd)
+
+        ficha = self._personas.asegurar_ficha_estudiante(persona_id, codigo)
+        existente = self._repo.obtener_por_estudiante_y_anio(ficha.estudiante_id, anio.id)
+        reglas.validar_matricula_nueva(existente)
+
+        nota = f"Va a {grado}.° de {nivel_ui}"
+        matricula = self._repo.crear_matricula(
+            estudiante_id=ficha.estudiante_id,
+            anio_lectivo_id=anio.id,
+            nivel=nivel_bd,
+            grado=grado,
+            observacion=nota,
+        )
+        anio_num = int(getattr(anio, "anio", 0))
+        self._auditar(
+            actor,
+            entidad=ficha.nombre_completo,
+            antes="Sin matrícula",
+            despues=f"Matriculada en {grado}.° de {nivel_ui} {anio_num}",
+            ip=ip,
+            entidad_id=matricula.id,
+        )
+        return EstudianteSinSeccionOut(
+            id=str(ficha.estudiante_id),
+            nombre=ficha.nombre_completo,
+            codigo=ficha.codigo_siagie,
+            nivel=nivel_ui,
+            grado=grado,
+            nota=nota,
+        )
 
     def asignar_desde_pool(
         self,
@@ -296,9 +386,11 @@ class ServicioMatriculas:
     # --- Internos -------------------------------------------------------------------------------
 
     def _anio_vigente_o_falla(self) -> Any:
-        anio = self._institucion.obtener_anio_vigente()
+        anio = self._institucion.buscar_anio_vigente()
         if anio is None:
-            raise MatriculaNoEncontradaError("No existe un año lectivo vigente configurado.")
+            raise MatriculaSinAnioLectivoError(
+                "No existe un año lectivo vigente. El Administrador debe abrirlo primero en «Año y trimestres»."
+            )
         return anio
 
     def _seccion_o_falla(self, seccion_id: uuid.UUID) -> Any:
@@ -436,15 +528,21 @@ class ContextoEscolarBD:
         if anio is None:
             return {}
 
-        matriculas = RepositorioMatriculasBD(sesion).obtener_activas_por_estudiantes(estudiante_ids, anio.id)
+        matriculas = RepositorioMatriculasBD(sesion).obtener_por_estudiantes_y_anio(estudiante_ids, anio.id)
         seccion_ids = list({m.seccionId for m in matriculas if m.seccionId is not None})
-        if not seccion_ids:
-            return {}
-
-        secciones = institucion.obtener_info_secciones_por_ids(seccion_ids)
+        secciones = institucion.obtener_info_secciones_por_ids(seccion_ids) if seccion_ids else {}
         resultado: dict[uuid.UUID, ContextoEstudiante] = {}
         for matricula in matriculas:
+            fecha_cambio = getattr(matricula, "actualizadoEn", None)
             if matricula.seccionId is None:
+                nivel_ui = _nivel_etiqueta(matricula.nivel)
+                resultado[matricula.estudianteId] = ContextoEstudiante(
+                    grado_seccion=f"Sin sección · {matricula.grado}.° de {nivel_ui}",
+                    tutor="",
+                    seccion_id=None,
+                    estado_matricula=matricula.estado,
+                    fecha_cambio_estado=fecha_cambio,
+                )
                 continue
             info = secciones.get(matricula.seccionId)
             if info is None:
@@ -452,6 +550,9 @@ class ContextoEscolarBD:
             resultado[matricula.estudianteId] = ContextoEstudiante(
                 grado_seccion=info.nombre,
                 tutor=info.tutor_nombre or "",
+                seccion_id=matricula.seccionId,
+                estado_matricula=matricula.estado,
+                fecha_cambio_estado=fecha_cambio,
             )
         return resultado
 

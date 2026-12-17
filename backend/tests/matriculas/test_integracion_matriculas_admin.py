@@ -100,6 +100,9 @@ class _InstitucionMem:
     def obtener_anio_vigente(self):
         return SimpleNamespace(id=self._anio_id)
 
+    def buscar_anio_vigente(self):
+        return self.obtener_anio_vigente()
+
     def obtener_info_seccion(self, seccion_id: uuid.UUID) -> _SeccionMem | None:
         return self._secciones.get(seccion_id)
 
@@ -455,4 +458,346 @@ def test_bd_rechaza_403_a_docente_apoderado_y_estudiante(app_bd, sesion_bd: Sess
             json={"estudiante_id": str(esc.est_1.id), "seccion_id": str(esc.sec_1p.id)},
         ).status_code
         == 403
+    )
+
+
+@pytest.mark.integracion
+def test_bd_registrar_matricula_y_sin_matricula_flujo_completo_errores_y_auditoria(
+    app_bd, sesion_bd: Session
+) -> None:
+    esc = _preparar_bd_matriculas(sesion_bd)
+    crear_cuenta(sesion_bd, rol="direccion", documento="09871245", nombres="Gloria", apellidos="Mendoza Yupanqui")
+    crear_cuenta(sesion_bd, rol="auxiliar", documento="20045671", nombres="Héctor", apellidos="Palomino Ayala")
+
+    # Estudiante nuevo creado desde Cuentas (sin ficha ni matrícula)
+    admin = crear_cliente(app_bd)
+    assert iniciar_sesion(admin, "10456723", CONTRASENA_PRUEBA).status_code == 200
+    creada_ana = admin.post(
+        "/api/v1/personas/cuentas",
+        json={"nombre": "Ana Alumna Uno", "dni": "75000301", "rol": "Estudiante"},
+    )
+    assert creada_ana.status_code == 201
+    ana_persona_id = creada_ana.json()["cuenta"]["id"]
+
+    # Estudiante con ficha de año anterior (sin matrícula en 2026)
+    carlos = crear_cuenta(
+        sesion_bd,
+        rol="estudiante",
+        documento="75000302",
+        nombres="Carlos",
+        apellidos="Retornante Dos",
+        codigo_siagie="05123487210302",
+    )
+
+    # Cuenta de apoderado (para probar 422 al intentar matricular otro rol)
+    apo_creado = admin.post(
+        "/api/v1/personas/cuentas",
+        json={"nombre": "Pedro Apoderado Uno", "dni": "45000303", "rol": "Apoderado"},
+    )
+    assert apo_creado.status_code == 201
+    pedro_persona_id = apo_creado.json()["cuenta"]["id"]
+
+    secretaria = crear_cliente(app_bd)
+    assert iniciar_sesion(secretaria, "41223344", CONTRASENA_PRUEBA).status_code == 200
+
+    # GET /sin-matricula incluye Ana (sin ficha) y Carlos (con ficha) en orden alfabético
+    r_sin = secretaria.get("/api/v1/matriculas/sin-matricula")
+    assert r_sin.status_code == 200
+    body_sin = r_sin.json()
+    assert body_sin["total"] == 2
+    assert body_sin["anio"] == 2026
+    assert [(e["nombre"], e["codigo_siagie"]) for e in body_sin["estudiantes"]] == [
+        ("Ana Alumna Uno", None),
+        ("Carlos Retornante Dos", "05123487210302"),
+    ]
+
+    # Formato inválido (422), grado fuera de rango (422), otro rol (422), código ajeno (409)
+    assert (
+        secretaria.post(
+            "/api/v1/matriculas/matriculas",
+            json={"persona_id": ana_persona_id, "codigo_siagie": "12345", "nivel": "Secundaria", "grado": 1},
+        ).status_code
+        == 422
+    )
+    assert (
+        secretaria.post(
+            "/api/v1/matriculas/matriculas",
+            json={"persona_id": ana_persona_id, "codigo_siagie": "05123487210301", "nivel": "Secundaria", "grado": 6},
+        ).status_code
+        == 422
+    )
+    assert (
+        secretaria.post(
+            "/api/v1/matriculas/matriculas",
+            json={"persona_id": pedro_persona_id, "codigo_siagie": "05123487210399", "nivel": "Secundaria", "grado": 1},
+        ).status_code
+        == 422
+    )
+    assert (
+        secretaria.post(
+            "/api/v1/matriculas/matriculas",
+            json={"persona_id": ana_persona_id, "codigo_siagie": "05121048291001", "nivel": "Secundaria", "grado": 1},
+        ).status_code
+        == 409
+    )
+
+    # Registro exitoso de Ana por Secretaría con IP -> 201, entra a sin-seccion y se asigna a 1.° P
+    r_mat = secretaria.post(
+        "/api/v1/matriculas/matriculas",
+        json={"persona_id": ana_persona_id, "codigo_siagie": "05123487210301", "nivel": "Secundaria", "grado": 1},
+        headers={"X-Forwarded-For": "181.65.22.14"},
+    )
+    assert r_mat.status_code == 201
+    ana_est_id = r_mat.json()["id"]
+    assert r_mat.json()["codigo"] == "05123487210301"
+
+    pool_ids = {e["id"] for e in secretaria.get("/api/v1/matriculas/sin-seccion").json()["estudiantes"]}
+    assert ana_est_id in pool_ids
+    assert [e["persona_id"] for e in secretaria.get("/api/v1/matriculas/sin-matricula").json()["estudiantes"]] == [
+        str(carlos.persona.id)
+    ]
+
+    # Matrícula repetida -> 409
+    assert (
+        secretaria.post(
+            "/api/v1/matriculas/matriculas",
+            json={"persona_id": ana_persona_id, "codigo_siagie": "05123487210301", "nivel": "Secundaria", "grado": 1},
+        ).status_code
+        == 409
+    )
+
+    # Ficha existente con código distinto -> 409; con el mismo código -> 201
+    assert (
+        secretaria.post(
+            "/api/v1/matriculas/matriculas",
+            json={
+                "persona_id": str(carlos.persona.id),
+                "codigo_siagie": "05123487210999",
+                "nivel": "Secundaria",
+                "grado": 1,
+            },
+        ).status_code
+        == 409
+    )
+    r_carlos = secretaria.post(
+        "/api/v1/matriculas/matriculas",
+        json={
+            "persona_id": str(carlos.persona.id),
+            "codigo_siagie": "05123487210302",
+            "nivel": "Secundaria",
+            "grado": 1,
+        },
+    )
+    assert r_carlos.status_code == 201
+    assert r_carlos.json()["id"] == str(carlos.estudiante.id)
+
+    # Asignar a Ana a 1.° P usando la operación existente
+    assert (
+        secretaria.post(
+            "/api/v1/matriculas/asignar",
+            json={"estudiante_id": ana_est_id, "seccion_id": str(esc.sec_1p.id)},
+        ).status_code
+        == 200
+    )
+
+    # Auditoría de POST /matriculas/matriculas (tarea 4.2)
+    eventos = RepositorioAuditoriaBD(sesion_bd).listar(tipo="Asignación")
+    ev_ana = next(e for e in eventos if e.entidad == "Ana Alumna Uno" and e.valorAnterior == {"texto": "Sin matrícula"})
+    assert ev_ana.rol == "Secretaría Académica"
+    assert ev_ana.usuarioNombre == "Elena Vargas Quispe"
+    assert str(ev_ana.ipOrigen) == "181.65.22.14"
+    assert ev_ana.valorNuevo == {"texto": "Matriculada en 1.° de Secundaria 2026"}
+    assert ev_ana.ocurridoEn is not None
+
+    # 403 para dirección, docente, auxiliar, apoderado y estudiante
+    for doc_no in ("09871245", "20112233", "20045671", "30112233", "74500111"):
+        cli_no = crear_cliente(app_bd)
+        assert iniciar_sesion(cli_no, doc_no, CONTRASENA_PRUEBA).status_code == 200
+        assert cli_no.get("/api/v1/matriculas/sin-matricula").status_code == 403
+        assert (
+            cli_no.post(
+                "/api/v1/matriculas/matriculas",
+                json={
+                    "persona_id": ana_persona_id,
+                    "codigo_siagie": "05123487210301",
+                    "nivel": "Secundaria",
+                    "grado": 1,
+                },
+            ).status_code
+            == 403
+        )
+
+
+@pytest.mark.integracion
+def test_bd_registrar_matricula_y_sin_matricula_sin_anio_vigente_devuelven_404_sin_anio_lectivo(
+    app_bd, sesion_bd: Session
+) -> None:
+    crear_cuenta(sesion_bd, rol="administrador", documento="10456723", nombres="Marco", apellidos="Ayala Sulca")
+    admin = crear_cliente(app_bd)
+    assert iniciar_sesion(admin, "10456723", CONTRASENA_PRUEBA).status_code == 200
+    creada = admin.post(
+        "/api/v1/personas/cuentas",
+        json={"nombre": "Ana Sin Anio", "dni": "75000401", "rol": "Estudiante"},
+    )
+    persona_id = creada.json()["cuenta"]["id"]
+
+    r_sin = admin.get("/api/v1/matriculas/sin-matricula")
+    assert r_sin.status_code == 404
+    assert r_sin.json()["type"].endswith("/sin-anio-lectivo")
+
+    r_post = admin.post(
+        "/api/v1/matriculas/matriculas",
+        json={"persona_id": persona_id, "codigo_siagie": "05123487210401", "nivel": "Secundaria", "grado": 1},
+    )
+    assert r_post.status_code == 404
+    assert r_post.json()["type"].endswith("/sin-anio-lectivo")
+
+
+@pytest.mark.integracion
+def test_bd_verificacion_integrada_desde_base_vacia_cuentas_matricula_seccion_vinculo_y_bitacora(
+    app_bd, sesion_bd: Session
+) -> None:
+    """Escenario 6.1: base vacía -> año 2026 -> cuentas -> matricular -> sección -> vínculo -> bitácora."""
+    from app.modules.identidad.models import AvisoPrivacidad
+    from app.modules.institucion.models import Asignatura
+
+    sesion_bd.add(
+        AvisoPrivacidad(
+            numeroVersion="2026.1",
+            vigenteDesde=date(2026, 1, 1),
+            contenido="Aviso de privacidad de prueba.",
+        )
+    )
+    sesion_bd.add(Asignatura(nombre="Matemática", nivel="secundaria", activa=True))
+    crear_cuenta(sesion_bd, rol="administrador", documento="10456723", nombres="Marco", apellidos="Ayala Sulca")
+    doc_tutor = crear_cuenta(sesion_bd, rol="docente", documento="41257836", nombres="Julio", apellidos="Gamboa Rojas")
+    aux_sec = crear_cuenta(
+        sesion_bd, rol="auxiliar", documento="20045671", nombres="Héctor", apellidos="Palomino Ayala"
+    )
+    assert doc_tutor.personal is not None and aux_sec.personal is not None
+    sesion_bd.flush()
+
+    admin = crear_cliente(app_bd)
+    assert iniciar_sesion(admin, "10456723", CONTRASENA_PRUEBA).status_code == 200
+
+    # 0. Abrir año lectivo 2026 y crear sección 1.° A de Secundaria
+    r_anio = admin.post(
+        "/api/v1/institucion/anios-lectivos",
+        json={
+            "anio": 2026,
+            "trimestres": [
+                {"numero": 1, "fecha_inicio": "2026-03-02", "fecha_fin": "2026-05-29"},
+                {"numero": 2, "fecha_inicio": "2026-06-08", "fecha_fin": "2026-09-11"},
+                {"numero": 3, "fecha_inicio": "2026-09-21", "fecha_fin": "2026-12-18"},
+            ],
+        },
+    )
+    assert r_anio.status_code == 201
+    r_sec = admin.post(
+        "/api/v1/institucion/secciones",
+        json={
+            "nivel": "Secundaria",
+            "grado": 1,
+            "letra": "A",
+            "tutor_id": str(doc_tutor.personal.id),
+            "auxiliar_id": str(aux_sec.personal.id),
+        },
+    )
+    assert r_sec.status_code == 201
+    seccion_id = r_sec.json()["id"]
+
+    # 1. Crear desde Cuentas un estudiante y un apoderado (pendientes, con código de activación)
+    r_est_cta = admin.post(
+        "/api/v1/personas/cuentas",
+        json={"nombre": "Lucía Estudiante Nueva", "dni": "76001122", "rol": "Estudiante"},
+    )
+    assert r_est_cta.status_code == 201
+    est_persona_id = r_est_cta.json()["cuenta"]["id"]
+    cod_est = r_est_cta.json()["codigo_activacion"]
+
+    r_apo_cta = admin.post(
+        "/api/v1/personas/cuentas",
+        json={"nombre": "Jorge Apoderado Nuevo", "dni": "46001122", "rol": "Apoderado"},
+    )
+    assert r_apo_cta.status_code == 201
+    apo_persona_id = r_apo_cta.json()["cuenta"]["id"]
+    cod_apo = r_apo_cta.json()["codigo_activacion"]
+
+    # 2. Matricular al estudiante
+    r_mat = admin.post(
+        "/api/v1/matriculas/matriculas",
+        json={
+            "persona_id": est_persona_id,
+            "codigo_siagie": "05123487210901",
+            "nivel": "Secundaria",
+            "grado": 1,
+        },
+    )
+    assert r_mat.status_code == 201
+    est_id = r_mat.json()["id"]
+
+    # 3. Asignarlo a 1.° A desde Sin sección
+    r_asig = admin.post(
+        "/api/v1/matriculas/asignar",
+        json={"estudiante_id": est_id, "seccion_id": seccion_id},
+    )
+    assert r_asig.status_code == 200
+
+    # 4. Vincular al apoderado
+    r_vinc = admin.post(
+        f"/api/v1/personas/cuentas/{apo_persona_id}/vinculos",
+        json={"estudiante_persona_id": est_persona_id, "parentesco": "Padre", "es_principal": True},
+    )
+    assert r_vinc.status_code == 201
+
+    # Activar ambas cuentas e iniciar sesión
+    cli_est = crear_cliente(app_bd)
+    assert (
+        cli_est.post(
+            "/api/v1/identidad/activar",
+            json={
+                "dni": "76001122",
+                "codigo_activacion": cod_est,
+                "nueva_contrasena": CONTRASENA_PRUEBA,
+                "acepta_privacidad": True,
+            },
+        ).status_code
+        == 200
+    )
+    assert iniciar_sesion(cli_est, "76001122", CONTRASENA_PRUEBA).status_code == 200
+    sesion_est = cli_est.get("/api/v1/identidad/sesion").json()["usuario"]
+    assert sesion_est["grado_seccion"] == "1.° A"
+    cursos_est = cli_est.get(f"/api/v1/seguimiento/estudiantes/{est_id}/cursos")
+    assert cursos_est.status_code == 200
+    assert cursos_est.json()["grado_seccion"] == "1.° A"
+    assert len(cursos_est.json()["cursos"]) >= 1
+
+    cli_apo = crear_cliente(app_bd)
+    assert (
+        cli_apo.post(
+            "/api/v1/identidad/activar",
+            json={
+                "dni": "46001122",
+                "codigo_activacion": cod_apo,
+                "nueva_contrasena": CONTRASENA_PRUEBA,
+                "acepta_privacidad": True,
+            },
+        ).status_code
+        == 200
+    )
+    assert iniciar_sesion(cli_apo, "46001122", CONTRASENA_PRUEBA).status_code == 200
+    sesion_apo = cli_apo.get("/api/v1/identidad/sesion").json()["usuario"]
+    assert [h["estudiante_id"] for h in sesion_apo["hijos_vinculados"]] == [est_id]
+    assert sesion_apo["hijos_vinculados"][0]["grado_seccion"] == "1.° A"
+
+    # Bitácora muestra los eventos Asignación y Cuenta
+    bitacora = admin.get("/api/v1/auditoria/eventos").json()["eventos"]
+    tipos = {e["tipo"] for e in bitacora}
+    assert {"Asignación", "Cuenta"} <= tipos
+    assert any(
+        e["tipo"] == "Asignación" and e["despues"] == "Matriculada en 1.° de Secundaria 2026"
+        for e in bitacora
+    )
+    assert any(
+        e["tipo"] == "Cuenta" and e["despues"] == "Vinculado (Padre, principal)" for e in bitacora
     )

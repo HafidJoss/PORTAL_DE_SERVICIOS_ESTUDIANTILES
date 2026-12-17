@@ -103,3 +103,29 @@ class CambiarEstadoEstudianteIn(BaseModel):
 
     seccion_id: str = Field(..., min_length=1)
     estado: EstadoEstudianteSeccion
+
+
+class MatriculaCreateIn(BaseModel):
+    """Solicitud para registrar la matrícula del año vigente y ficha de un estudiante (RF21)."""
+
+    persona_id: str = Field(..., min_length=1)
+    codigo_siagie: str = Field(..., min_length=1, max_length=20)
+    nivel: str = Field(..., min_length=1, max_length=20)
+    grado: int
+
+
+class EstudianteSinMatriculaOut(BaseModel):
+    """Cuenta con rol Estudiante aún sin matrícula en el año lectivo vigente."""
+
+    persona_id: str
+    nombre: str
+    dni: str
+    codigo_siagie: str | None = None
+
+
+class EstudiantesSinMatriculaOut(BaseModel):
+    """Listado de cuentas Estudiante pendientes de matrícula en el año vigente (RF21)."""
+
+    total: int
+    anio: int
+    estudiantes: list[EstudianteSinMatriculaOut]

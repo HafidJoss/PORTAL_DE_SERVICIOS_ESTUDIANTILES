@@ -1,13 +1,22 @@
 """Reglas de negocio puras para asignación, movimiento de nómina escolar y permisos (RF21, HU13, AC04)."""
 
+import re
+
 from .exceptions import (
     AsignacionGradoIncompatibleError,
+    DatosMatriculaInvalidosError,
+    MatriculaDuplicadaError,
     MovimientoSeccionInvalidoError,
     PermisoMatriculaDenegadoError,
 )
 
 SECCION_POOL_ID = "__pool"
 ROLES_GESTION_MATRICULAS: frozenset[str] = frozenset({"administrador", "secretariaAcademica"})
+_PATRON_CODIGO_SIAGIE = re.compile(r"^\d{14}$")
+_RANGOS_GRADO: dict[str, tuple[int, int]] = {
+    "primaria": (1, 6),
+    "secundaria": (1, 5),
+}
 
 _ESTADO_UI_A_BD: dict[str, str] = {
     "Activo": "activo",
@@ -82,3 +91,31 @@ def validar_movimiento_seccion(
         raise MovimientoSeccionInvalidoError(
             "Solo se puede mover a un estudiante a otra sección del mismo nivel y grado."
         )
+
+
+def validar_codigo_siagie(codigo: str) -> str:
+    """Verifica que el código SIAGIE tenga exactamente 14 dígitos numéricos (RF21)."""
+    limpio = codigo.strip()
+    if not _PATRON_CODIGO_SIAGIE.match(limpio):
+        raise DatosMatriculaInvalidosError("El código SIAGIE debe tener exactamente 14 dígitos numéricos.")
+    return limpio
+
+
+def validar_grado_para_nivel(nivel: str, grado: int) -> str:
+    """Verifica que el grado pertenezca al rango oficial del nivel (Primaria 1–6, Secundaria 1–5)."""
+    clave = nivel.strip().lower()
+    rango = _RANGOS_GRADO.get(clave)
+    if rango is None:
+        raise DatosMatriculaInvalidosError(f"Nivel educativo inválido: '{nivel}'. Usa Primaria o Secundaria.")
+    minimo, maximo = rango
+    if not (minimo <= grado <= maximo):
+        raise DatosMatriculaInvalidosError(
+            f"El grado {grado} está fuera de rango para {clave.capitalize()} ({minimo} a {maximo})."
+        )
+    return clave
+
+
+def validar_matricula_nueva(existente: object | None) -> None:
+    """Rechaza el registro si el estudiante ya tiene una matrícula en el año lectivo vigente."""
+    if existente is not None:
+        raise MatriculaDuplicadaError("El estudiante ya cuenta con una matrícula registrada en el año lectivo vigente.")

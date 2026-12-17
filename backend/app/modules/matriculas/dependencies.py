@@ -9,6 +9,7 @@ from app.core.database import obtener_sesion_bd
 from app.core.directorio import obtener_directorio
 from app.core.errores import ErrorAplicacion
 from app.modules.auditoria.dependencies import obtener_servicio_auditoria
+from app.modules.identidad.dependencies import obtener_servicio_identidad
 from app.modules.identidad.service import UsuarioAutenticado
 from app.modules.institucion.exceptions import InstitucionError
 from app.modules.personas.exceptions import PersonasError
@@ -53,7 +54,7 @@ def obtener_servicio_matriculas(
     return ServicioMatriculas(
         repositorio=RepositorioMatriculasBD(sesion),
         institucion=obtener_servicio_institucion(sesion),
-        personas=crear_servicio_personas_lectura(sesion),
+        personas=crear_servicio_personas_lectura(sesion, identidad=obtener_servicio_identidad(sesion)),
         auditoria=obtener_servicio_auditoria(sesion),
         resolver_nombre_actor=_resolver_nombre_actor(sesion),
     )

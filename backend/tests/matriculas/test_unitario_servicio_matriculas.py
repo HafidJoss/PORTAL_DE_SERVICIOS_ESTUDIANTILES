@@ -9,10 +9,14 @@ from types import SimpleNamespace
 import pytest
 
 from app.core.ocupacion import ContextoEstudiante
+from app.core.problemas import TIPO_SIN_ANIO_LECTIVO
 from app.modules.identidad.service import UsuarioAutenticado
 from app.modules.matriculas.exceptions import (
     AsignacionGradoIncompatibleError,
+    DatosMatriculaInvalidosError,
+    MatriculaDuplicadaError,
     MatriculaNoEncontradaError,
+    MatriculaSinAnioLectivoError,
     MovimientoSeccionInvalidoError,
     PermisoMatriculaDenegadoError,
 )
@@ -21,6 +25,8 @@ from app.modules.matriculas.service import (
     OcupacionMatriculasBD,
     ServicioMatriculas,
 )
+from app.modules.personas.exceptions import DatosCuentaInvalidosError, FichaEstudianteConflictoError
+from app.modules.personas.service import EstudianteBasico
 
 
 def _actor(rol: str = "secretariaAcademica", documento: str = "41223344") -> UsuarioAutenticado:
@@ -44,6 +50,7 @@ class _MatriculaFalsa:
     grado: int
     estado: str = "activo"
     observacion: str | None = None
+    actualizadoEn: datetime | None = None
 
 
 @dataclass
@@ -94,6 +101,43 @@ class _RepoMatriculasFalso:
             if m.estudianteId in ids and m.anioLectivoId == anio_lectivo_id and m.estado == "activo"
         ]
 
+    def obtener_por_estudiantes_y_anio(
+        self, estudiante_ids: list[uuid.UUID], anio_lectivo_id: uuid.UUID
+    ) -> list[_MatriculaFalsa]:
+        ids = set(estudiante_ids)
+        return [m for m in self.items if m.estudianteId in ids and m.anioLectivoId == anio_lectivo_id]
+
+    def estudiantes_matriculados_en_anio(
+        self, estudiante_ids: list[uuid.UUID], anio_lectivo_id: uuid.UUID
+    ) -> set[uuid.UUID]:
+        ids = set(estudiante_ids)
+        return {m.estudianteId for m in self.items if m.estudianteId in ids and m.anioLectivoId == anio_lectivo_id}
+
+    def crear_matricula(
+        self,
+        *,
+        estudiante_id: uuid.UUID,
+        anio_lectivo_id: uuid.UUID,
+        nivel: str,
+        grado: int,
+        observacion: str | None = None,
+    ) -> _MatriculaFalsa:
+        if self.obtener_por_estudiante_y_anio(estudiante_id, anio_lectivo_id) is not None:
+            raise MatriculaDuplicadaError("El estudiante ya cuenta con matrícula en el año vigente.")
+        matricula = _MatriculaFalsa(
+            id=uuid.uuid4(),
+            estudianteId=estudiante_id,
+            anioLectivoId=anio_lectivo_id,
+            seccionId=None,
+            nivel=nivel,
+            grado=grado,
+            estado="activo",
+            observacion=observacion,
+        )
+        self.items.append(matricula)
+        self.guardadas.append(matricula)
+        return matricula
+
     def contar_en_seccion(self, seccion_id: uuid.UUID) -> int:
         return sum(1 for m in self.items if m.seccionId == seccion_id)
 
@@ -119,7 +163,7 @@ class _InstitucionFalsa:
         self._secciones_docente = secciones_docente or {}
 
     def obtener_anio_vigente(self):
-        return SimpleNamespace(id=self._anio_id) if self._anio_id is not None else None
+        return SimpleNamespace(id=self._anio_id, anio=2026) if self._anio_id is not None else None
 
     def buscar_anio_vigente(self):
         return self.obtener_anio_vigente()
@@ -143,9 +187,50 @@ class _InstitucionFalsa:
 class _PersonasFalso:
     def __init__(self, estudiantes: dict[uuid.UUID, _InfoEstudianteFalsa]) -> None:
         self._estudiantes = estudiantes
+        self.cuentas_basicas: list[EstudianteBasico] = []
+        self.roles_por_persona: dict[uuid.UUID, str] = {}
 
     def datos_estudiantes(self, estudiante_ids: list[uuid.UUID]) -> dict[uuid.UUID, _InfoEstudianteFalsa]:
         return {eid: self._estudiantes[eid] for eid in estudiante_ids if eid in self._estudiantes}
+
+    def asegurar_ficha_estudiante(self, persona_id: uuid.UUID, codigo_siagie: str) -> _InfoEstudianteFalsa:
+        if self.roles_por_persona.get(persona_id, "estudiante") != "estudiante":
+            raise DatosCuentaInvalidosError("Solo cuentas con rol Estudiante pueden matricularse.")
+        for item in self.cuentas_basicas:
+            if item.persona_id == persona_id:
+                if item.estudiante_id is not None:
+                    existente = self._estudiantes[item.estudiante_id]
+                    if existente.codigo_siagie != codigo_siagie:
+                        raise FichaEstudianteConflictoError("Código distinto a la ficha existente.")
+                    return existente
+                if any(e.codigo_siagie == codigo_siagie for e in self._estudiantes.values()):
+                    raise FichaEstudianteConflictoError("Código ocupado por otro estudiante.")
+                nuevo_id = uuid.uuid4()
+                info = _InfoEstudianteFalsa(
+                    estudiante_id=nuevo_id,
+                    nombre_completo=item.nombre_completo,
+                    documento=item.documento,
+                    codigo_siagie=codigo_siagie,
+                    apoderado_principal="Sin apoderado vinculado",
+                )
+                self._estudiantes[nuevo_id] = info
+                self.cuentas_basicas = [
+                    EstudianteBasico(
+                        persona_id=c.persona_id,
+                        nombre_completo=c.nombre_completo,
+                        documento=c.documento,
+                        estudiante_id=nuevo_id,
+                        codigo_siagie=codigo_siagie,
+                    )
+                    if c.persona_id == persona_id
+                    else c
+                    for c in self.cuentas_basicas
+                ]
+                return info
+        raise DatosCuentaInvalidosError("Cuenta no encontrada.")
+
+    def listar_estudiantes_basicos(self) -> list[EstudianteBasico]:
+        return list(self.cuentas_basicas)
 
 
 class _AuditoriaFalsa:
@@ -503,10 +588,249 @@ def test_contexto_escolar_bd_con_y_sin_fabrica_institucion(monkeypatch) -> None:
     esc.institucion._secciones_docente[docente_id] = ["3.° B (Matemática)"]
     monkeypatch.setattr("app.modules.matriculas.service.RepositorioMatriculasBD", lambda _sesion: esc.repo)
 
+    fecha_retiro = datetime(2026, 6, 15, 14, 0, tzinfo=UTC)
+    est_retirado = uuid.uuid4()
+    esc.repo.items.append(
+        _MatriculaFalsa(
+            id=uuid.uuid4(),
+            estudianteId=est_retirado,
+            anioLectivoId=esc.anio_id,
+            seccionId=esc.sec_3b.id,
+            nivel="secundaria",
+            grado=3,
+            estado="retirado",
+            actualizadoEn=fecha_retiro,
+        )
+    )
     contexto = ContextoEscolarBD(crear_institucion=lambda _sesion: esc.institucion)
-    res_est = contexto.contexto_estudiantes(None, [esc.est_3b_z, esc.est_3b_a, esc.est_pool_1])  # type: ignore[arg-type]
-    # Solo est_3b_z tiene matrícula activa con sección (est_3b_a está trasladado; est_pool_1 sin sección)
+    res_est = contexto.contexto_estudiantes(None, [esc.est_3b_z, esc.est_3b_a, est_retirado, esc.est_pool_1])  # type: ignore[arg-type]
+    # Incluye activas, trasladado y retirado conservando sección y estado_matricula
     assert res_est == {
-        esc.est_3b_z: ContextoEstudiante(grado_seccion="3.° B", tutor="Julio Gamboa"),
+        esc.est_3b_z: ContextoEstudiante(
+            grado_seccion="3.° B",
+            tutor="Julio Gamboa",
+            seccion_id=esc.sec_3b.id,
+            estado_matricula="activo",
+            fecha_cambio_estado=None,
+        ),
+        esc.est_3b_a: ContextoEstudiante(
+            grado_seccion="3.° B",
+            tutor="Julio Gamboa",
+            seccion_id=esc.sec_3b.id,
+            estado_matricula="trasladado",
+            fecha_cambio_estado=None,
+        ),
+        est_retirado: ContextoEstudiante(
+            grado_seccion="3.° B",
+            tutor="Julio Gamboa",
+            seccion_id=esc.sec_3b.id,
+            estado_matricula="retirado",
+            fecha_cambio_estado=fecha_retiro,
+        ),
+        esc.est_pool_1: ContextoEstudiante(
+            grado_seccion="Sin sección · 1.° de Secundaria",
+            tutor="",
+            seccion_id=None,
+            estado_matricula="activo",
+            fecha_cambio_estado=None,
+        ),
     }
     assert contexto.secciones_de_docente(None, docente_id) == ["3.° B (Matemática)"]  # type: ignore[arg-type]
+
+
+def test_sin_anio_vigente_responde_404_con_tipo_sin_anio_lectivo() -> None:
+    esc = _escenario()
+    esc.institucion._anio_id = None
+
+    with pytest.raises(MatriculaSinAnioLectivoError) as error:
+        esc.servicio.listar_pool_sin_seccion(_actor("secretariaAcademica"))
+
+    assert isinstance(error.value, MatriculaNoEncontradaError)
+    assert error.value.estado_http == 404
+    assert error.value.tipo == TIPO_SIN_ANIO_LECTIVO
+
+
+# --- Registro de matrícula del año y listado sin matrícula (tareas 3.1 - 3.3) -------------------
+
+
+def test_registrar_matricula_crea_ficha_matricula_en_pool_y_audita() -> None:
+    esc = _escenario()
+    actor = _actor("secretariaAcademica")
+    ana_persona_id = uuid.uuid4()
+    esc.personas.cuentas_basicas.append(
+        EstudianteBasico(
+            persona_id=ana_persona_id,
+            nombre_completo="Ana Alumna Uno",
+            documento="72458301",
+            estudiante_id=None,
+            codigo_siagie=None,
+        )
+    )
+
+    salida = esc.servicio.registrar_matricula(
+        actor,
+        persona_id=ana_persona_id,
+        codigo_siagie="05123487210301",
+        nivel="Secundaria",
+        grado=1,
+        ip="181.65.22.14",
+    )
+
+    assert salida.nombre == "Ana Alumna Uno"
+    assert salida.codigo == "05123487210301"
+    assert salida.nivel == "Secundaria"
+    assert salida.grado == 1
+    matricula = esc.repo.obtener_por_estudiante_y_anio(uuid.UUID(salida.id), esc.anio_id)
+    assert matricula is not None
+    assert matricula.seccionId is None
+    assert matricula.estado == "activo"
+    assert esc.auditoria.eventos[-1] == {
+        "tipo": "Asignación",
+        "entidad": "Ana Alumna Uno",
+        "antes": "Sin matrícula",
+        "despues": "Matriculada en 1.° de Secundaria 2026",
+        "usuario": "Elena Vargas Quispe",
+        "rol": "Secretaría Académica",
+        "ip": "181.65.22.14",
+        "usuario_id": actor.id,
+        "entidad_id": matricula.id,
+    }
+
+
+def test_registrar_matricula_reutiliza_ficha_existente_y_rechaza_errores() -> None:
+    esc = _escenario()
+    admin = _actor("administrador")
+    carlos_persona_id = uuid.uuid4()
+    carlos_est_id = uuid.uuid4()
+    esc.personas._estudiantes[carlos_est_id] = _InfoEstudianteFalsa(
+        estudiante_id=carlos_est_id,
+        nombre_completo="Carlos Retornante",
+        documento="72458302",
+        codigo_siagie="05123487210302",
+        apoderado_principal="Sin apoderado vinculado",
+    )
+    esc.personas.cuentas_basicas.append(
+        EstudianteBasico(
+            persona_id=carlos_persona_id,
+            nombre_completo="Carlos Retornante",
+            documento="72458302",
+            estudiante_id=carlos_est_id,
+            codigo_siagie="05123487210302",
+        )
+    )
+    apoderado_id = uuid.uuid4()
+    esc.personas.roles_por_persona[apoderado_id] = "apoderado"
+
+    # Reutiliza ficha existente
+    salida = esc.servicio.registrar_matricula(
+        admin,
+        persona_id=carlos_persona_id,
+        codigo_siagie="05123487210302",
+        nivel="Primaria",
+        grado=6,
+        ip="127.0.0.1",
+    )
+    assert salida.id == str(carlos_est_id)
+    assert esc.auditoria.eventos[-1]["despues"] == "Matriculada en 6.° de Primaria 2026"
+
+    # Matrícula repetida -> 409
+    with pytest.raises(MatriculaDuplicadaError):
+        esc.servicio.registrar_matricula(
+            admin,
+            persona_id=carlos_persona_id,
+            codigo_siagie="05123487210302",
+            nivel="Primaria",
+            grado=6,
+            ip="127.0.0.1",
+        )
+
+    # Grado fuera de rango -> 422
+    with pytest.raises(DatosMatriculaInvalidosError):
+        esc.servicio.registrar_matricula(
+            admin,
+            persona_id=carlos_persona_id,
+            codigo_siagie="05123487210302",
+            nivel="Secundaria",
+            grado=6,
+            ip="127.0.0.1",
+        )
+
+    # Cuenta de otro rol -> 422
+    with pytest.raises(DatosCuentaInvalidosError):
+        esc.servicio.registrar_matricula(
+            admin,
+            persona_id=apoderado_id,
+            codigo_siagie="05123487210303",
+            nivel="Secundaria",
+            grado=1,
+            ip="127.0.0.1",
+        )
+
+    # Dirección -> 403
+    with pytest.raises(PermisoMatriculaDenegadoError):
+        esc.servicio.registrar_matricula(
+            _actor("direccion"),
+            persona_id=carlos_persona_id,
+            codigo_siagie="05123487210302",
+            nivel="Primaria",
+            grado=6,
+            ip="127.0.0.1",
+        )
+
+    # Sin año vigente -> 404 sin-anio-lectivo
+    esc.institucion._anio_id = None
+    with pytest.raises(MatriculaSinAnioLectivoError) as exc_anio:
+        esc.servicio.registrar_matricula(
+            admin,
+            persona_id=carlos_persona_id,
+            codigo_siagie="05123487210302",
+            nivel="Primaria",
+            grado=6,
+            ip="127.0.0.1",
+        )
+    assert exc_anio.value.tipo == TIPO_SIN_ANIO_LECTIVO
+
+
+def test_listar_sin_matricula_cruza_con_anio_vigente_y_ordena_alfabeticamente() -> None:
+    esc = _escenario()
+    p_sin_ficha = uuid.uuid4()
+    p_con_ficha = uuid.uuid4()
+    est_con_ficha = uuid.uuid4()
+    p_matriculado = uuid.uuid4()
+    esc.personas.cuentas_basicas = [
+        EstudianteBasico(
+            persona_id=p_con_ficha,
+            nombre_completo="Zulema Quispe",
+            documento="72458402",
+            estudiante_id=est_con_ficha,
+            codigo_siagie="05123487210402",
+        ),
+        EstudianteBasico(
+            persona_id=p_sin_ficha,
+            nombre_completo="Ana Alumna Uno",
+            documento="72458401",
+            estudiante_id=None,
+            codigo_siagie=None,
+        ),
+        EstudianteBasico(
+            persona_id=p_matriculado,
+            nombre_completo="Luis Ya Matriculado",
+            documento="72458193",
+            estudiante_id=esc.est_3b_z,
+            codigo_siagie="05123487210042",
+        ),
+    ]
+
+    salida = esc.servicio.listar_sin_matricula(_actor("administrador"))
+    assert salida.total == 2
+    assert [(e.nombre, e.dni, e.codigo_siagie) for e in salida.estudiantes] == [
+        ("Ana Alumna Uno", "72458401", None),
+        ("Zulema Quispe", "72458402", "05123487210402"),
+    ]
+
+    with pytest.raises(PermisoMatriculaDenegadoError):
+        esc.servicio.listar_sin_matricula(_actor("direccion"))
+
+    esc.institucion._anio_id = None
+    with pytest.raises(MatriculaSinAnioLectivoError):
+        esc.servicio.listar_sin_matricula(_actor("administrador"))

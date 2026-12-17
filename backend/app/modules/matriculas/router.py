@@ -4,6 +4,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, Request
 
+from app.core.errores import ProblemDetail
 from app.modules.identidad.dependencies import exigir_roles, ip_cliente
 from app.modules.identidad.service import UsuarioAutenticado
 from app.modules.institucion.exceptions import InstitucionError
@@ -14,6 +15,9 @@ from .exceptions import MatriculaNoEncontradaError, MatriculasError
 from .schemas import (
     AsignarDesdePoolIn,
     CambiarEstadoEstudianteIn,
+    EstudianteSinSeccionOut,
+    EstudiantesSinMatriculaOut,
+    MatriculaCreateIn,
     MoverEstudianteIn,
     MoverEstudianteOut,
     NominaSeccionOut,
@@ -25,6 +29,12 @@ router = APIRouter(prefix="/matriculas", tags=["matriculas"])
 
 # RF21, AC04: solo Administrador y Secretaría Académica gestionan matrículas y nóminas.
 _exigir_gestion_matriculas = exigir_roles("administrador", "secretariaAcademica")
+_RESPUESTAS_PROBLEMA: dict[int | str, dict[str, object]] = {
+    403: {"model": ProblemDetail},
+    404: {"model": ProblemDetail},
+    409: {"model": ProblemDetail},
+    422: {"model": ProblemDetail},
+}
 
 
 def _uuid(valor: str, *, detalle: str) -> uuid.UUID:
@@ -42,6 +52,48 @@ def listar_estudiantes_sin_seccion(
     """Devuelve los estudiantes de la nómina vigente pendientes de asignación a una sección."""
     try:
         return servicio.listar_pool_sin_seccion(actor)
+    except (MatriculasError, InstitucionError, PersonasError) as error:
+        raise error_http(error) from error
+
+
+@router.get("/sin-matricula", response_model=EstudiantesSinMatriculaOut, responses=_RESPUESTAS_PROBLEMA)
+def listar_estudiantes_sin_matricula(
+    actor: UsuarioAutenticado = Depends(_exigir_gestion_matriculas),
+    servicio: ServicioMatriculas = Depends(obtener_servicio_matriculas),
+) -> EstudiantesSinMatriculaOut:
+    """Lista las cuentas Estudiante sin matrícula en el año lectivo vigente (RF21, HU13)."""
+    try:
+        return servicio.listar_sin_matricula(actor)
+    except (MatriculasError, InstitucionError, PersonasError) as error:
+        raise error_http(error) from error
+
+
+@router.post(
+    "/matriculas",
+    response_model=EstudianteSinSeccionOut,
+    status_code=201,
+    responses=_RESPUESTAS_PROBLEMA,
+)
+def registrar_matricula_anio(
+    datos: MatriculaCreateIn,
+    request: Request,
+    actor: UsuarioAutenticado = Depends(_exigir_gestion_matriculas),
+    servicio: ServicioMatriculas = Depends(obtener_servicio_matriculas),
+) -> EstudianteSinSeccionOut:
+    """Asegura la ficha SIAGIE y registra la matrícula del año vigente en el pool Sin sección (RF21)."""
+    persona_uuid = _uuid(
+        datos.persona_id,
+        detalle=f"No existe la cuenta de estudiante '{datos.persona_id}'.",
+    )
+    try:
+        return servicio.registrar_matricula(
+            actor,
+            persona_id=persona_uuid,
+            codigo_siagie=datos.codigo_siagie,
+            nivel=datos.nivel,
+            grado=datos.grado,
+            ip=ip_cliente(request),
+        )
     except (MatriculasError, InstitucionError, PersonasError) as error:
         raise error_http(error) from error
 

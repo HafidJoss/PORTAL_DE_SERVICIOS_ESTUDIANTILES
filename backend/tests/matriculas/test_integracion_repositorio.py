@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.modules.institucion.models import AnioLectivo, Seccion
+from app.modules.matriculas.exceptions import MatriculaDuplicadaError
 from app.modules.matriculas.models import Matricula
 from app.modules.matriculas.repository import RepositorioMatriculasBD
 from tests.fabricas import crear_cuenta
@@ -173,3 +174,33 @@ def test_guardar_persiste_cambios_con_flush_sin_commit(
 
     assert repositorio.listar_pool(esc["anio_2026"].id) == [esc["m_pool_2"]]
     assert repositorio.contar_en_seccion(esc["sec_1a"].id) == 1
+
+
+def test_crear_matricula_aparece_en_pool_y_rechaza_duplicada_por_anio(
+    repositorio: RepositorioMatriculasBD, sesion_bd: Session
+) -> None:
+    esc = _crear_escenario_bd(sesion_bd)
+    nuevo = crear_cuenta(sesion_bd, rol="estudiante", documento="75112233", nombres="Ana", apellidos="Alumna Uno")
+
+    creada = repositorio.crear_matricula(
+        estudiante_id=nuevo.estudiante.id,
+        anio_lectivo_id=esc["anio_2026"].id,
+        nivel="secundaria",
+        grado=1,
+        observacion="Va a 1.° de Secundaria",
+    )
+
+    pool_ids = {m.id for m in repositorio.listar_pool(esc["anio_2026"].id)}
+    assert creada.id in pool_ids
+    assert nuevo.estudiante.id in repositorio.estudiantes_matriculados_en_anio(
+        [nuevo.estudiante.id, uuid.uuid4()], esc["anio_2026"].id
+    )
+
+    # Duplicado en el mismo año rechazado por clave única (estudianteId, anioLectivoId) -> 409
+    with pytest.raises(MatriculaDuplicadaError):
+        repositorio.crear_matricula(
+            estudiante_id=nuevo.estudiante.id,
+            anio_lectivo_id=esc["anio_2026"].id,
+            nivel="secundaria",
+            grado=1,
+        )
