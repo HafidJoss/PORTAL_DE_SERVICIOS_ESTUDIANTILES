@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2, UserRoundSearch } from "lucide-react";
+import { AlertTriangle, Plus, Trash2, UserRoundSearch } from "lucide-react";
 
 import {
   getListarSeccionesAdminApiV1InstitucionSeccionesGetQueryKey,
@@ -12,6 +12,8 @@ import {
 import { useListarEstudiantesSinSeccionApiV1MatriculasSinSeccionGet } from "../../../api/generated/matriculas/matriculas";
 import type { SeccionAdminOutNivel } from "../../../api/generated/model";
 import { ProblemDetailError } from "../../../api/clienteHttp";
+import { contarHomonimos, formatearOpcionPersonal } from "../utilidades/formatoPersonal";
+import { EstadoSinAnioLectivo, esErrorSinAnioLectivo } from "./estadoSinAnioLectivo";
 
 export interface PropsPanelNominaSeccion {
   seccionId: string | null;
@@ -57,10 +59,23 @@ export function PestanaSeccionesAdmin({
   const letrasLibres = datos?.letras_disponibles ?? [];
   const docentesOpts = datos?.docentes_disponibles ?? [];
   const auxOpts = datos?.auxiliares_disponibles ?? [];
+  const conteoDocentes = contarHomonimos(docentesOpts);
+  const conteoAuxiliares = contarHomonimos(auxOpts);
 
   const letraActiva = letrasLibres.includes(letraElegida)
     ? letraElegida
     : letrasLibres[0] ?? "";
+  const tutorElegidoId = docentesOpts.some((d) => d.id === tutorNuevo)
+    ? tutorNuevo
+    : docentesOpts[0]?.id ?? "";
+  const auxElegidoId =
+    auxNuevo === ""
+      ? nivel === "Primaria"
+        ? ""
+        : auxOpts[0]?.id ?? ""
+      : auxOpts.some((a) => a.id === auxNuevo)
+        ? auxNuevo
+        : "";
   const seccionSel = secciones.find((s) => s.id === seccionSelId) ?? null;
   const totalPool = consultaPool.data?.status === 200 ? consultaPool.data.data.total : 0;
 
@@ -79,8 +94,8 @@ export function PestanaSeccionesAdmin({
           nivel,
           grado,
           letra: letraActiva,
-          tutor: tutorNuevo || docentesOpts[0] || "Sin asignar",
-          auxiliar: auxNuevo || auxOpts[0] || "Sin asignar",
+          tutor_id: tutorElegidoId || null,
+          auxiliar_id: auxElegidoId || null,
         },
       });
       setFormAbierto(false);
@@ -95,13 +110,13 @@ export function PestanaSeccionesAdmin({
     }
   }
 
-  async function manejarCambiarPersonal(campo: "tutor" | "auxiliar", valor: string) {
+  async function manejarCambiarPersonal(campo: "tutor" | "auxiliar", valorId: string) {
     if (!seccionSel) return;
     setErrorUi("");
     try {
       await actualizarPersonalMutation.mutateAsync({
         seccionId: seccionSel.id,
-        data: campo === "tutor" ? { tutor: valor } : { auxiliar: valor },
+        data: campo === "tutor" ? { tutor_id: valorId || null } : { auxiliar_id: valorId || null },
       });
       await refrescarSecciones();
     } catch (err) {
@@ -126,6 +141,10 @@ export function PestanaSeccionesAdmin({
           : "No se pudo eliminar la sección.",
       );
     }
+  }
+
+  if (esErrorSinAnioLectivo(consultaSecciones.error)) {
+    return <EstadoSinAnioLectivo error={consultaSecciones.error} />;
   }
 
   return (
@@ -313,7 +332,7 @@ export function PestanaSeccionesAdmin({
             <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
               Tutor(a)
               <select
-                value={tutorNuevo || docentesOpts[0] || ""}
+                value={tutorElegidoId}
                 onChange={(e) => setTutorNuevo(e.target.value)}
                 style={{
                   height: 38,
@@ -322,9 +341,10 @@ export function PestanaSeccionesAdmin({
                   padding: "0 10px",
                 }}
               >
+                <option value="">Sin asignar</option>
                 {docentesOpts.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
+                  <option key={d.id} value={d.id}>
+                    {formatearOpcionPersonal(d, conteoDocentes)}
                   </option>
                 ))}
               </select>
@@ -332,7 +352,7 @@ export function PestanaSeccionesAdmin({
             <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
               Auxiliar
               <select
-                value={auxNuevo || auxOpts[0] || ""}
+                value={auxElegidoId}
                 onChange={(e) => setAuxNuevo(e.target.value)}
                 style={{
                   height: 38,
@@ -341,9 +361,12 @@ export function PestanaSeccionesAdmin({
                   padding: "0 10px",
                 }}
               >
+                <option value="">
+                  {nivel === "Primaria" ? "Tutor(a) de la sección" : "Sin asignar"}
+                </option>
                 {auxOpts.map((a) => (
-                  <option key={a} value={a}>
-                    {a}
+                  <option key={a.id} value={a.id}>
+                    {formatearOpcionPersonal(a, conteoAuxiliares)}
                   </option>
                 ))}
               </select>
@@ -448,6 +471,21 @@ export function PestanaSeccionesAdmin({
               >
                 {sec.tutor === "Sin asignar" ? "Sin tutor(a) asignado" : sec.tutor}
               </div>
+              {sec.alerta ? (
+                <div
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: "#B45309",
+                  }}
+                >
+                  <AlertTriangle size={13} />
+                  {sec.alerta}
+                </div>
+              ) : null}
             </button>
           );
         })}
@@ -481,6 +519,22 @@ export function PestanaSeccionesAdmin({
                 Tutor(a): {seccionSel.tutor} · Auxiliar: {seccionSel.auxiliar} ·{" "}
                 {seccionSel.cantidad_estudiantes} estudiantes
               </div>
+              {seccionSel.alerta ? (
+                <div
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: "#B45309",
+                    marginTop: 6,
+                  }}
+                >
+                  <AlertTriangle size={13} />
+                  {seccionSel.alerta}
+                </div>
+              ) : null}
             </div>
             <button
               type="button"
@@ -578,7 +632,7 @@ export function PestanaSeccionesAdmin({
             <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
               Tutor(a) de la sección
               <select
-                value={seccionSel.tutor}
+                value={seccionSel.tutor_id ?? ""}
                 onChange={(e) => void manejarCambiarPersonal("tutor", e.target.value)}
                 style={{
                   height: 36,
@@ -587,10 +641,16 @@ export function PestanaSeccionesAdmin({
                   padding: "0 10px",
                 }}
               >
-                <option value="Sin asignar">Sin asignar</option>
+                <option value="">Sin asignar</option>
+                {seccionSel.tutor_id &&
+                !docentesOpts.some((d) => d.id === seccionSel.tutor_id) ? (
+                  <option value={seccionSel.tutor_id} disabled>
+                    {seccionSel.tutor} (no disponible)
+                  </option>
+                ) : null}
                 {docentesOpts.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
+                  <option key={d.id} value={d.id}>
+                    {formatearOpcionPersonal(d, conteoDocentes)}
                   </option>
                 ))}
               </select>
@@ -598,7 +658,7 @@ export function PestanaSeccionesAdmin({
             <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
               Auxiliar · registra la asistencia
               <select
-                value={seccionSel.auxiliar}
+                value={seccionSel.auxiliar_id ?? ""}
                 onChange={(e) => void manejarCambiarPersonal("auxiliar", e.target.value)}
                 style={{
                   height: 36,
@@ -607,10 +667,18 @@ export function PestanaSeccionesAdmin({
                   padding: "0 10px",
                 }}
               >
-                <option value="Sin asignar">Sin asignar</option>
+                <option value="">
+                  {seccionSel.nivel === "Primaria" ? "Tutor(a) de la sección" : "Sin asignar"}
+                </option>
+                {seccionSel.auxiliar_id &&
+                !auxOpts.some((a) => a.id === seccionSel.auxiliar_id) ? (
+                  <option value={seccionSel.auxiliar_id} disabled>
+                    {seccionSel.auxiliar} (no disponible)
+                  </option>
+                ) : null}
                 {auxOpts.map((a) => (
-                  <option key={a} value={a}>
-                    {a}
+                  <option key={a.id} value={a.id}>
+                    {formatearOpcionPersonal(a, conteoAuxiliares)}
                   </option>
                 ))}
               </select>

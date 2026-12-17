@@ -1,3 +1,4 @@
+// Spec: plataforma-web · Requirement: Estado vacío guiado en el Portal de Administración sin año lectivo (RC01, AC07)
 // Spec: institucion · Requirement: Tablero operativo de inicio del Administrador y atención de solicitudes (RF31, HU17, AC04, AC07)
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
@@ -134,5 +135,26 @@ describe("InicioAdminVista", () => {
     expect(
       await screen.findByText("Restablecer contraseña: Juana Ccori Flores"),
     ).toBeInTheDocument();
+  });
+
+  it("sin año lectivo vigente muestra el aviso con enlace a la apertura y no indicadores vacíos", async () => {
+    server.use(
+      http.get("*/api/v1/institucion/tablero-admin", () =>
+        HttpResponse.json(
+          {
+            type: "https://portal.mariscal.edu.pe/problemas/sin-anio-lectivo",
+            title: "Sin año lectivo vigente",
+            status: 404,
+            detail: "No existe un año lectivo vigente.",
+          },
+          { status: 404 },
+        ),
+      ),
+    );
+
+    renderInicioAdmin();
+
+    expect(await screen.findByRole("link", { name: "Abrir año lectivo" })).toHaveAttribute("href", "/trimestres");
+    expect(screen.queryByText("No se pudo cargar el tablero de administración.")).not.toBeInTheDocument();
   });
 });

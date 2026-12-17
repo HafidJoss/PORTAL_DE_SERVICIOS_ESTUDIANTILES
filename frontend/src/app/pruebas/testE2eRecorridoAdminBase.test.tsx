@@ -128,12 +128,19 @@ describe("Recorrido E2E base del Administrador", () => {
             },
           ],
           letras_disponibles: ["B"],
-          docentes_disponibles: ["Prof. Karen Lozano Bendezú"],
-          auxiliares_disponibles: ["Sr. Héctor Palomino Ayala"],
+          docentes_disponibles: [
+            { id: "per-karen", nombre: "Prof. Karen Lozano Bendezú", documento_enmascarado: "****1111", estado: "activa" },
+          ],
+          auxiliares_disponibles: [
+            { id: "per-hector", nombre: "Sr. Héctor Palomino Ayala", documento_enmascarado: "****2222", estado: "activa" },
+          ],
         }),
       ),
       http.get("*/api/v1/matriculas/sin-seccion", () =>
         HttpResponse.json({ total: 6, estudiantes: [] }),
+      ),
+      http.get("*/api/v1/matriculas/sin-matricula", () =>
+        HttpResponse.json({ total: 0, anio: 2026, estudiantes: [] }),
       ),
       http.get("*/api/v1/personas/cuentas", () =>
         HttpResponse.json({

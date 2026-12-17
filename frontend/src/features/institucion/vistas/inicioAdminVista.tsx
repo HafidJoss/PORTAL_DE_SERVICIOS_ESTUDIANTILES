@@ -19,6 +19,7 @@ import {
 import type { SolicitudAdminOutTipo, TrimestreAdminOutEstado } from "../../../api/generated/model";
 import { BannerPortada } from "../../../shared/componentes/bannerPortada";
 import { Tarjeta } from "../../../shared/componentes/tarjeta";
+import { EstadoSinAnioLectivo, esErrorSinAnioLectivo } from "../componentes/estadoSinAnioLectivo";
 import { etapasProgresoTrimestre } from "../utilidades/reglasTrimestresAdmin";
 
 type FiltroSolicitudes = "pendientes" | "atendidas" | "todas";
@@ -60,6 +61,10 @@ export function InicioAdminVista() {
         Cargando tablero administrativo...
       </div>
     );
+  }
+
+  if (esErrorSinAnioLectivo(consulta.error)) {
+    return <EstadoSinAnioLectivo error={consulta.error} />;
   }
 
   if (consulta.isError || consulta.data?.status !== 200) {

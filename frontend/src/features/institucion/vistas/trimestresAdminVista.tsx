@@ -21,6 +21,9 @@ import type { TrimestreAdminOut, TrimestreAdminOutEstado } from "../../../api/ge
 import { ProblemDetailError } from "../../../api/clienteHttp";
 import { BannerPortada } from "../../../shared/componentes/bannerPortada";
 import { Tarjeta } from "../../../shared/componentes/tarjeta";
+import { esErrorSinAnioLectivo } from "../componentes/estadoSinAnioLectivo";
+import { FormularioAperturaAnio } from "../componentes/formularioAperturaAnio";
+import { EdicionFechasTrimestre } from "../componentes/edicionFechasTrimestre";
 import {
   accionesDisponiblesTrimestre,
   etapasProgresoTrimestre,
@@ -111,11 +114,28 @@ export function TrimestresAdminVista() {
   const publicarMutation =
     usePublicarLibretaTrimestreApiV1InstitucionTrimestresTrimestreIdPublicarLibretaPost();
 
+  async function invalidarTrimestres() {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: getListarTrimestresAdminApiV1InstitucionTrimestresGetQueryKey(),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: getObtenerTableroAdminApiV1InstitucionTableroAdminGetQueryKey(),
+      }),
+    ]);
+  }
+
   if (consulta.isLoading) {
     return (
       <div style={{ padding: 24, color: "var(--text-muted)" }}>
         Cargando año escolar y trimestres...
       </div>
+    );
+  }
+
+  if (esErrorSinAnioLectivo(consulta.error)) {
+    return (
+      <FormularioAperturaAnio onAbierto={invalidarTrimestres} />
     );
   }
 
@@ -167,14 +187,7 @@ export function TrimestresAdminVista() {
         });
       }
       setPanelActivo(null);
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: getListarTrimestresAdminApiV1InstitucionTrimestresGetQueryKey(),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: getObtenerTableroAdminApiV1InstitucionTableroAdminGetQueryKey(),
-        }),
-      ]);
+      await invalidarTrimestres();
     } catch (err) {
       if (err instanceof ProblemDetailError) {
         setErrorPanel(err.detail || err.title);
@@ -334,6 +347,8 @@ export function TrimestresAdminVista() {
                   })}
                 </div>
               </div>
+
+              <EdicionFechasTrimestre trimestre={t} onGuardado={invalidarTrimestres} />
 
               <div
                 style={{
